@@ -19,6 +19,44 @@ import { api } from '@/services/api';
 import { Order } from '@/types';
 import MerchantWaybillModal from '@/components/admin/MerchantWaybillModal';
 
+const ORDER_STATUS_OPTIONS: Array<{
+  value: Order['order_status'];
+  label: string;
+  accentClass: string;
+  headerClass: string;
+}> = [
+  {
+    value: 'pending',
+    label: 'Pending',
+    accentClass: 'accent-amber-600 focus:ring-amber-500',
+    headerClass: 'text-amber-700',
+  },
+  {
+    value: 'processing',
+    label: 'Processing',
+    accentClass: 'accent-purple-700 focus:ring-purple-600',
+    headerClass: 'text-purple-700',
+  },
+  {
+    value: 'shipped',
+    label: 'Shipped',
+    accentClass: 'accent-blue-600 focus:ring-blue-500',
+    headerClass: 'text-blue-700',
+  },
+  {
+    value: 'delivered',
+    label: 'Delivered',
+    accentClass: 'accent-emerald-600 focus:ring-emerald-500',
+    headerClass: 'text-emerald-700',
+  },
+  {
+    value: 'cancelled',
+    label: 'Cancelled',
+    accentClass: 'accent-red-600 focus:ring-red-500',
+    headerClass: 'text-red-700',
+  },
+];
+
 export default function AdminOrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [pagination, setPagination] = useState({ current_page: 1, last_page: 1, total: 0 });
@@ -30,7 +68,9 @@ export default function AdminOrdersPage() {
   const [activeOrder, setActiveOrder] = useState<Order | null>(null);
   const [waybillOrder, setWaybillOrder] = useState<{ id: number; order_number: string } | null>(null);
   const [statusUpdating, setStatusUpdating] = useState(false);
+  const [updatingOrderIds, setUpdatingOrderIds] = useState<Record<number, boolean>>({});
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const fetchOrders = async (page = 1) => {
     const token = localStorage.getItem('thyaga_admin_token') || '';
@@ -64,6 +104,12 @@ export default function AdminOrdersPage() {
     fetchOrders(1);
   };
 
+  const showFeedbackMessage = (msg: string) => {
+    setErrorMsg(null);
+    setFeedback(msg);
+    setTimeout(() => setFeedback(null), 3000);
+  };
+
   const handleStatusChange = async (newStatus: string) => {
     if (!activeOrder) return;
     const token = localStorage.getItem('thyaga_admin_token') || '';
@@ -73,15 +119,73 @@ export default function AdminOrdersPage() {
     try {
       const res = await api.updateAdminOrderStatus(token, activeOrder.id, newStatus);
       if (res.success) {
-        setActiveOrder(res.data);
-        setFeedback(`Order status changed to ${newStatus.toUpperCase()}`);
-        fetchOrders(pagination.current_page);
-        setTimeout(() => setFeedback(null), 3000);
+        setActiveOrder((prev) =>
+          prev ? { ...prev, order_status: res.data.order_status } : res.data
+        );
+        setOrders((prev) =>
+          prev.map((o) => (o.id === activeOrder.id ? { ...o, order_status: res.data.order_status } : o))
+        );
+        showFeedbackMessage(`Order #${activeOrder.order_number} status changed to ${newStatus.toUpperCase()}`);
+        if (selectedStatus && selectedStatus !== newStatus) {
+          fetchOrders(pagination.current_page);
+        }
       }
     } catch {
-      alert('Could not update order status');
+      setErrorMsg('Could not update order status. Please try again.');
     } finally {
       setStatusUpdating(false);
+    }
+  };
+
+  const handleInlineStatusChange = async (order: Order, newStatus: Order['order_status']) => {
+    if (order.order_status === newStatus || updatingOrderIds[order.id]) {
+      return;
+    }
+
+    const token = localStorage.getItem('thyaga_admin_token') || '';
+    if (!token) return;
+
+    const previousStatus = order.order_status;
+
+    setUpdatingOrderIds((prev) => ({ ...prev, [order.id]: true }));
+    setOrders((prev) =>
+      prev.map((o) => (o.id === order.id ? { ...o, order_status: newStatus } : o))
+    );
+    if (activeOrder?.id === order.id) {
+      setActiveOrder((prev) => (prev ? { ...prev, order_status: newStatus } : null));
+    }
+
+    try {
+      const res = await api.updateAdminOrderStatus(token, order.id, newStatus);
+      if (res.success) {
+        const confirmedStatus = res.data.order_status;
+        setOrders((prev) =>
+          prev.map((o) => (o.id === order.id ? { ...o, order_status: confirmedStatus } : o))
+        );
+        if (activeOrder?.id === order.id) {
+          setActiveOrder((prev) => (prev ? { ...prev, order_status: confirmedStatus } : null));
+        }
+        showFeedbackMessage(`Order #${order.order_number} updated to ${confirmedStatus.toUpperCase()}`);
+        if (selectedStatus && selectedStatus !== confirmedStatus) {
+          fetchOrders(pagination.current_page);
+        }
+      } else {
+        throw new Error('Failed to update status');
+      }
+    } catch {
+      setOrders((prev) =>
+        prev.map((o) => (o.id === order.id ? { ...o, order_status: previousStatus } : o))
+      );
+      if (activeOrder?.id === order.id) {
+        setActiveOrder((prev) => (prev ? { ...prev, order_status: previousStatus } : null));
+      }
+      setErrorMsg(`Could not update Order #${order.order_number} status.`);
+    } finally {
+      setUpdatingOrderIds((prev) => {
+        const next = { ...prev };
+        delete next[order.id];
+        return next;
+      });
     }
   };
 
@@ -99,6 +203,19 @@ export default function AdminOrdersPage() {
         <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-xl font-semibold flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 text-emerald-600" />
           <span>{feedback}</span>
+        </div>
+      )}
+
+      {errorMsg && (
+        <div className="p-3 bg-red-50 border border-red-200 text-red-800 text-xs rounded-xl font-semibold flex items-center justify-between gap-2">
+          <span>{errorMsg}</span>
+          <button
+            type="button"
+            onClick={() => setErrorMsg(null)}
+            className="text-red-500 hover:text-red-700 cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
       )}
 
@@ -159,62 +276,89 @@ export default function AdminOrdersPage() {
                   <th className="p-3">Total Amount</th>
                   <th className="p-3">Payment</th>
                   <th className="p-3">Status</th>
+                  {ORDER_STATUS_OPTIONS.map((st) => (
+                    <th key={st.value} className={`px-2 py-3 text-center whitespace-nowrap ${st.headerClass}`}>
+                      {st.label}
+                    </th>
+                  ))}
                   <th className="p-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {orders.map((ord) => (
-                  <tr key={ord.id} className="hover:bg-gray-50/50 transition">
-                    <td className="p-3 font-bold text-[#36135d]">{ord.order_number}</td>
-                    <td className="p-3">
-                      <div className="font-semibold text-gray-900">{ord.customer_name}</div>
-                      <div className="text-[10px] text-gray-400">{ord.customer_phone}</div>
-                    </td>
-                    <td className="p-3 text-gray-600">
-                      {ord.delivery_method === 'pickup' ? (
-                        <span className="inline-block rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-800">
-                          Store Pickup
-                        </span>
-                      ) : (
-                        ord.shipping_city
-                      )}
-                    </td>
-                    <td className="p-3 font-black text-gray-900">
-                      Rs. {Number(ord.total).toLocaleString()}
-                    </td>
-                    <td className="p-3 uppercase font-semibold text-gray-600">{ord.payment_method}</td>
-                    <td className="p-3">
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
-                        ord.order_status === 'delivered' ? 'bg-emerald-100 text-emerald-800' :
-                        ord.order_status === 'shipped' ? 'bg-blue-100 text-blue-800' :
-                        ord.order_status === 'processing' ? 'bg-purple-100 text-purple-800' :
-                        ord.order_status === 'cancelled' ? 'bg-red-100 text-red-800' :
-                        'bg-amber-100 text-amber-800'
-                      }`}>
-                        {ord.order_status}
-                      </span>
-                    </td>
-                    <td className="p-3 text-right">
-                      <div className="flex items-center justify-end gap-1.5">
-                        <button
-                          onClick={() => setWaybillOrder({ id: ord.id, order_number: ord.order_number })}
-                          className="bg-purple-50 hover:bg-[#36135d] hover:text-white text-[#36135d] px-2.5 py-1.5 rounded-lg font-bold text-xs transition cursor-pointer flex items-center gap-1 border border-purple-200"
-                          title="Generate Merchant Waybill"
-                        >
-                          <FileText className="w-3.5 h-3.5" />
-                          <span>Waybill</span>
-                        </button>
-                        <button
-                          onClick={() => setActiveOrder(ord)}
-                          className="bg-gray-100 hover:bg-gray-800 hover:text-white text-gray-700 px-2.5 py-1.5 rounded-lg font-bold text-xs transition cursor-pointer flex items-center gap-1"
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                          <span>Manage</span>
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                {orders.map((ord) => {
+                  const isRowUpdating = Boolean(updatingOrderIds[ord.id]);
+                  return (
+                    <tr key={ord.id} className="hover:bg-gray-50/50 transition">
+                      <td className="p-3 font-bold text-[#36135d] whitespace-nowrap">{ord.order_number}</td>
+                      <td className="p-3">
+                        <div className="font-semibold text-gray-900">{ord.customer_name}</div>
+                        <div className="text-[10px] text-gray-400">{ord.customer_phone}</div>
+                      </td>
+                      <td className="p-3 text-gray-600">
+                        {ord.delivery_method === 'pickup' ? (
+                          <span className="inline-block rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-800 whitespace-nowrap">
+                            Store Pickup
+                          </span>
+                        ) : (
+                          ord.shipping_city
+                        )}
+                      </td>
+                      <td className="p-3 font-black text-gray-900 whitespace-nowrap">
+                        Rs. {Number(ord.total).toLocaleString()}
+                      </td>
+                      <td className="p-3 uppercase font-semibold text-gray-600">{ord.payment_method}</td>
+                      <td className="p-3">
+                        <div className="flex items-center gap-1.5">
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase whitespace-nowrap ${
+                            ord.order_status === 'delivered' ? 'bg-emerald-100 text-emerald-800' :
+                            ord.order_status === 'shipped' ? 'bg-blue-100 text-blue-800' :
+                            ord.order_status === 'processing' ? 'bg-purple-100 text-purple-800' :
+                            ord.order_status === 'cancelled' ? 'bg-red-100 text-red-800' :
+                            'bg-amber-100 text-amber-800'
+                          }`}>
+                            {ord.order_status}
+                          </span>
+                          {isRowUpdating && <Loader2 className="w-3 h-3 animate-spin text-[#36135d] shrink-0" />}
+                        </div>
+                      </td>
+                      {ORDER_STATUS_OPTIONS.map((st) => {
+                        const isChecked = ord.order_status === st.value;
+                        return (
+                          <td key={st.value} className="px-2 py-3 text-center">
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              disabled={isRowUpdating}
+                              onChange={() => handleInlineStatusChange(ord, st.value)}
+                              aria-label={`Set order ${ord.order_number} status to ${st.label}`}
+                              title={`Mark as ${st.label}`}
+                              className={`w-4 h-4 rounded border-gray-300 cursor-pointer disabled:opacity-50 disabled:cursor-wait ${st.accentClass}`}
+                            />
+                          </td>
+                        );
+                      })}
+                      <td className="p-3 text-right">
+                        <div className="flex items-center justify-end gap-1.5">
+                          <button
+                            onClick={() => setWaybillOrder({ id: ord.id, order_number: ord.order_number })}
+                            className="bg-purple-50 hover:bg-[#36135d] hover:text-white text-[#36135d] px-2.5 py-1.5 rounded-lg font-bold text-xs transition cursor-pointer flex items-center gap-1 border border-purple-200"
+                            title="Generate Merchant Waybill"
+                          >
+                            <FileText className="w-3.5 h-3.5" />
+                            <span>Waybill</span>
+                          </button>
+                          <button
+                            onClick={() => setActiveOrder(ord)}
+                            className="bg-gray-100 hover:bg-gray-800 hover:text-white text-gray-700 px-2.5 py-1.5 rounded-lg font-bold text-xs transition cursor-pointer flex items-center gap-1"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>Manage</span>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           )}
