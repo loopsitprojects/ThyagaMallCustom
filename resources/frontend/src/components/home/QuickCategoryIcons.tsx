@@ -24,12 +24,12 @@ export default function QuickCategoryIcons() {
   const { categories, isLoading } = useCategories();
   const { isActive: hasFlashSale } = useFlashSale();
 
-  // Categories marked "Show on homepage" in Admin → Categories, in their admin order.
+  // Every active main category, in the order set in Admin → Categories.
   const shortcuts: Shortcut[] = [
     ...(hasFlashSale
       ? [{ key: 'deals', label: 'Top Deals', href: '/flash-deals', icon: <BadgePercent className={ICON_CLASS} strokeWidth={2.1} />, from: '#ff8a3d', to: '#f43f5e' }]
       : []),
-    ...categories.filter((c) => c.is_featured).map((c) => ({
+    ...categories.map((c) => ({
       key: `c${c.id}`,
       label: c.name,
       href: categoryHref(c),
@@ -42,7 +42,7 @@ export default function QuickCategoryIcons() {
 
   return (
     <div className="bg-white rounded-2xl border border-gray-200 shadow-2xs px-3 py-5 sm:px-5 my-4">
-      <div className="grid grid-cols-4 sm:grid-cols-6 lg:grid-cols-[repeat(auto-fit,minmax(88px,1fr))] gap-x-2 gap-y-5">
+      <div className="grid grid-cols-4 sm:grid-cols-6 lg:grid-cols-[repeat(auto-fit,minmax(82px,1fr))] gap-x-2 gap-y-5">
         {isLoading
           ? Array.from({ length: 10 }).map((_, i) => (
               <div key={i} className="flex flex-col items-center gap-2 animate-pulse">

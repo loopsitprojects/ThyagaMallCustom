@@ -31,12 +31,13 @@ class ThyagaCategorySeeder extends Seeder
         foreach (self::CATEGORIES as $data) {
             $category = Category::firstOrCreate(
                 ['slug' => $data['slug']],
-                $data + ['parent_id' => null, 'is_active' => true, 'is_featured' => false, 'show_in_menu' => false],
+                $data + ['parent_id' => null, 'is_active' => true, 'is_featured' => true, 'show_in_menu' => false],
             );
 
             if (! $category->wasRecentlyCreated) {
                 $category->update([
                     'is_active' => true,
+                    'is_featured' => true,
                     'image' => $category->image ?: $data['image'],
                 ]);
             }
