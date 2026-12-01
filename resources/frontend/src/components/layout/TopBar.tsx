@@ -64,6 +64,12 @@ export default function TopBar() {
           {/* Navigation Links with Dividers */}
           <nav className="flex items-center h-full text-white text-[10.5px] font-semibold tracking-wider uppercase">
             <Link
+              href="/track-order"
+              className="h-full flex items-center px-3 border-l border-white/20 hover:text-white/80 transition-colors"
+            >
+              TRACK YOUR ORDER
+            </Link>
+            <Link
               href="/faq"
               className="h-full flex items-center px-3 border-l border-white/20 hover:text-white/80 transition-colors"
             >
