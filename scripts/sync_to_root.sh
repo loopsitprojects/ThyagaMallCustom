@@ -12,5 +12,9 @@ cd "$WORKSPACE_DIR"
 cp -R resources/frontend/out/* public/
 mkdir -p "public/order-success/[orderNumber]"
 cp public/order-success/index.html "public/order-success/[orderNumber]/index.html"
+if [ -f "public/product/__fallback__/index.html" ]; then
+  mkdir -p "public/product/[slug]"
+  cp "public/product/__fallback__/index.html" "public/product/[slug]/index.html"
+fi
 
 echo "✅ public/ updated! You can now run: git add -A && git commit -m 'deploy update' && git push"

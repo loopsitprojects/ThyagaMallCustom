@@ -37,9 +37,12 @@ export default function ProductClient() {
   const router = useRouter();
 
   // Handle static export fallback placeholder
+  const isPlaceholderSlug = (value: string) =>
+    !value || value === '[slug]' || value === '__fallback__';
+
   const rawSlug = (params?.slug as string) || '';
   const [slug, setSlug] = useState<string>(() => {
-    if (rawSlug && rawSlug !== '[slug]') return rawSlug;
+    if (!isPlaceholderSlug(rawSlug)) return rawSlug;
     if (typeof window !== 'undefined') {
       const parts = window.location.pathname.split('/').filter(Boolean);
       return parts[parts.length - 1] || '';
@@ -59,12 +62,12 @@ export default function ProductClient() {
   const [isAdded, setIsAdded] = useState(false);
 
   useEffect(() => {
-    if (rawSlug && rawSlug !== '[slug]' && rawSlug !== slug) {
+    if (!isPlaceholderSlug(rawSlug) && rawSlug !== slug) {
       setSlug(rawSlug);
-    } else if (typeof window !== 'undefined' && (!slug || slug === '[slug]')) {
+    } else if (typeof window !== 'undefined' && isPlaceholderSlug(slug)) {
       const parts = window.location.pathname.split('/').filter(Boolean);
       const extracted = parts[parts.length - 1];
-      if (extracted && extracted !== '[slug]') {
+      if (!isPlaceholderSlug(extracted)) {
         setSlug(extracted);
       }
     }
@@ -72,7 +75,7 @@ export default function ProductClient() {
 
   useEffect(() => {
     async function loadProduct() {
-      if (!slug || slug === '[slug]') return;
+      if (isPlaceholderSlug(slug)) return;
       setIsLoading(true);
       try {
         const res = await api.getProduct(slug);
@@ -88,12 +91,12 @@ export default function ProductClient() {
       }
     }
 
-    if (slug && slug !== '[slug]') {
+    if (!isPlaceholderSlug(slug)) {
       loadProduct();
     }
   }, [slug]);
 
-  if (isLoading && (!slug || slug === '[slug]')) {
+  if (isLoading && isPlaceholderSlug(slug)) {
     return (
       <div className="py-24 flex flex-col items-center justify-center text-gray-400">
         <Loader2 className="w-8 h-8 animate-spin text-[#36135d] mb-2" />
