@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\Category;
+use App\Models\Product;
 use Illuminate\Database\Seeder;
 
 /**
@@ -16,7 +17,6 @@ class ThyagaCategorySeeder extends Seeder
      * @var list<array{name: string, slug: string, icon: string, subtitle: string, color_from: string, color_to: string, sort_order: int, image: ?string}>
      */
     public const CATEGORIES = [
-        ['name' => 'Gift', 'slug' => 'gift', 'icon' => 'Gift', 'subtitle' => 'Wrapped With Love', 'color_from' => '#f472b6', 'color_to' => '#9d174d', 'sort_order' => 7, 'image' => 'https://images.unsplash.com/photo-1513885535751-8b9238bd345a?auto=format&fit=crop&w=400&q=80'],
         ['name' => 'Wellness', 'slug' => 'wellness', 'icon' => 'HeartPulse', 'subtitle' => 'Live Well', 'color_from' => '#fb7185', 'color_to' => '#e11d48', 'sort_order' => 8, 'image' => 'https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=400&q=80'],
         ['name' => 'Gifts', 'slug' => 'gifts', 'icon' => 'PartyPopper', 'subtitle' => 'For Every Occasion', 'color_from' => '#fb923c', 'color_to' => '#c2410c', 'sort_order' => 9, 'image' => 'https://images.unsplash.com/photo-1512909006721-3d6018887383?auto=format&fit=crop&w=400&q=80'],
         ['name' => 'Sports Nutrition', 'slug' => 'sports-nutrition', 'icon' => 'Dumbbell', 'subtitle' => 'Fuel Your Fitness', 'color_from' => '#a78bfa', 'color_to' => '#36135d', 'sort_order' => 10, 'image' => 'https://images.unsplash.com/photo-1593095948071-474c5cc2989d?auto=format&fit=crop&w=400&q=80'],
@@ -41,6 +41,16 @@ class ThyagaCategorySeeder extends Seeder
                     'image' => $category->image ?: $data['image'],
                 ]);
             }
+        }
+
+        // Remove duplicate singular "gift" category after migrating its items to "gifts".
+        $duplicateGift = Category::where('slug', 'gift')->first();
+        $giftsCategory = Category::where('slug', 'gifts')->first();
+
+        if ($duplicateGift && $giftsCategory) {
+            Product::where('category_id', $duplicateGift->id)->update(['category_id' => $giftsCategory->id]);
+            Category::where('parent_id', $duplicateGift->id)->update(['parent_id' => $giftsCategory->id]);
+            $duplicateGift->delete();
         }
     }
 }

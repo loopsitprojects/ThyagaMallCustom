@@ -42,10 +42,13 @@ export default function QuickCategoryIcons() {
 
   return (
     <div className="bg-white rounded-2xl border border-gray-200 shadow-2xs px-3 py-5 sm:px-5 my-4">
-      <div className="grid grid-cols-4 sm:grid-cols-6 lg:grid-cols-[repeat(auto-fit,minmax(82px,1fr))] gap-x-2 gap-y-5">
+      <div className="flex flex-wrap justify-center items-start gap-x-2 gap-y-5 lg:grid lg:grid-cols-[repeat(auto-fit,minmax(82px,1fr))]">
         {isLoading
           ? Array.from({ length: 10 }).map((_, i) => (
-              <div key={i} className="flex flex-col items-center gap-2 animate-pulse">
+              <div
+                key={i}
+                className="w-[calc((100%-1.5rem)/4)] sm:w-[calc((100%-2.5rem)/6)] lg:w-auto flex flex-col items-center gap-2 animate-pulse"
+              >
                 <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gray-100" />
                 <div className="h-2.5 w-12 rounded bg-gray-100" />
               </div>
@@ -53,12 +56,13 @@ export default function QuickCategoryIcons() {
           : shortcuts.map((item, idx) => (
               <motion.div
                 key={item.key}
+                className="w-[calc((100%-1.5rem)/4)] sm:w-[calc((100%-2.5rem)/6)] lg:w-auto"
                 initial={reduce ? false : { opacity: 0, y: 20, scale: 0.7 }}
                 whileInView={{ opacity: 1, y: 0, scale: 1 }}
                 viewport={{ once: true }}
                 transition={{ type: 'spring', stiffness: 260, damping: 18, delay: idx * 0.035 }}
               >
-                <Link href={item.href} className="flex flex-col items-center gap-2 text-center group cursor-pointer">
+                <Link href={item.href} className="flex flex-col items-center gap-2 text-center group cursor-pointer px-0.5">
                   <motion.div
                     whileHover={reduce ? undefined : { y: -5, rotate: -6, scale: 1.08, boxShadow: `0 16px 26px -8px ${item.to}` }}
                     whileTap={{ scale: 0.92 }}
@@ -74,7 +78,7 @@ export default function QuickCategoryIcons() {
                     <span aria-hidden className="absolute -right-3 -bottom-3 w-9 h-9 rounded-full bg-white/15 group-hover:scale-150 transition-transform duration-500" />
                     {item.icon}
                   </motion.div>
-                  <span className="text-[11px] sm:text-xs font-bold text-gray-700 group-hover:text-[#36135d] transition-colors leading-tight">
+                  <span className="text-[11px] sm:text-xs font-bold text-gray-700 group-hover:text-[#36135d] transition-colors leading-tight wrap-break-word">
                     {item.label}
                   </span>
                 </Link>

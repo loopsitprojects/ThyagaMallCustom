@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Category;
+use App\Models\Product;
 use Database\Seeders\ThyagaCategorySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -16,7 +17,7 @@ class ThyagaCategorySeederTest extends TestCase
         $this->seed(ThyagaCategorySeeder::class);
 
         $this->assertSame(
-            ['Gift', 'Wellness', 'Gifts', 'Sports Nutrition', 'Sports and Gaming'],
+            ['Wellness', 'Gifts', 'Sports Nutrition', 'Sports and Gaming'],
             Category::orderBy('sort_order')->pluck('name')->all(),
         );
         $this->assertStringContainsString('images.unsplash.com', (string) Category::where('slug', 'sports-and-gaming')->value('image'));
@@ -25,7 +26,8 @@ class ThyagaCategorySeederTest extends TestCase
         $this->getJson('/api/categories')
             ->assertOk()
             ->assertJsonFragment(['slug' => 'sports-and-gaming'])
-            ->assertJsonFragment(['slug' => 'gift']);
+            ->assertJsonFragment(['slug' => 'gifts'])
+            ->assertJsonMissing(['slug' => 'gift']);
     }
 
     public function test_existing_categories_keep_their_admin_edits(): void
@@ -52,6 +54,24 @@ class ThyagaCategorySeederTest extends TestCase
         $this->seed(ThyagaCategorySeeder::class);
         $this->seed(ThyagaCategorySeeder::class);
 
-        $this->assertSame(5, Category::count());
+        $this->assertSame(4, Category::count());
+    }
+
+    public function test_duplicate_singular_gift_category_is_merged_into_gifts(): void
+    {
+        $duplicate = Category::create(['name' => 'Gift', 'slug' => 'gift', 'sort_order' => 7]);
+        $product = Product::create([
+            'category_id' => $duplicate->id,
+            'name' => 'Gift Box',
+            'slug' => 'gift-box',
+            'regular_price' => 500,
+            'is_active' => true,
+        ]);
+
+        $this->seed(ThyagaCategorySeeder::class);
+
+        $this->assertDatabaseMissing('categories', ['slug' => 'gift']);
+        $gifts = Category::where('slug', 'gifts')->sole();
+        $this->assertSame($gifts->id, $product->fresh()->category_id);
     }
 }
