@@ -11,6 +11,7 @@ use App\Models\Product;
 use App\Models\ThyagaVoucherHold;
 use App\Models\User;
 use App\Models\Voucher;
+use App\Services\OrderNumberSettings;
 use App\Services\StorePickupSettings;
 use App\Services\ThyagaVoucherService;
 use App\Services\WebxpayService;
@@ -133,10 +134,14 @@ class OrderController extends Controller
             }
 
             $total = max(0, ($subtotal - $discount) + $shippingFee);
+            $orderNumber = app(OrderNumberSettings::class)->allocate();
+            // Sequential numbers can be guessed, so those orders also get a private key.
+            $accessKey = $orderNumber === null ? null : Str::random(32);
+
             // Long random suffix so order numbers (which unlock order details) can't be guessed.
-            do {
+            while ($orderNumber === null || ($accessKey === null && Order::where('order_number', $orderNumber)->exists())) {
                 $orderNumber = 'THY-'.now()->format('Ymd').'-'.strtoupper(Str::random(10));
-            } while (Order::where('order_number', $orderNumber)->exists());
+            }
 
             // Only link the order to an account when that customer is actually signed in.
             // (Emails are unverified, so matching guest orders by email would leak them.)
@@ -150,6 +155,7 @@ class OrderController extends Controller
 
             $order = Order::create([
                 'order_number' => $orderNumber,
+                'access_key' => $accessKey,
                 'user_id' => $userId,
                 'customer_name' => $validated['customer_name'],
                 'customer_email' => $validated['customer_email'],
@@ -188,6 +194,7 @@ class OrderController extends Controller
             $responseData = [
                 'order_id' => $order->id,
                 'order_number' => $order->order_number,
+                'access_key' => $order->access_key,
                 'total' => $order->total,
                 'shipping_fee' => $order->shipping_fee,
                 'delivery_method' => $order->delivery_method,
@@ -220,9 +227,33 @@ class OrderController extends Controller
 
     public function show(string $orderNumber): JsonResponse
     {
-        $order = Order::where('order_number', $orderNumber)
-            ->with('items')
-            ->firstOrFail();
+        return $this->publicOrder($orderNumber);
+    }
+
+    /**
+     * Same as show(), but proves access with the order's key or the customer's email / phone.
+     * A POST, so those never end up in URLs and server logs.
+     */
+    public function track(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'order_number' => 'required|string|max:60',
+            'key' => 'nullable|string|max:40',
+            'contact' => 'nullable|string|max:255',
+        ]);
+
+        return $this->publicOrder($validated['order_number'], $validated['key'] ?? null, $validated['contact'] ?? null);
+    }
+
+    /**
+     * Missing orders and refused ones get the same 404, so numbers can't be probed.
+     */
+    private function publicOrder(string $orderNumber, ?string $key = null, ?string $contact = null): JsonResponse
+    {
+        $order = Order::where('order_number', $orderNumber)->with('items')->first();
+        $viewer = auth('sanctum')->user();
+
+        abort_unless($order?->canBeViewedWith($viewer instanceof User ? $viewer : null, $key, $contact) ?? false, 404, 'Order not found.');
 
         return response()->json([
             'success' => true,

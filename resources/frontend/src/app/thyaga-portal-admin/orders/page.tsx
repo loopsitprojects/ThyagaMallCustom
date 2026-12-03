@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { api } from '@/services/api';
 import { Order } from '@/types';
+import OrderNumberModal from '@/components/admin/OrderNumberModal';
 import MerchantWaybillModal from '@/components/admin/MerchantWaybillModal';
 
 const ORDER_STATUS_OPTIONS: Array<{
@@ -80,6 +81,7 @@ export default function AdminOrdersPage() {
   // Selected Order for Modal View
   const [activeOrder, setActiveOrder] = useState<Order | null>(null);
   const [waybillOrder, setWaybillOrder] = useState<{ id: number; order_number: string; merchantId?: number | null } | null>(null);
+  const [showOrderNumbers, setShowOrderNumbers] = useState(false);
   const [statusUpdating, setStatusUpdating] = useState(false);
   const [updatingOrderIds, setUpdatingOrderIds] = useState<Record<number, boolean>>({});
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -220,6 +222,13 @@ export default function AdminOrdersPage() {
           <h1 className="text-xl sm:text-2xl font-black text-gray-900">Order Fulfillment</h1>
           <p className="text-xs text-gray-500">Track and dispatch customer orders across Sri Lanka</p>
         </div>
+        <button
+          type="button"
+          onClick={() => setShowOrderNumbers(true)}
+          className="px-4 py-2 rounded-lg border border-purple-200 bg-purple-50 hover:bg-[#36135d] hover:text-white text-[#36135d] text-xs font-bold transition cursor-pointer"
+        >
+          Order numbers
+        </button>
       </div>
 
       {feedback && (
@@ -538,6 +547,16 @@ export default function AdminOrdersPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {showOrderNumbers && (
+        <OrderNumberModal
+          onClose={() => setShowOrderNumbers(false)}
+          onSaved={(message) => {
+            setShowOrderNumbers(false);
+            showFeedbackMessage(message);
+          }}
+        />
       )}
 
       {/* Merchant Waybill Modal */}

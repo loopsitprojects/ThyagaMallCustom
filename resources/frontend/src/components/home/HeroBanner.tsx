@@ -1,11 +1,11 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { motion, useReducedMotion } from 'motion/react';
 import { ChevronRight, LayoutGrid } from 'lucide-react';
-import { HeroSlide, HeroBannerImage, HeroMode } from '@/types';
-import { api } from '@/services/api';
+import { HeroSlide, HeroBannerConfig, HeroBannerImage, HeroMode } from '@/types';
+import { fetchHeroBanner, readHeroBanner } from '@/utils/heroBannerCache';
 import HeroStage, { DEFAULT_HERO_SLIDES } from '@/components/home/HeroStage';
 import HeroImageCarousel from '@/components/home/HeroImageCarousel';
 import CategoryIcon from '@/components/common/CategoryIcon';
@@ -24,23 +24,39 @@ export default function HeroBanner() {
   const reduce = useReducedMotion();
   const { categories } = useCategories();
 
+  const showBanner = useCallback((config: HeroBannerConfig) => {
+    if (config.slides.length > 0) setSlides(config.slides);
+    setImages(config.images);
+    setMode(config.mode);
+  }, []);
+
   // Mode, slides and images are managed in Admin → Hero Slides; fall back to the built-in 3D slides if the API is unavailable.
+  // The answer is kept in the browser, so most visits show the banner at once without an API call.
   useEffect(() => {
     let cancelled = false;
-    api.getHeroBanner()
-      .then((res) => {
-        if (cancelled || !res.success) return;
-        if (res.data.slides.length > 0) setSlides(res.data.slides);
-        setImages(res.data.images);
-        setMode(res.data.mode);
-      })
-      .catch(() => {
-        if (!cancelled) setMode('3d');
-      });
+    const saved = readHeroBanner();
+    if (saved) showBanner(saved.config);
+    if (!saved?.isFresh) {
+      fetchHeroBanner()
+        .then((config) => {
+          if (!cancelled) showBanner(config);
+        })
+        .catch(() => {
+          if (!cancelled && !saved) setMode('3d');
+        });
+    }
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [showBanner]);
+
+  // A saved banner can point to an image that was deleted since: get the current list, once.
+  const refreshedAfterError = useRef(false);
+  const handleImageError = useCallback(() => {
+    if (refreshedAfterError.current) return;
+    refreshedAfterError.current = true;
+    fetchHeroBanner().then(showBanner).catch(() => {});
+  }, [showBanner]);
 
   return (
     <div className="w-full">
@@ -120,7 +136,7 @@ export default function HeroBanner() {
             className={`${HERO_SIZE} rounded-2xl bg-linear-to-br from-[#1a0033] via-[#2e0a5c] to-[#5b1a8f] animate-pulse`}
           />
         ) : mode === 'images' && images.length > 0 ? (
-          <HeroImageCarousel images={images} className={HERO_SIZE} />
+          <HeroImageCarousel images={images} className={HERO_SIZE} onImageError={handleImageError} />
         ) : (
           <HeroStage slides={slides} className={HERO_SIZE} />
         )}

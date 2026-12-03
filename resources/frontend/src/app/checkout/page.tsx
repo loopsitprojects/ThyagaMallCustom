@@ -6,6 +6,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useCart } from '@/context/CartContext';
 import { useAuth } from '@/context/AuthContext';
+import { rememberLastOrder } from '@/utils/lastOrder';
 import { api } from '@/services/api';
 import { getAssetUrl } from '@/utils/assets';
 import {
@@ -412,11 +413,7 @@ export default function CheckoutPage() {
       if (res.success && res.data) {
         rememberVoucherHold(null);
         clearCart();
-        if (typeof window !== 'undefined') {
-          try {
-            localStorage.setItem('thyaga_last_order', JSON.stringify({ order_number: res.data.order_number }));
-          } catch (_) {}
-        }
+        rememberLastOrder(res.data.order_number, res.data.access_key);
 
         // If WebXpay redirect is required, dynamically create and submit POST form
         if (res.data.redirect_required && res.data.payment_url && res.data.payment_params) {

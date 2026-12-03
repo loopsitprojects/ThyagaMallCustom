@@ -16,17 +16,19 @@ interface HeroImageCarouselProps {
   className?: string;
   /** Auto-advance between images (off for the admin preview) */
   autoPlay?: boolean;
+  onImageError?: () => void;
 }
 
 /**
  * Homepage hero as a plain image carousel (Admin → Hero Slides → "Image Carousel").
  * Images cover the frame, so banners designed at roughly 1200×750 (16:10) fit best.
  */
-export default function HeroImageCarousel({ images, className = '', autoPlay = true }: HeroImageCarouselProps) {
+export default function HeroImageCarousel({ images, className = '', autoPlay = true, onImageError }: HeroImageCarouselProps) {
   const [index, setIndex] = useState(0);
   const [direction, setDirection] = useState(1);
   const [isPaused, setIsPaused] = useState(false);
   const [touchStartX, setTouchStartX] = useState<number | null>(null);
+  const [isFirstLoaded, setIsFirstLoaded] = useState(false);
   const reduce = useReducedMotion();
 
   const count = images.length;
@@ -41,6 +43,18 @@ export default function HeroImageCarousel({ images, className = '', autoPlay = t
     }, SLIDE_MS);
     return () => clearInterval(timer);
   }, [autoPlay, isPaused, count]);
+
+  // Once the visible image is in, download the others into the browser cache so every slide
+  // is ready before its turn. Skipped for visitors who asked their browser to save data.
+  useEffect(() => {
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+    if (!isFirstLoaded || connection?.saveData) return;
+    images.forEach((item) => {
+      const preload = new Image();
+      preload.fetchPriority = 'low';
+      preload.src = getAssetUrl(item.image_url);
+    });
+  }, [isFirstLoaded, images]);
 
   if (!image) return null;
 
@@ -64,6 +78,8 @@ export default function HeroImageCarousel({ images, className = '', autoPlay = t
         className="absolute inset-0 w-full h-full object-cover"
         draggable={false}
         fetchPriority={current === 0 ? 'high' : 'auto'}
+        onLoad={() => setIsFirstLoaded(true)}
+        onError={onImageError}
       />
 
       {(hasText || showButton) && (

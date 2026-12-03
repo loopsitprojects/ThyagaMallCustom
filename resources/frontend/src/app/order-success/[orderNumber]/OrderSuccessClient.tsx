@@ -27,6 +27,7 @@ import { Order } from '@/types';
 import { useCart } from '@/context/CartContext';
 import OrderReceipt from '@/components/order/OrderReceipt';
 import { getAssetUrl } from '@/utils/assets';
+import { lastOrderKey } from '@/utils/lastOrder';
 
 export default function OrderSuccessClient() {
   const params = useParams();
@@ -111,7 +112,7 @@ export default function OrderSuccessClient() {
     if (orderNumber) {
       setIsLoading(true);
       api
-        .getOrder(orderNumber)
+        .getOrder(orderNumber, { key: lastOrderKey(orderNumber) })
         .then((res) => {
           if (res.success && res.data) {
             setOrder(res.data);

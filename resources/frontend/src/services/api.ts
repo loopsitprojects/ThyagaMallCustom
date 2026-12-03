@@ -28,6 +28,7 @@ import {
   ProductReview,
   ReviewSummary,
   OrderEmailRecipient,
+  OrderNumberSettings,
   MerchantWaybill,
   CourierTracking,
   AdminPermissionKey,
@@ -766,6 +767,8 @@ export const api = {
     data: {
       order_id: number;
       order_number: string;
+      /** Set when the number is sequential: needed to open the order later */
+      access_key: string | null;
       total: number;
       shipping_fee: number;
       discount: number;
@@ -783,10 +786,14 @@ export const api = {
     });
   },
 
-  async getOrder(orderNumber: string): Promise<{ success: boolean; data: Order }> {
+  async getOrder(orderNumber: string, proof: { key?: string; contact?: string } = {}): Promise<{ success: boolean; data: Order }> {
     // Signed-in customers see their own contact details; everyone else gets them masked.
     const token = typeof window !== 'undefined' ? localStorage.getItem('thyaga_customer_token') : null;
-    return fetcher(`/orders/${orderNumber}`, token ? { headers: { Authorization: `Bearer ${token}` } } : {});
+    return fetcher('/orders/track', {
+      method: 'POST',
+      body: JSON.stringify({ order_number: orderNumber, ...proof }),
+      ...(token ? { headers: { Authorization: `Bearer ${token}` } } : {}),
+    });
   },
 
   async trackConsignment(trackingNumber: string): Promise<{ success: boolean; data: CourierTracking }> {
@@ -1177,6 +1184,24 @@ export const api = {
       method: 'PUT',
       headers: { Authorization: `Bearer ${token}` },
       body: JSON.stringify({ order_status: status }),
+    });
+  },
+
+  async getAdminOrderNumbers(token: string): Promise<{ success: boolean; data: OrderNumberSettings }> {
+    return fetcher('/admin/order-numbers', {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  },
+
+  // Leave next_number out to keep counting: orders may have come in since the form was opened.
+  async updateAdminOrderNumbers(
+    token: string,
+    settings: Omit<OrderNumberSettings, 'next_number'> & { next_number?: number }
+  ): Promise<{ success: boolean; message: string; data: OrderNumberSettings }> {
+    return fetcher('/admin/order-numbers', {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify(settings),
     });
   },
 

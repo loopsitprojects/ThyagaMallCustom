@@ -37,7 +37,8 @@ class OrderConfirmation extends Mailable
                 'paymentMethodLabel' => NewOrderPlaced::PAYMENT_METHOD_LABELS[$this->order->payment_method] ?? ucfirst($this->order->payment_method),
                 'logoPath' => public_path('logo.png'),
                 'logoUrl' => "{$frontendUrl}/logo.png",
-                'orderUrl' => "{$frontendUrl}/track-order/?order_number=".urlencode($this->order->order_number),
+                'orderUrl' => "{$frontendUrl}/track-order/?order_number=".urlencode($this->order->order_number)
+                    .($this->order->access_key ? '&key='.$this->order->access_key : ''),
             ],
         );
     }

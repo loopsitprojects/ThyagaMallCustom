@@ -208,6 +208,15 @@ export interface MerchantWaybill {
   delivery_label: string;
 }
 
+/** Admin → Orders → Order numbers */
+export interface OrderNumberSettings {
+  enabled: boolean;
+  prefix: string;
+  /** Shorter numbers are padded with zeros */
+  digits: number;
+  next_number: number;
+}
+
 export interface Order {
   id: number;
   order_number: string;

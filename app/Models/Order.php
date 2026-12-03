@@ -13,6 +13,7 @@ class Order extends Model
 
     protected $fillable = [
         'order_number',
+        'access_key',
         'user_id',
         'customer_name',
         'customer_email',
@@ -34,12 +35,42 @@ class Order extends Model
         'notes',
     ];
 
+    /** Opens the order's public page, so only the customer may get it. */
+    protected $hidden = [
+        'access_key',
+    ];
+
     protected $casts = [
         'subtotal' => 'decimal:2',
         'discount' => 'decimal:2',
         'shipping_fee' => 'decimal:2',
         'total' => 'decimal:2',
     ];
+
+    /**
+     * Whether someone who knows the order number may see the order. Random numbers (no access key)
+     * are proof enough; sequential ones also need the key, or the email or phone on the order.
+     */
+    public function canBeViewedWith(?User $viewer, ?string $key, ?string $contact): bool
+    {
+        if ($this->access_key === null || ($viewer !== null && $viewer->id === $this->user_id)) {
+            return true;
+        }
+
+        if ($key !== null && hash_equals($this->access_key, $key)) {
+            return true;
+        }
+
+        $contact = strtolower(trim((string) $contact));
+        if (str_contains($contact, '@')) {
+            return $contact === strtolower(trim($this->customer_email));
+        }
+
+        // The last 9 digits match whether it was typed as 077..., 77... or +9477...
+        $phone = fn (string $value): string => substr((string) preg_replace('/\D/', '', $value), -9);
+
+        return strlen($phone($contact)) === 9 && $phone($contact) === $phone($this->customer_phone);
+    }
 
     public function user(): BelongsTo
     {

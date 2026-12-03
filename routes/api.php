@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\Admin\AdminMerchantController;
 use App\Http\Controllers\Api\Admin\AdminNewsletterController;
 use App\Http\Controllers\Api\Admin\AdminOnboardingAdController;
 use App\Http\Controllers\Api\Admin\AdminOrderController;
+use App\Http\Controllers\Api\Admin\AdminOrderNumberController;
 use App\Http\Controllers\Api\Admin\AdminProductController;
 use App\Http\Controllers\Api\Admin\AdminReportController;
 use App\Http\Controllers\Api\Admin\AdminRestockRequestController;
@@ -130,6 +131,7 @@ Route::post('/newsletter/subscribe', [NewsletterController::class, 'subscribe'])
 
 Route::prefix('orders')->group(function () {
     Route::post('/', [OrderController::class, 'store'])->middleware('throttle:10,1');
+    Route::post('/track', [OrderController::class, 'track'])->middleware('throttle:20,1');
     Route::get('/{order_number}', [OrderController::class, 'show'])->middleware('throttle:30,1');
 });
 
@@ -264,6 +266,8 @@ Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function ()
     // Orders Management
     Route::middleware('admin.permission:orders')->group(function () {
         Route::get('/orders', [AdminOrderController::class, 'index']);
+        Route::get('/order-numbers', [AdminOrderNumberController::class, 'show']);
+        Route::put('/order-numbers', [AdminOrderNumberController::class, 'update']);
         Route::get('/orders/{id}', [AdminOrderController::class, 'show']);
         Route::put('/orders/{id}/status', [AdminOrderController::class, 'updateStatus']);
         Route::get('/orders/{id}/waybills', [AdminOrderController::class, 'waybills']);

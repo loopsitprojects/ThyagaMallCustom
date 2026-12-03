@@ -2,8 +2,9 @@
 
 import React, { useState, useEffect, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { api } from '@/services/api';
+import { api, ApiError } from '@/services/api';
 import { CourierTracking, Order } from '@/types';
+import { lastOrderKey } from '@/utils/lastOrder';
 import { formatLkDate, formatLkDateTime } from '@/utils/datetime';
 import {
   Search,
@@ -24,7 +25,7 @@ type LookupResult =
 
 type StatusTone = 'delivered' | 'problem' | 'moving';
 
-/** Thyaga order numbers start with "THY-"; anything else is treated as a courier tracking number. */
+/** Random order numbers start with "THY-"; others may be an order or a courier tracking number. */
 function isOrderNumber(value: string): boolean {
   return /^THY-/i.test(value.trim());
 }
@@ -232,9 +233,12 @@ function OrderStatusView({ order }: { order: Order }) {
 function TrackOrderContent() {
   const searchParams = useSearchParams();
   // ?order_number=THY-... (existing links) or ?tracking=RP... (courier tracking links)
-  const initialQuery = searchParams.get('order_number') || searchParams.get('tracking') || '';
+  const linkedOrder = searchParams.get('order_number') || '';
+  const linkedKey = searchParams.get('key') || '';
+  const initialQuery = linkedOrder || searchParams.get('tracking') || '';
 
   const [query, setQuery] = useState(initialQuery);
+  const [contact, setContact] = useState('');
   const [result, setResult] = useState<LookupResult | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -246,18 +250,30 @@ function TrackOrderContent() {
     setError(null);
     setResult(null);
 
-    if (isOrderNumber(value)) {
+    const key = value === linkedOrder ? linkedKey || lastOrderKey(value) : lastOrderKey(value);
+    const contactValue = contact.trim();
+    const isSignedIn = Boolean(localStorage.getItem('thyaga_customer_token'));
+    const isThyOrder = isOrderNumber(value);
+
+    // Order numbers can have any prefix, so anything with proof of purchase is tried as an order first.
+    if (isThyOrder || key || contactValue || isSignedIn || value === linkedOrder) {
       try {
-        const res = await api.getOrder(value);
-        if (res.success && res.data) {
-          setResult({ kind: 'order', order: res.data });
-        }
-      } catch {
-        setError('We could not find an order with this order number. Please verify the code.');
-      } finally {
+        const res = await api.getOrder(value, { key, contact: contactValue || undefined });
+        setResult({ kind: 'order', order: res.data });
         setIsLoading(false);
+        return;
+      } catch (err) {
+        const notFound = err instanceof ApiError && err.status === 404;
+        if (!notFound || isThyOrder || contactValue || value === linkedOrder) {
+          setError(
+            notFound
+              ? 'We could not find this order. Check the order number, and enter the email or phone number you ordered with.'
+              : err instanceof Error ? err.message : 'Something went wrong. Please try again.'
+          );
+          setIsLoading(false);
+          return;
+        }
       }
-      return;
     }
 
     try {
@@ -266,7 +282,8 @@ function TrackOrderContent() {
         setResult({ kind: 'courier', tracking: res.data });
       }
     } catch (err) {
-      setError(err instanceof Error && err.message ? err.message : 'We could not find a delivery with this tracking number.');
+      const message = err instanceof Error && err.message ? err.message : 'We could not find a delivery with this tracking number.';
+      setError(`${message} If this is an order number, also enter the email or phone number you ordered with.`);
     } finally {
       setIsLoading(false);
     }
@@ -288,11 +305,12 @@ function TrackOrderContent() {
       <div className="bg-white rounded-2xl border border-gray-200/80 p-8 shadow-xs">
         <h1 className="text-2xl font-black text-gray-900 mb-6">Track Your Order</h1>
 
-        <form onSubmit={handleSearch} className="flex gap-2 mb-6">
+        <form onSubmit={handleSearch} className="flex flex-col sm:flex-row gap-2 mb-6">
           <input
             type="text"
             required
-            placeholder="Order number or courier tracking number"
+            aria-label="Order number or courier tracking number"
+            placeholder="Order or tracking number"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             autoComplete="off"
@@ -300,10 +318,19 @@ function TrackOrderContent() {
             maxLength={40}
             className="flex-1 px-4 py-2.5 text-xs sm:text-sm border border-gray-300 rounded-xl focus:outline-hidden focus:border-[#36135d] uppercase tracking-wider placeholder:normal-case placeholder:tracking-normal"
           />
+          <input
+            type="text"
+            aria-label="Email or phone number used for the order"
+            placeholder="Email or phone (for orders)"
+            value={contact}
+            onChange={(e) => setContact(e.target.value)}
+            maxLength={255}
+            className="flex-1 px-4 py-2.5 text-xs sm:text-sm border border-gray-300 rounded-xl focus:outline-hidden focus:border-[#36135d]"
+          />
           <button
             type="submit"
             disabled={isLoading}
-            className="bg-[#36135d] hover:bg-[#a7144c] text-white px-6 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider transition flex items-center gap-2 cursor-pointer disabled:opacity-50"
+            className="bg-[#36135d] hover:bg-[#a7144c] text-white px-6 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
           >
             {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
             <span>Track</span>
