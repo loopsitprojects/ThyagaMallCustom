@@ -1,6 +1,8 @@
 @php
     $money = fn ($amount) => 'Rs.'.number_format((float) $amount, 2);
-    $merchantLines = $isStoreCopy ? $order->items->filter(fn ($item) => $item->product?->merchant) : collect();
+    $merchantLines = $isStoreCopy ? $order->items->filter(fn ($item) => $item->product?->merchant || $item->product?->cost_price !== null) : collect();
+    $imageUrl = fn (string $image) => str_starts_with($image, '/') ? rtrim((string) config('app.frontend_url'), '/').$image : $image;
+    $isPickup = $order->delivery_method === 'pickup';
 @endphp
 <!DOCTYPE html>
 <html lang="en">
@@ -43,13 +45,13 @@
                                             <tr>
                                                 @if ($item->product_image)
                                                     <td style="padding-right:12px;vertical-align:middle;">
-                                                        <img src="{{ $item->product_image }}" alt="" width="44" height="44" style="display:block;width:44px;height:44px;object-fit:cover;border-radius:6px;border:0;">
+                                                        <img src="{{ $imageUrl($item->product_image) }}" alt="" width="44" height="44" style="display:block;width:44px;height:44px;object-fit:cover;border-radius:6px;border:0;">
                                                     </td>
                                                 @endif
                                                 <td style="vertical-align:middle;line-height:1.5;">
                                                     {{ $item->product_name }}
                                                     @if ($isStoreCopy && $item->product?->sku)
-                                                        <br><span style="color:#6b6b6b;">(#{{ $item->product->sku }})</span>
+                                                        <br><span style="color:#6b6b6b;">(#{{ ltrim($item->product->sku, '#') }})</span>
                                                     @endif
                                                 </td>
                                             </tr>
@@ -66,16 +68,20 @@
                                 <td style="padding:14px 0 6px;">Subtotal:</td>
                                 <td align="right" style="padding:14px 0 6px;">{{ $money($order->subtotal) }}</td>
                             </tr>
+                            <tr>
+                                <td style="padding:6px 0;">Shipping:</td>
+                                <td align="right" style="padding:6px 0;">{{ $isPickup ? 'Store pickup (free)' : ((float) $order->shipping_fee > 0 ? $money($order->shipping_fee) : 'Free shipping') }}</td>
+                            </tr>
                             @if ((float) $order->discount > 0)
                                 <tr>
-                                    <td style="padding:6px 0;">Discount{{ $order->voucher_code ? " ({$order->voucher_code})" : '' }}:</td>
+                                    <td style="padding:6px 0;">Order Total:</td>
+                                    <td align="right" style="padding:6px 0;">{{ $money($order->subtotal + $order->shipping_fee) }}</td>
+                                </tr>
+                                <tr>
+                                    <td style="padding:6px 0;">{{ $order->voucher_redemption_id ? 'Thyāga redemption' : 'Discount'.($order->voucher_code ? " ({$order->voucher_code})" : '') }}:</td>
                                     <td align="right" style="padding:6px 0;">&minus;{{ $money($order->discount) }}</td>
                                 </tr>
                             @endif
-                            <tr>
-                                <td style="padding:6px 0;">Shipping:</td>
-                                <td align="right" style="padding:6px 0;">{{ $order->delivery_method === 'pickup' ? 'Store pickup (free)' : ((float) $order->shipping_fee > 0 ? $money($order->shipping_fee) : 'Free shipping') }}</td>
-                            </tr>
                             <tr>
                                 <td style="padding:6px 0;font-weight:700;">Total:</td>
                                 <td align="right" style="padding:6px 0;font-weight:800;font-size:16px;">{{ $money($order->total) }}</td>
@@ -95,32 +101,46 @@
                                 <h3 style="margin:0 0 8px;font-size:14px;font-weight:700;">Merchant info</h3>
                                 <ul style="margin:0;padding-left:20px;font-size:13px;line-height:1.7;">
                                     @foreach ($merchantLines as $item)
-                                        <li>{{ $item->product_name }} &mdash; {{ $item->product->merchant->name }}</li>
+                                        <li>{{ $item->product_name }} &mdash; {{ $item->product->merchant?->name ?? 'No merchant' }}{{ $item->product->cost_price !== null ? ' (Cost: '.$money($item->product->cost_price).')' : '' }}</li>
                                     @endforeach
                                 </ul>
                             </div>
                         @endif
 
-                        <div style="border-top:1px solid #e7e5ea;padding:16px 0;">
-                            @if ($order->delivery_method === 'pickup')
-                                <h3 style="margin:0 0 8px;font-size:14px;font-weight:700;">Store pickup</h3>
-                                <p style="margin:0 0 8px;font-size:13px;line-height:1.6;">Collect this order from the store below. We'll contact you when it's ready.</p>
-                            @else
-                                <h3 style="margin:0 0 8px;font-size:14px;font-weight:700;">Billing &amp; shipping address</h3>
-                            @endif
-                            <p style="margin:0;font-size:13px;line-height:1.6;">
-                                @if ($order->delivery_method !== 'pickup')
+                        @if ($isStoreCopy && $order->voucher_redemption_id)
+                            <p style="margin:0;border-top:1px solid #e7e5ea;padding:16px 0;font-size:13px;"><strong>Thyāga Redemption ID(s):</strong> {{ $order->voucher_redemption_id }}</p>
+                        @endif
+
+                        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #e7e5ea;font-size:13px;line-height:1.6;">
+                            <tr>
+                                <td width="50%" style="padding:16px 12px 16px 0;vertical-align:top;">
+                                    <h3 style="margin:0 0 8px;font-size:14px;font-weight:700;">{{ $isPickup ? 'Customer' : 'Billing address' }}</h3>
                                     {{ $order->customer_name }}<br>
-                                @endif
-                                {!! nl2br(e($order->shipping_address)) !!}<br>
-                                {{ $order->shipping_city }}
-                                @if ($order->shipping_postal_code)
-                                    <br>{{ $order->shipping_postal_code }}
-                                @endif
-                                <br><a href="tel:{{ $order->customer_phone }}" style="color:#7c3aed;">{{ $order->customer_phone }}</a>
-                                <br><a href="mailto:{{ $order->customer_email }}" style="color:#7c3aed;">{{ $order->customer_email }}</a>
-                            </p>
-                        </div>
+                                    @unless ($isPickup)
+                                        {!! nl2br(e($order->shipping_address)) !!}<br>
+                                        {{ $order->shipping_city }}<br>
+                                        @if ($order->shipping_postal_code)
+                                            {{ $order->shipping_postal_code }}<br>
+                                        @endif
+                                    @endunless
+                                    <a href="tel:{{ $order->customer_phone }}" style="color:#7c3aed;">{{ $order->customer_phone }}</a><br>
+                                    <a href="mailto:{{ $order->customer_email }}" style="color:#7c3aed;">{{ $order->customer_email }}</a>
+                                </td>
+                                <td width="50%" style="padding:16px 0;vertical-align:top;">
+                                    <h3 style="margin:0 0 8px;font-size:14px;font-weight:700;">{{ $isPickup ? 'Store pickup' : 'Shipping address' }}</h3>
+                                    @if ($isPickup)
+                                        Collect this order from the store below. We'll contact you when it's ready.<br>
+                                    @else
+                                        {{ $order->customer_name }}<br>
+                                    @endif
+                                    {!! nl2br(e($order->shipping_address)) !!}<br>
+                                    {{ $order->shipping_city }}
+                                    @if ($order->shipping_postal_code)
+                                        <br>{{ $order->shipping_postal_code }}
+                                    @endif
+                                </td>
+                            </tr>
+                        </table>
 
                         @if ($order->notes)
                             <div style="border-top:1px solid #e7e5ea;padding:16px 0;">
@@ -133,7 +153,8 @@
                 <tr>
                     <td align="center" style="padding:20px 32px 32px;font-size:14px;line-height:1.6;">
                         @if ($isStoreCopy)
-                            Congratulations on the sale!
+                            Congratulations on the sale!<br>
+                            <a href="{{ $orderUrl }}" style="display:inline-block;margin-top:16px;padding:12px 24px;background:#36135d;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:700;">Manage the order &amp; waybills</a>
                         @else
                             <a href="{{ $orderUrl }}" style="display:inline-block;margin-bottom:16px;padding:12px 24px;background:#36135d;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:700;">View your order</a><br>
                             Questions about your order? Just reply to this email.

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Jobs\SendRestockEmails;
+use App\Services\RestockAlertSettings;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -24,6 +25,7 @@ class Product extends Model
         'description',
         'regular_price',
         'sale_price',
+        'cost_price',
         'stock_quantity',
         'low_stock_threshold',
         'rating_avg',
@@ -35,9 +37,15 @@ class Product extends Model
     protected $casts = [
         'regular_price' => 'decimal:2',
         'sale_price' => 'decimal:2',
+        'cost_price' => 'decimal:2',
         'rating_avg' => 'decimal:2',
         'is_featured' => 'boolean',
         'is_active' => 'boolean',
+    ];
+
+    /** What the merchant charges us: never part of public API responses. */
+    protected $hidden = [
+        'cost_price',
     ];
 
     protected $appends = [
@@ -47,15 +55,22 @@ class Product extends Model
     ];
 
     /**
-     * Whenever a product becomes buyable again, tell the shoppers waiting on it.
+     * New products without a merchant get the one their SKU belongs to.
+     *
+     * Whenever a product becomes buyable again, tell the shoppers waiting on it
+     * (if automatic restock emails are on).
      * Hooked here so every way of changing stock (admin form, CSV import, commands) is covered.
      */
     protected static function booted(): void
     {
+        static::creating(function (Product $product) {
+            $product->merchant_id ??= Merchant::idForSku($product->sku);
+        });
+
         static::updated(function (Product $product) {
             $wasAvailable = $product->getOriginal('is_active') && $product->getOriginal('stock_quantity') > 0;
 
-            if (! $wasAvailable && $product->is_active && $product->stock_quantity > 0) {
+            if (! $wasAvailable && $product->isAvailable() && app(RestockAlertSettings::class)->autoSend()) {
                 DB::afterCommit(fn () => SendRestockEmails::dispatchAfterResponse($product));
             }
         });
@@ -130,6 +145,12 @@ class Product extends Model
         }
 
         return null;
+    }
+
+    /** Visible in the shop and in stock. */
+    public function isAvailable(): bool
+    {
+        return $this->is_active && $this->stock_quantity > 0;
     }
 
     public function getIsInStockAttribute(): bool

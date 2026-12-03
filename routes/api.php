@@ -231,6 +231,9 @@ Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function ()
     // Emails waiting on out-of-stock products
     Route::middleware('admin.permission:restock-alerts')->group(function () {
         Route::get('/restock-requests', [AdminRestockRequestController::class, 'index']);
+        Route::put('/restock-requests/settings', [AdminRestockRequestController::class, 'updateSettings']);
+        Route::get('/restock-requests/products/{product}/preview', [AdminRestockRequestController::class, 'preview']);
+        Route::post('/restock-requests/products/{product}/send', [AdminRestockRequestController::class, 'send']);
         Route::delete('/restock-requests/{id}', [AdminRestockRequestController::class, 'destroy']);
     });
 

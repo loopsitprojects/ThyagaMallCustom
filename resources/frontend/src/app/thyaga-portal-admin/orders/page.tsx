@@ -57,6 +57,19 @@ const ORDER_STATUS_OPTIONS: Array<{
   },
 ];
 
+/** Same grouping as the waybills: one entry per merchant, items without one together. */
+function groupItemsByMerchant(order: Order | null) {
+  const groups = new Map<number | null, { id: number | null; name: string; items: string[] }>();
+  order?.items?.forEach((item) => {
+    const merchant = item.product?.merchant;
+    const id = merchant?.id ?? null;
+    const group = groups.get(id) ?? { id, name: merchant?.name ?? 'Thyaga In-House / Direct', items: [] };
+    group.items.push(`${item.product_name} ×${item.quantity}`);
+    groups.set(id, group);
+  });
+  return Array.from(groups.values());
+}
+
 export default function AdminOrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [pagination, setPagination] = useState({ current_page: 1, last_page: 1, total: 0 });
@@ -66,13 +79,15 @@ export default function AdminOrdersPage() {
 
   // Selected Order for Modal View
   const [activeOrder, setActiveOrder] = useState<Order | null>(null);
-  const [waybillOrder, setWaybillOrder] = useState<{ id: number; order_number: string } | null>(null);
+  const [waybillOrder, setWaybillOrder] = useState<{ id: number; order_number: string; merchantId?: number | null } | null>(null);
   const [statusUpdating, setStatusUpdating] = useState(false);
   const [updatingOrderIds, setUpdatingOrderIds] = useState<Record<number, boolean>>({});
   const [feedback, setFeedback] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const fetchOrders = async (page = 1) => {
+  const merchantGroups = groupItemsByMerchant(activeOrder);
+
+  const fetchOrders = async (page = 1, searchTerm = search) => {
     const token = localStorage.getItem('thyaga_admin_token') || '';
     if (!token) return;
 
@@ -81,7 +96,7 @@ export default function AdminOrdersPage() {
       const res = await api.getAdminOrders(token, {
         page,
         status: selectedStatus || undefined,
-        search: search || undefined,
+        search: searchTerm || undefined,
       });
 
       if (res.success) {
@@ -96,6 +111,14 @@ export default function AdminOrdersPage() {
   };
 
   useEffect(() => {
+    // "Manage the order" in the new-order email links here with ?search=<order number>
+    const linkedOrder = new URLSearchParams(window.location.search).get('search');
+    if (linkedOrder && !search) {
+      setSearch(linkedOrder);
+      fetchOrders(1, linkedOrder);
+      window.history.replaceState(null, '', window.location.pathname);
+      return;
+    }
     fetchOrders(1);
   }, [selectedStatus]);
 
@@ -393,7 +416,7 @@ export default function AdminOrdersPage() {
       {/* Order Detail & Status Transition Modal */}
       {activeOrder && (
         <div className="fixed inset-0 z-50 overflow-y-auto bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full max-h-[92vh] overflow-y-auto p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between border-b border-gray-100 pb-3">
               <div>
                 <h3 className="text-base font-black text-gray-900">
@@ -490,18 +513,27 @@ export default function AdminOrdersPage() {
                 </div>
               </div>
 
-              {/* Waybill Button */}
-              <div className="pt-3 border-t border-gray-100">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setWaybillOrder({ id: activeOrder.id, order_number: activeOrder.order_number });
-                  }}
-                  className="w-full bg-[#36135d] hover:bg-[#4d1c83] text-white py-2.5 px-4 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition shadow-xs cursor-pointer"
-                >
-                  <FileText className="w-4 h-4" />
-                  <span>Generate Merchant Waybill(s)</span>
-                </button>
+              {/* One waybill per merchant */}
+              <div className="pt-3 border-t border-gray-100 space-y-2">
+                <h4 className="font-bold text-gray-900 uppercase text-[10px] tracking-wider">
+                  Waybills by Merchant ({merchantGroups.length})
+                </h4>
+                {merchantGroups.map((group) => (
+                  <div key={group.id ?? 'direct'} className="flex items-center justify-between gap-3 p-2 border border-gray-100 rounded-lg">
+                    <div className="min-w-0">
+                      <div className="font-bold text-gray-800 truncate">{group.name}</div>
+                      <div className="text-gray-400 truncate" title={group.items.join(', ')}>{group.items.join(', ')}</div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setWaybillOrder({ id: activeOrder.id, order_number: activeOrder.order_number, merchantId: group.id })}
+                      className="shrink-0 bg-purple-50 hover:bg-[#36135d] hover:text-white text-[#36135d] px-2.5 py-1.5 rounded-lg font-bold transition cursor-pointer flex items-center gap-1 border border-purple-200"
+                    >
+                      <FileText className="w-3.5 h-3.5" />
+                      <span>Waybill</span>
+                    </button>
+                  </div>
+                ))}
               </div>
             </div>
           </div>
@@ -513,6 +545,7 @@ export default function AdminOrdersPage() {
         <MerchantWaybillModal
           orderId={waybillOrder.id}
           orderNumber={waybillOrder.order_number}
+          initialMerchantId={waybillOrder.merchantId}
           onClose={() => setWaybillOrder(null)}
         />
       )}

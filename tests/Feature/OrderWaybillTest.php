@@ -185,4 +185,20 @@ class OrderWaybillTest extends TestCase
             ->assertSee('No.2 Sulaiman Terrace, Colombo 5')
             ->assertSee('JOY- 0710982629');
     }
+
+    public function test_items_without_a_merchant_can_be_printed_on_their_own(): void
+    {
+        [$order] = $this->createOrderWithMerchants();
+        $order->items()->create([
+            'product_id' => Product::create([
+                'name' => 'Gift Wrap', 'slug' => 'gift-wrap', 'sku' => 'THY-1', 'regular_price' => 100, 'stock_quantity' => 1,
+            ])->id,
+            'product_name' => 'Gift Wrap', 'unit_price' => 100, 'quantity' => 1, 'total_price' => 100,
+        ]);
+
+        $this->withToken($this->adminToken())->get("/api/admin/orders/{$order->id}/waybill-print/0")
+            ->assertOk()
+            ->assertSee('Gift Wrap')
+            ->assertDontSee('Wireless SOS alarm');
+    }
 }

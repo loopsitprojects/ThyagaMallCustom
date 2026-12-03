@@ -34,6 +34,23 @@ class Merchant extends Model
         'is_featured' => 'boolean',
     ];
 
+    /**
+     * SKUs start with the merchant's code: "#0002GM/77" belongs to merchant 0002GM.
+     */
+    public static function codeFromSku(?string $sku): ?string
+    {
+        $matched = preg_match('~^(\d{3,4}[A-Z]+|\d{3,4}(?=/))~', strtoupper(ltrim((string) $sku, '# ')), $parts);
+
+        return $matched ? $parts[1] : null;
+    }
+
+    public static function idForSku(?string $sku): ?int
+    {
+        $code = self::codeFromSku($sku);
+
+        return $code ? self::where('code', $code)->value('id') : null;
+    }
+
     public function products(): HasMany
     {
         return $this->hasMany(Product::class);

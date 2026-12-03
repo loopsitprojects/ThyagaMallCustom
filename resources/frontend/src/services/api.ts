@@ -581,7 +581,8 @@ export const api = {
   async getAdminRestockRequests(token: string, params: { page?: number; status?: string; search?: string } = {}): Promise<{
     success: boolean;
     data: ProductWithRestockRequests[];
-    stats: { waiting: number; notified: number };
+    auto_send: boolean;
+    stats: { waiting: number; ready: number; notified: number };
     pagination: { current_page: number; last_page: number; per_page: number; total: number };
   }> {
     const query = new URLSearchParams();
@@ -591,6 +592,35 @@ export const api = {
     const qs = query.toString();
     return fetcher(`/admin/restock-requests${qs ? `?${qs}` : ''}`, {
       headers: { Authorization: `Bearer ${token}` },
+    });
+  },
+
+  async updateAdminRestockSettings(token: string, autoSend: boolean): Promise<{ success: boolean; message: string; auto_send: boolean }> {
+    return fetcher('/admin/restock-requests/settings', {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ auto_send: autoSend }),
+    });
+  },
+
+  async getAdminRestockPreview(token: string, productId: number): Promise<{
+    success: boolean;
+    data: { subject: string; html: string; recipients: string[] };
+  }> {
+    return fetcher(`/admin/restock-requests/products/${productId}/preview`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  },
+
+  // Sends one batch: repeat with next_after_id until it is null.
+  async sendAdminRestockEmails(token: string, productId: number, afterId: number): Promise<{
+    success: boolean;
+    data: { sent: number; failed: number; next_after_id: number | null };
+  }> {
+    return fetcher(`/admin/restock-requests/products/${productId}/send`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ after_id: afterId }),
     });
   },
 
@@ -1150,9 +1180,10 @@ export const api = {
     });
   },
 
+  // merchantId 0 prints the items without a merchant; leave it out for every waybill.
   // Printable waybill page (HTML). Needs the admin token, so it can't be a plain link.
   async getAdminWaybillPrintPage(token: string, id: number, merchantId?: number | null): Promise<Blob> {
-    const res = await fetch(`${API_BASE}/admin/orders/${id}/waybill-print${merchantId ? `/${merchantId}` : ''}`, {
+    const res = await fetch(`${API_BASE}/admin/orders/${id}/waybill-print${merchantId != null ? `/${merchantId}` : ''}`, {
       headers: { Authorization: `Bearer ${token}`, Accept: 'text/html' },
       cache: 'no-store',
     });

@@ -19,12 +19,15 @@ import { MerchantWaybill } from '@/types';
 interface MerchantWaybillModalProps {
   orderId: number;
   orderNumber: string;
+  /** Merchant to show first (null = items without a merchant). */
+  initialMerchantId?: number | null;
   onClose: () => void;
 }
 
 export default function MerchantWaybillModal({
   orderId,
   orderNumber,
+  initialMerchantId,
   onClose,
 }: MerchantWaybillModalProps) {
   const [isLoading, setIsLoading] = useState(true);
@@ -49,11 +52,15 @@ export default function MerchantWaybillModal({
         return;
       }
 
-      setIsLoading(false);
+      setIsLoading(true);
       try {
         const res = await api.getAdminOrderWaybills(token, orderId);
         if (res.success && res.data) {
-          setWaybills(res.data.waybills || []);
+          const loaded = res.data.waybills || [];
+          setWaybills(loaded);
+          if (initialMerchantId !== undefined) {
+            setSelectedMerchantIndex(Math.max(0, loaded.findIndex((wb) => wb.merchant.id === initialMerchantId)));
+          }
           if (res.data.waybills?.[0]) {
             setDeliveryDate(res.data.waybills[0].delivery_date || 'Within 24 hours');
             setDeliveryAddress(res.data.waybills[0].delivery_address || 'THYAGA OFFICE');
@@ -76,13 +83,13 @@ export default function MerchantWaybillModal({
     };
 
     fetchWaybills();
-  }, [orderId]);
+  }, [orderId, initialMerchantId]);
 
   const openPrintPage = async () => {
     // Opened before the request, or the browser blocks it as a pop-up.
     const tab = window.open('', '_blank');
     try {
-      const merchantId = viewAll ? null : waybills[selectedMerchantIndex]?.merchant.id;
+      const merchantId = viewAll ? null : waybills[selectedMerchantIndex]?.merchant.id ?? 0;
       const page = await api.getAdminWaybillPrintPage(localStorage.getItem('thyaga_admin_token') || '', orderId, merchantId);
       const url = URL.createObjectURL(page);
       if (tab) tab.location.href = url;

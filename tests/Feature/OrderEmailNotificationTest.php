@@ -102,18 +102,19 @@ class OrderEmailNotificationTest extends TestCase
     {
         $merchant = Merchant::create(['name' => 'Living Styles', 'slug' => 'living-styles', 'code' => 'LS', 'status' => 'active']);
         $product = $this->product();
-        $product->update(['merchant_id' => $merchant->id]);
+        $product->update(['merchant_id' => $merchant->id, 'cost_price' => 3800]);
         $this->postJson('/api/orders', $this->checkoutPayload($product))->assertCreated();
 
         $mail = new NewOrderPlaced(Order::firstOrFail());
 
+        $mail->assertHasSubject("[Thyaga Mall]: You've got a new order: #".Order::first()->order_number);
         $mail->assertSeeInHtml('New order: #'.Order::first()->order_number);
         $mail->assertSeeInHtml('Wireless SOS Alarm');
         $mail->assertSeeInHtml('(#0015LS/006)');
         $mail->assertSeeInHtml('Rs.4,940.00');
         $mail->assertSeeInHtml('Free shipping');
         $mail->assertSeeInHtml('Cash on Delivery');
-        $mail->assertSeeInHtml('Wireless SOS Alarm &mdash; Living Styles', false);
+        $mail->assertSeeInHtml('Wireless SOS Alarm &mdash; Living Styles (Cost: Rs.3,800.00)', false);
         $mail->assertSeeInHtml('334 T B Jayah Mawatha');
         $mail->assertHasReplyTo('rameez@example.com');
     }
@@ -143,7 +144,7 @@ class OrderEmailNotificationTest extends TestCase
     {
         $merchant = Merchant::create(['name' => 'Living Styles', 'slug' => 'living-styles', 'code' => 'LS', 'status' => 'active']);
         $product = $this->product();
-        $product->update(['merchant_id' => $merchant->id]);
+        $product->update(['merchant_id' => $merchant->id, 'cost_price' => 3800]);
         $this->postJson('/api/orders', $this->checkoutPayload($product))->assertCreated();
         $order = Order::firstOrFail();
 
@@ -156,6 +157,30 @@ class OrderEmailNotificationTest extends TestCase
         $mail->assertSeeInHtml("/track-order/?order_number={$order->order_number}");
         $mail->assertDontSeeInHtml('Living Styles');
         $mail->assertDontSeeInHtml('0015LS/006');
+        $mail->assertDontSeeInHtml('3,800.00');
+    }
+
+    public function test_new_order_email_shows_the_thyaga_redemption_and_its_id_to_staff_only(): void
+    {
+        $this->postJson('/api/orders', $this->checkoutPayload($this->product()))->assertCreated();
+        $order = Order::firstOrFail();
+        $order->update(['discount' => 4000, 'total' => 940, 'voucher_code' => 'THY-1', 'voucher_redemption_id' => '1000213478']);
+
+        $staffMail = new NewOrderPlaced($order);
+        $staffMail->assertSeeInOrderInHtml(['Order Total:', 'Rs.4,940.00', 'Thyāga redemption:', 'Rs.4,000.00', 'Rs.940.00']);
+        $staffMail->assertSeeInHtml('1000213478');
+
+        (new OrderConfirmation($order))->assertDontSeeInHtml('1000213478');
+    }
+
+    public function test_uploaded_product_images_get_a_full_url_in_the_email(): void
+    {
+        config(['app.frontend_url' => 'https://shop.test/thyaga']);
+        $product = $this->product();
+        $product->images()->create(['image_url' => '/uploads/alarm.jpg', 'is_primary' => true]);
+        $this->postJson('/api/orders', $this->checkoutPayload($product))->assertCreated();
+
+        (new NewOrderPlaced(Order::firstOrFail()))->assertSeeInHtml('src="https://shop.test/thyaga/uploads/alarm.jpg"', false);
     }
 
     public function test_editors_get_403_on_email_settings(): void

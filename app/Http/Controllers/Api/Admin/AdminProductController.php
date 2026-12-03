@@ -40,6 +40,7 @@ class AdminProductController extends Controller
         }
 
         $products = $query->latest()->paginate(15);
+        $products->getCollection()->each->makeVisible('cost_price');
 
         return response()->json([
             'success' => true,
@@ -61,6 +62,7 @@ class AdminProductController extends Controller
             'merchant_id' => 'nullable|exists:merchants,id',
             'regular_price' => 'required|numeric|min:0',
             'sale_price' => 'nullable|numeric|min:0',
+            'cost_price' => 'nullable|numeric|min:0|max:99999999',
             'stock_quantity' => 'required|integer|min:0',
             'sku' => 'nullable|string|max:50',
             'short_description' => 'nullable|string',
@@ -81,6 +83,7 @@ class AdminProductController extends Controller
             'sku' => $sku,
             'regular_price' => $validated['regular_price'],
             'sale_price' => $validated['sale_price'] ?? null,
+            'cost_price' => $validated['cost_price'] ?? null,
             'stock_quantity' => $validated['stock_quantity'],
             'short_description' => $validated['short_description'] ?? null,
             'description' => $validated['description'] ?? null,
@@ -109,7 +112,7 @@ class AdminProductController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Product created successfully',
-            'data' => $product->load('images', 'category', 'merchant'),
+            'data' => $product->load('images', 'category', 'merchant')->makeVisible('cost_price'),
         ], 201);
     }
 
@@ -123,6 +126,7 @@ class AdminProductController extends Controller
             'merchant_id' => 'nullable|exists:merchants,id',
             'regular_price' => 'sometimes|required|numeric|min:0',
             'sale_price' => 'nullable|numeric|min:0',
+            'cost_price' => 'nullable|numeric|min:0|max:99999999',
             'stock_quantity' => 'sometimes|required|integer|min:0',
             'sku' => 'nullable|string|max:50',
             'short_description' => 'nullable|string',
@@ -159,7 +163,7 @@ class AdminProductController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Product updated successfully',
-            'data' => $product->load('images', 'category'),
+            'data' => $product->load('images', 'category')->makeVisible('cost_price'),
         ]);
     }
 
@@ -227,6 +231,7 @@ class AdminProductController extends Controller
                 'Merchant',
                 'Regular Price',
                 'Sale Price',
+                'Cost Price',
                 'Stock Quantity',
                 'Short Description',
                 'Description',
@@ -247,6 +252,7 @@ class AdminProductController extends Controller
                     $p->merchant ? $p->merchant->name : '',
                     $p->regular_price,
                     $p->sale_price ?? '',
+                    $p->cost_price ?? '',
                     $p->stock_quantity,
                     $p->short_description ?? '',
                     $p->description ?? '',
@@ -290,6 +296,7 @@ class AdminProductController extends Controller
                 'Merchant',
                 'Regular Price',
                 'Sale Price',
+                'Cost Price',
                 'Stock Quantity',
                 'Short Description',
                 'Description',
@@ -305,6 +312,7 @@ class AdminProductController extends Controller
                 '',
                 '4500.00',
                 '3990.00',
+                '2800.00',
                 '100',
                 'Crystal-clear audio with deep bass and ENC noise cancellation',
                 'Experience superior sound with 30-hour battery life and fast charging.',
@@ -320,6 +328,7 @@ class AdminProductController extends Controller
                 '',
                 '1200.00',
                 '',
+                '850.00',
                 '75',
                 'Single-origin high-grown Ceylon green tea leaves',
                 'Handpicked from Nuwara Eliya estates. Rich in natural antioxidants.',
@@ -428,6 +437,7 @@ class AdminProductController extends Controller
                 }
 
                 $salePrice = ! empty($row['sale_price']) ? floatval(preg_replace('/[^0-9.]/', '', $row['sale_price'])) : null;
+                $costPrice = ($row['cost_price'] ?? '') !== '' ? floatval(preg_replace('/[^0-9.]/', '', $row['cost_price'])) : null;
                 $stockQuantity = isset($row['stock_quantity']) ? intval(preg_replace('/[^0-9]/', '', $row['stock_quantity'])) : 50;
 
                 // Category lookup
@@ -488,6 +498,7 @@ class AdminProductController extends Controller
                             'merchant_id' => $merchantId ?? $existingProduct->merchant_id,
                             'regular_price' => $regularPrice,
                             'sale_price' => $salePrice,
+                            'cost_price' => $costPrice ?? $existingProduct->cost_price,
                             'stock_quantity' => $stockQuantity,
                             'short_description' => $shortDesc ?? $existingProduct->short_description,
                             'description' => $description ?? $existingProduct->description,
@@ -523,6 +534,7 @@ class AdminProductController extends Controller
                         'merchant_id' => $merchantId,
                         'regular_price' => $regularPrice,
                         'sale_price' => $salePrice,
+                        'cost_price' => $costPrice,
                         'stock_quantity' => $stockQuantity,
                         'short_description' => $shortDesc,
                         'description' => $description,

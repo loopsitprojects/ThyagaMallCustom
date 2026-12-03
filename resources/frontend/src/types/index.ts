@@ -61,6 +61,8 @@ export interface Product {
   description: string | null;
   regular_price: number | string;
   sale_price: number | string | null;
+  /** Admin product endpoints only. */
+  cost_price?: number | string | null;
   stock_quantity: number;
   low_stock_threshold: number;
   rating_avg: number | string;
@@ -464,6 +466,8 @@ export interface RestockRequest {
 
 export interface ProductWithRestockRequests extends Product {
   restock_requests: RestockRequest[];
+  /** Shoppers not emailed yet, whatever the status filter */
+  waiting_count: number;
 }
 
 /** Homepage product sections whose products are picked in Admin → Homepage Sections */

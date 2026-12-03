@@ -8,6 +8,7 @@ use App\Models\Admin;
 use App\Models\Product;
 use App\Models\RestockRequest;
 use App\Models\User;
+use App\Services\RestockAlertSettings;
 use Exception;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -87,6 +88,7 @@ class RestockRequestTest extends TestCase
     public function test_restocking_emails_only_waiting_shoppers_of_that_product(): void
     {
         Mail::fake();
+        app(RestockAlertSettings::class)->setAutoSend(true);
         $product = $this->product();
         $waiting = $this->subscribe($product, 'waiting@example.com');
         $this->subscribe($product, 'done@example.com')->update(['notified_at' => now()->subDay()]);
@@ -102,6 +104,7 @@ class RestockRequestTest extends TestCase
     public function test_no_email_unless_the_product_becomes_available(): void
     {
         Mail::fake();
+        app(RestockAlertSettings::class)->setAutoSend(true);
         $token = $this->adminToken();
         $outOfStock = $this->product();
         $this->subscribe($outOfStock, 'a@example.com');
@@ -121,12 +124,99 @@ class RestockRequestTest extends TestCase
     public function test_unhiding_a_restocked_product_emails_waiting_shoppers(): void
     {
         Mail::fake();
+        app(RestockAlertSettings::class)->setAutoSend(true);
         $product = $this->product(['stock_quantity' => 5, 'is_active' => false]);
         $this->subscribe($product, 'waiting@example.com');
 
         $this->withToken($this->adminToken())->putJson("/api/admin/products/{$product->id}", ['is_active' => true])->assertOk();
 
         Mail::assertSent(ProductRestocked::class, 1);
+    }
+
+    public function test_nothing_is_sent_automatically_until_an_admin_turns_it_on(): void
+    {
+        Mail::fake();
+        $token = $this->adminToken();
+        $product = $this->product();
+        $this->subscribe($product, 'waiting@example.com');
+
+        $this->withToken($token)->putJson("/api/admin/products/{$product->id}", ['stock_quantity' => 10])->assertOk();
+        Mail::assertNothingSent();
+
+        $this->withToken($token)->putJson('/api/admin/restock-requests/settings', ['auto_send' => true])->assertOk();
+        $this->withToken($token)->getJson('/api/admin/restock-requests')->assertJsonPath('auto_send', true);
+        $product->fresh()->update(['stock_quantity' => 0]);
+        $this->withToken($token)->putJson("/api/admin/products/{$product->id}", ['stock_quantity' => 10])->assertOk();
+        Mail::assertSent(ProductRestocked::class, 1);
+    }
+
+    public function test_preview_shows_the_email_and_waiting_shoppers_without_sending(): void
+    {
+        $product = $this->product(['stock_quantity' => 5]);
+        $waiting = $this->subscribe($product, 'waiting@example.com');
+        $this->subscribe($product, 'done@example.com')->update(['notified_at' => now()]);
+
+        $response = $this->withToken($this->adminToken())->getJson("/api/admin/restock-requests/products/{$product->id}/preview")
+            ->assertOk()
+            ->assertJsonPath('data.subject', 'Back in stock: Gift Hamper')
+            ->assertJsonPath('data.recipients', ['waiting@example.com']);
+
+        $this->assertStringContainsString('Rs.5,000.00', $response->json('data.html'));
+        $this->assertNull($waiting->fresh()->notified_at);
+    }
+
+    public function test_admin_sends_the_emails_in_batches_and_nobody_gets_two(): void
+    {
+        Mail::fake();
+        $token = $this->adminToken();
+        $product = $this->product(['stock_quantity' => 5]);
+        foreach (range(1, 12) as $number) {
+            $this->subscribe($product, "shopper{$number}@example.com");
+        }
+        $url = "/api/admin/restock-requests/products/{$product->id}/send";
+
+        $afterId = $this->withToken($token)->postJson($url)->assertOk()->assertJsonPath('data.sent', 10)->json('data.next_after_id');
+        $this->withToken($token)->postJson($url, ['after_id' => $afterId])
+            ->assertJsonPath('data.sent', 2)
+            ->assertJsonPath('data.next_after_id', null);
+        $this->withToken($token)->postJson($url)->assertJsonPath('data.sent', 0);
+
+        Mail::assertSent(ProductRestocked::class, 12);
+    }
+
+    public function test_manual_send_is_refused_while_the_product_is_unavailable(): void
+    {
+        Mail::fake();
+        $token = $this->adminToken();
+        foreach ([$this->product(), $this->product(['slug' => 'hidden', 'stock_quantity' => 5, 'is_active' => false])] as $product) {
+            $this->subscribe($product, 'waiting@example.com');
+            $this->withToken($token)->postJson("/api/admin/restock-requests/products/{$product->id}/send")->assertUnprocessable();
+        }
+
+        Mail::assertNothingSent();
+    }
+
+    public function test_ready_filter_lists_only_waiting_shoppers_of_available_products(): void
+    {
+        $back = $this->product(['stock_quantity' => 5]);
+        $this->subscribe($back, 'a@example.com');
+        $this->subscribe($this->product(['slug' => 'still-out']), 'b@example.com');
+
+        $this->withToken($this->adminToken())->getJson('/api/admin/restock-requests?status=ready')
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $back->id)
+            ->assertJsonPath('data.0.waiting_count', 1)
+            ->assertJsonPath('stats.ready', 1)
+            ->assertJsonPath('stats.waiting', 2);
+    }
+
+    public function test_guests_cannot_preview_send_or_change_the_setting(): void
+    {
+        $product = $this->product(['stock_quantity' => 5]);
+
+        $this->getJson("/api/admin/restock-requests/products/{$product->id}/preview")->assertUnauthorized();
+        $this->postJson("/api/admin/restock-requests/products/{$product->id}/send")->assertUnauthorized();
+        $this->putJson('/api/admin/restock-requests/settings', ['auto_send' => true])->assertUnauthorized();
     }
 
     public function test_failed_email_stays_waiting_and_does_not_stop_the_rest(): void

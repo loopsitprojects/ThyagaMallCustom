@@ -13,24 +13,31 @@ import {
   Copy,
   ChevronLeft,
   ChevronRight,
+  Mail,
 } from 'lucide-react';
 import { api } from '@/services/api';
 import { ProductWithRestockRequests, RestockRequest } from '@/types';
 import { getAssetUrl } from '@/utils/assets';
+import RestockEmailModal from '@/components/admin/RestockEmailModal';
 
 const SEARCH_DELAY_MS = 300;
 
-type StatusFilter = '' | 'waiting' | 'notified';
+type StatusFilter = '' | 'waiting' | 'ready' | 'notified';
 
 const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
   { value: '', label: 'All' },
   { value: 'waiting', label: 'Waiting' },
+  { value: 'ready', label: 'Ready to send' },
   { value: 'notified', label: 'Notified' },
 ];
 
 export default function AdminRestockAlertsPage() {
   const [products, setProducts] = useState<ProductWithRestockRequests[]>([]);
-  const [stats, setStats] = useState({ waiting: 0, notified: 0 });
+  const [stats, setStats] = useState({ waiting: 0, ready: 0, notified: 0 });
+  const [autoSend, setAutoSend] = useState(false);
+  const [isSavingAutoSend, setIsSavingAutoSend] = useState(false);
+  const [previewProduct, setPreviewProduct] = useState<ProductWithRestockRequests | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [pagination, setPagination] = useState({ current_page: 1, last_page: 1, total: 0 });
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState<StatusFilter>('');
@@ -63,6 +70,7 @@ export default function AdminRestockAlertsPage() {
         if (cancelled || !res.success) return;
         setProducts(res.data);
         setStats(res.stats);
+        setAutoSend(res.auto_send);
         setPagination(res.pagination);
       })
       .catch((err) => {
@@ -74,11 +82,33 @@ export default function AdminRestockAlertsPage() {
     return () => {
       cancelled = true;
     };
-  }, [page, status, appliedSearch]);
+  }, [page, status, appliedSearch, reloadKey]);
 
   const changeStatus = (next: StatusFilter) => {
     setStatus(next);
     setPage(1);
+  };
+
+  const toggleAutoSend = async () => {
+    setIsSavingAutoSend(true);
+    try {
+      const res = await api.updateAdminRestockSettings(token(), !autoSend);
+      setAutoSend(res.auto_send);
+      notify('success', res.message);
+    } catch (err) {
+      notify('error', err instanceof Error ? err.message : 'Could not save the setting');
+    } finally {
+      setIsSavingAutoSend(false);
+    }
+  };
+
+  const handleSent = (sent: number, failed: number, error?: string) => {
+    setPreviewProduct(null);
+    setReloadKey((key) => key + 1);
+    const summary = `${sent} email${sent === 1 ? '' : 's'} sent`;
+    if (error) notify('error', `${summary}, then stopped: ${error}`);
+    else if (failed > 0) notify('error', `${summary}, ${failed} failed and still waiting. You can send again.`);
+    else notify('success', summary);
   };
 
   const remove = async (product: ProductWithRestockRequests, request: RestockRequest) => {
@@ -88,10 +118,16 @@ export default function AdminRestockAlertsPage() {
       const res = await api.deleteAdminRestockRequest(token(), request.id);
       setProducts((prev) =>
         prev
-          .map((p) => (p.id === product.id ? { ...p, restock_requests: p.restock_requests.filter((r) => r.id !== request.id) } : p))
+          .map((p) => (p.id === product.id
+            ? { ...p, waiting_count: p.waiting_count - (request.notified_at ? 0 : 1), restock_requests: p.restock_requests.filter((r) => r.id !== request.id) }
+            : p))
           .filter((p) => p.restock_requests.length > 0)
       );
-      setStats((prev) => (request.notified_at ? { ...prev, notified: prev.notified - 1 } : { ...prev, waiting: prev.waiting - 1 }));
+      setStats((prev) => (request.notified_at ? { ...prev, notified: prev.notified - 1 } : {
+        ...prev,
+        waiting: prev.waiting - 1,
+        ready: prev.ready - (product.is_active && product.stock_quantity > 0 ? 1 : 0),
+      }));
       notify('success', res.message);
     } catch (err) {
       notify('error', err instanceof Error ? err.message : 'Could not remove the email');
@@ -118,18 +154,44 @@ export default function AdminRestockAlertsPage() {
             <span>Customers</span>
           </span>
           <h1 className="text-xl sm:text-2xl font-black text-gray-900">Restock Alerts</h1>
-          <p className="text-xs text-gray-500">Emails left on out-of-stock products. Shoppers are emailed automatically when the product is back in stock.</p>
+          <p className="text-xs text-gray-500">Emails left on out-of-stock products, so you can tell shoppers when the product is back.</p>
         </div>
         <div className="flex gap-3 shrink-0">
           <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-2 text-center">
             <div className="text-lg font-black text-amber-900">{stats.waiting}</div>
             <div className="text-[10px] font-bold uppercase tracking-wider text-amber-700">Waiting</div>
           </div>
+          <div className="bg-purple-50 border border-purple-200 rounded-xl px-4 py-2 text-center">
+            <div className="text-lg font-black text-[#36135d]">{stats.ready}</div>
+            <div className="text-[10px] font-bold uppercase tracking-wider text-purple-700">Ready to send</div>
+          </div>
           <div className="bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-2 text-center">
             <div className="text-lg font-black text-emerald-900">{stats.notified}</div>
             <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">Notified</div>
           </div>
         </div>
+      </div>
+
+      <div className="bg-white rounded-2xl border border-gray-200/80 p-4 shadow-xs flex items-center justify-between gap-4">
+        <div>
+          <h2 id="auto-send-label" className="text-sm font-bold text-gray-900">Send restock emails automatically</h2>
+          <p className="text-xs text-gray-500">
+            {autoSend
+              ? 'On: shoppers are emailed as soon as a product comes back in stock. Products already back in stock still need the Preview & send button.'
+              : 'Off: nothing is sent until you press Preview & send on a product.'}
+          </p>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={autoSend}
+          aria-labelledby="auto-send-label"
+          onClick={toggleAutoSend}
+          disabled={isLoading || isSavingAutoSend}
+          className={`relative w-11 h-6 rounded-full shrink-0 transition-colors cursor-pointer disabled:opacity-50 ${autoSend ? 'bg-[#36135d]' : 'bg-gray-300'}`}
+        >
+          <span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform ${autoSend ? 'translate-x-5' : ''}`} />
+        </button>
       </div>
 
       {feedback && (
@@ -196,6 +258,16 @@ export default function AdminRestockAlertsPage() {
                     {product.restock_requests.length} email{product.restock_requests.length === 1 ? '' : 's'}
                   </p>
                 </div>
+                {product.waiting_count > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setPreviewProduct(product)}
+                    className="h-8 px-3 rounded-lg bg-[#36135d] hover:bg-[#4d1c83] text-white text-[11px] font-bold flex items-center gap-1.5 cursor-pointer shrink-0"
+                  >
+                    <Mail className="w-3.5 h-3.5" />
+                    <span>Preview &amp; send ({product.waiting_count})</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => copyEmails(product)}
@@ -242,6 +314,10 @@ export default function AdminRestockAlertsPage() {
             </section>
           ))}
         </div>
+      )}
+
+      {previewProduct && (
+        <RestockEmailModal product={previewProduct} onClose={() => setPreviewProduct(null)} onSent={handleSent} />
       )}
 
       {pagination.last_page > 1 && (

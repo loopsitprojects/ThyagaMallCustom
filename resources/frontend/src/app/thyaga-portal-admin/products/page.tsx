@@ -86,6 +86,7 @@ export default function AdminProductsPage() {
     sku: '',
     regular_price: '',
     sale_price: '',
+    cost_price: '',
     stock_quantity: '50',
     short_description: '',
     description: '',
@@ -346,6 +347,7 @@ export default function AdminProductsPage() {
       sku: '',
       regular_price: '',
       sale_price: '',
+      cost_price: '',
       stock_quantity: '50',
       short_description: '',
       description: '',
@@ -363,6 +365,7 @@ export default function AdminProductsPage() {
       sku: p.sku || '',
       regular_price: p.regular_price.toString(),
       sale_price: p.sale_price ? p.sale_price.toString() : '',
+      cost_price: p.cost_price != null ? p.cost_price.toString() : '',
       stock_quantity: p.stock_quantity.toString(),
       short_description: p.short_description || '',
       description: p.description || '',
@@ -385,6 +388,7 @@ export default function AdminProductsPage() {
         sku: formData.sku || undefined,
         regular_price: parseFloat(formData.regular_price),
         sale_price: formData.sale_price ? parseFloat(formData.sale_price) : null,
+        cost_price: formData.cost_price ? parseFloat(formData.cost_price) : null,
         stock_quantity: parseInt(formData.stock_quantity, 10),
         short_description: formData.short_description || undefined,
         description: formData.description || undefined,
@@ -1220,7 +1224,7 @@ export default function AdminProductsPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold text-gray-700 mb-1">Regular Price (Rs.) *</label>
                   <input
@@ -1241,6 +1245,20 @@ export default function AdminProductsPage() {
                     onChange={(e) => setFormData({ ...formData, sale_price: e.target.value })}
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg"
                     placeholder="Optional"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="product-cost-price" className="block font-semibold text-gray-700 mb-1">Merchant Cost (Rs.)</label>
+                  <input
+                    id="product-cost-price"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={formData.cost_price}
+                    onChange={(e) => setFormData({ ...formData, cost_price: e.target.value })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                    placeholder="Staff only"
                   />
                 </div>
 

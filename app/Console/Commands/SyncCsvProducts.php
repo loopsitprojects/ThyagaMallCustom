@@ -56,9 +56,6 @@ class SyncCsvProducts extends Command
     /** @var list<string> */
     private array $sql = [];
 
-    /** @var array<int, true> ids of the merchants that exist */
-    private array $merchantIds = [];
-
     /** @var list<string> slugs of the products added in this run */
     private array $createdSlugs = [];
 
@@ -74,7 +71,6 @@ class SyncCsvProducts extends Command
         $dryRun = (bool) $this->option('dry-run');
         $rows = $this->readRows($file);
         $this->buildCategoryLookup();
-        $this->merchantIds = Merchant::pluck('id')->flip()->map(fn () => true)->all();
 
         $existing = Product::all()->keyBy('sku');
         $updates = [];
@@ -268,11 +264,8 @@ class SyncCsvProducts extends Command
         $slugs->put($slug, 0);
         $this->createdSlugs[] = $slug;
 
-        $merchantId = $this->merchantFor($data['category_id']);
-
         $product = Product::create([
             'category_id' => $data['category_id'],
-            'merchant_id' => $merchantId,
             'name' => $data['name'],
             'slug' => $slug,
             'sku' => $data['sku'],
@@ -299,7 +292,7 @@ class SyncCsvProducts extends Command
             $order++;
         }
 
-        $this->sql[] = $this->insertSql($product, $merchantId, array_keys($data['images']));
+        $this->sql[] = $this->insertSql($product, array_keys($data['images']));
     }
 
     /**
@@ -391,26 +384,6 @@ class SyncCsvProducts extends Command
     }
 
     /**
-     * Same merchant guess as thyaga:import-csv, keyed by category slug instead of fixed ids.
-     */
-    private function merchantFor(?int $categoryId): ?int
-    {
-        $slug = $categoryId ? ($this->categorySlugs[$categoryId] ?? null) : null;
-
-        $merchantId = match ($slug) {
-            'personalcare', 'perfumes' => 1,
-            'footwear', 'lifestyle' => 2,
-            'beverages' => 3,
-            'appliances', 'accessories-electronics' => 4,
-            'confectionery' => 7,
-            'kitchen', 'living' => 6,
-            default => null,
-        };
-
-        return $merchantId !== null && isset($this->merchantIds[$merchantId]) ? $merchantId : null;
-    }
-
-    /**
      * @param  list<string>  $slugs
      */
     private function appendSlugs(array $slugs): void
@@ -456,12 +429,12 @@ class SyncCsvProducts extends Command
     }
 
     /**
-     * Insert that finds the category and merchant by slug / id on the target server, and is
+     * Insert that finds the category and merchant by slug / code on the target server, and is
      * skipped when a product with the same SKU already exists there.
      *
      * @param  list<string>  $images
      */
-    private function insertSql(Product $product, ?int $merchantId, array $images): string
+    private function insertSql(Product $product, array $images): string
     {
         $categorySlug = $this->categorySlugs[$product->category_id] ?? 'home';
         $q = fn ($v) => $this->quote($v);
@@ -469,7 +442,7 @@ class SyncCsvProducts extends Command
 
         $sql = 'INSERT INTO `products` (`category_id`, `brand_id`, `merchant_id`, `name`, `slug`, `sku`, `short_description`, `description`, `regular_price`, `sale_price`, `stock_quantity`, `low_stock_threshold`, `rating_avg`, `reviews_count`, `is_featured`, `is_active`, `created_at`, `updated_at`)'
             ."\nSELECT COALESCE((SELECT `id` FROM `categories` WHERE `slug` = {$q($categorySlug)} LIMIT 1), (SELECT `id` FROM `categories` WHERE `slug` = 'home' LIMIT 1)), NULL, "
-            .($merchantId ? "(SELECT `id` FROM `merchants` WHERE `id` = {$merchantId})" : 'NULL').', '
+            ."(SELECT `id` FROM `merchants` WHERE `code` = {$q(Merchant::codeFromSku($product->sku))} LIMIT 1), "
             .implode(', ', [
                 $q($product->name), $q($product->slug), $sku, $q($product->short_description), $q($product->description),
                 $q((float) $product->regular_price), $q($product->sale_price === null ? null : (float) $product->sale_price),
