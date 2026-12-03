@@ -46,6 +46,7 @@ class BrandController extends Controller
             ->where('is_active', true)
             ->with(['category', 'images'])
             ->latest()
+            ->orderByDesc('id')
             ->paginate(24);
 
         return response()->json([

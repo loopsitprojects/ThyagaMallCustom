@@ -66,6 +66,9 @@ class ProductController extends Controller
                 break;
         }
 
+        // Many products share a date, price or rating: without a unique tie-breaker, pages repeat and skip items.
+        $query->orderByDesc('id');
+
         $perPage = min(100, max(1, (int) $request->query('per_page', 24)));
         $products = $query->paginate($perPage);
 
