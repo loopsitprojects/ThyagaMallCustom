@@ -1,0 +1,122 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\ActivityLog;
+use App\Models\Order;
+use App\Models\Product;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
+use OpenSSLAsymmetricKey;
+use Tests\TestCase;
+
+class WebxpayCallbackTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private OpenSSLAsymmetricKey $privateKey;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Mail::fake();
+        Http::preventStrayRequests();
+        $this->privateKey = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
+        config([
+            'webxpay.mode' => 'live',
+            'webxpay.public_key' => openssl_pkey_get_details($this->privateKey)['key'],
+            'thyaga.api_key' => 'test-key',
+            'thyaga.mode' => 'live',
+            'thyaga.endpoints.live' => 'https://thyaga.test/',
+        ]);
+    }
+
+    private function cardOrder(): Order
+    {
+        $product = Product::create([
+            'name' => 'Ceramic Mug', 'slug' => 'ceramic-mug', 'sku' => 'MUG-001',
+            'regular_price' => 4000, 'stock_quantity' => 10, 'is_active' => true,
+        ]);
+        $this->postJson('/api/orders', [
+            'customer_name' => 'Nimali Silva', 'customer_email' => 'nimali@example.com', 'customer_phone' => '0771234567',
+            'shipping_address' => '12 Galle Road', 'shipping_city' => 'Colombo',
+            'items' => [['product_id' => $product->id, 'quantity' => 1]], 'payment_method' => 'webxpay',
+        ])->assertCreated();
+
+        return Order::firstOrFail();
+    }
+
+    private function signedCallback(string $payment): void
+    {
+        openssl_private_encrypt($payment, $signature, $this->privateKey);
+        $this->post('/api/payment/webxpay/callback', [
+            'payment' => base64_encode($payment),
+            'signature' => base64_encode($signature),
+        ])->assertRedirect();
+    }
+
+    public function test_approved_payment_in_webxpays_documented_format_marks_the_order_paid(): void
+    {
+        $order = $this->cardOrder();
+
+        $this->signedCallback("{$order->order_number}|T372016I24522| 2026-12-03 09:57:52|00| Approved|40");
+
+        $this->assertSame('paid', $order->fresh()->payment_status);
+        $this->assertStringContainsString('T372016I24522', $order->fresh()->notes);
+        $this->assertStringContainsString('Rs. 4000.00', ActivityLog::where('action', 'PAYMENT_CONFIRMED')->sole()->description);
+    }
+
+    public function test_declined_payment_leaves_the_order_unpaid_and_releases_the_voucher(): void
+    {
+        Http::fake(['thyaga.test/cancel-redemption/*' => Http::response(['status' => 'CANCELLED'])]);
+        $order = $this->cardOrder();
+        $order->update(['voucher_redemption_id' => 'RED-1']);
+
+        $this->signedCallback("{$order->order_number}|T372016I24522| 2026-12-03 09:57:52|15| No such issuer|1");
+
+        $this->assertSame('pending', $order->fresh()->payment_status);
+        Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), 'cancel-redemption/RED-1'));
+    }
+
+    public function test_unreadable_signed_response_neither_pays_the_order_nor_releases_the_voucher(): void
+    {
+        Http::fake();
+        $order = $this->cardOrder();
+        $order->update(['voucher_redemption_id' => 'RED-1']);
+
+        $this->signedCallback("{$order->order_number}|00");
+
+        $this->assertSame('pending', $order->fresh()->payment_status);
+        Http::assertNothingSent();
+    }
+
+    public function test_signed_amount_that_differs_from_the_order_is_not_accepted(): void
+    {
+        $order = $this->cardOrder();
+
+        $this->signedCallback(json_encode(['order_id' => $order->order_number, 'status' => 'success', 'status_code' => '00', 'transaction_id' => 'T1', 'amount' => '1.00']));
+
+        $this->assertSame('pending', $order->fresh()->payment_status);
+        $this->assertTrue(ActivityLog::where('action', 'PAYMENT_AMOUNT_MISMATCH')->exists());
+    }
+
+    public function test_card_checkout_is_refused_rather_than_sending_an_unencrypted_amount(): void
+    {
+        config(['webxpay.public_key' => '']);
+        $product = Product::create([
+            'name' => 'Mug', 'slug' => 'mug', 'sku' => 'MUG-2', 'regular_price' => 4000, 'stock_quantity' => 10, 'is_active' => true,
+        ]);
+
+        $this->postJson('/api/orders', [
+            'customer_name' => 'Nimali Silva', 'customer_email' => 'nimali@example.com', 'customer_phone' => '0771234567',
+            'shipping_address' => '12 Galle Road', 'shipping_city' => 'Colombo',
+            'items' => [['product_id' => $product->id, 'quantity' => 1]], 'payment_method' => 'webxpay',
+        ])->assertUnprocessable()->assertJsonValidationErrors(['payment_method']);
+
+        $this->assertSame(0, Order::count());
+        $this->assertSame(10, $product->fresh()->stock_quantity);
+    }
+}

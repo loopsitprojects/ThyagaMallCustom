@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Resources\PublicOrderResource;
 use App\Jobs\SendOrderPlacedEmails;
 use App\Models\Order;
 use App\Models\OrderItem;
@@ -225,7 +226,7 @@ class OrderController extends Controller
 
         return response()->json([
             'success' => true,
-            'data' => $order,
+            'data' => new PublicOrderResource($order),
         ]);
     }
 }

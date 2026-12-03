@@ -7,6 +7,7 @@ use App\Models\ThyagaVoucherHold;
 use Exception;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 class ThyagaVoucherService
 {
@@ -84,11 +85,11 @@ class ThyagaVoucherService
             $statusCode = $response->status();
             $body = $response->json();
 
+            // Never log the body: it holds the voucher owner's name and phone number.
             Log::debug('Thyāga API Response', [
-                'endpoint' => $endpoint,
+                'endpoint' => $this->loggableEndpoint($endpoint),
                 'method' => $method,
                 'status' => $statusCode,
-                'body' => $body,
             ]);
 
             if ($response->successful()) {
@@ -113,8 +114,8 @@ class ThyagaVoucherService
             ];
         } catch (Exception $e) {
             Log::error('Thyāga API Connection Exception', [
-                'endpoint' => $endpoint,
-                'error' => $e->getMessage(),
+                'endpoint' => $this->loggableEndpoint($endpoint),
+                'error' => $e::class,
             ]);
 
             return [
@@ -124,6 +125,14 @@ class ThyagaVoucherService
                 'message' => 'Unable to connect to Thyāga voucher network. Please try again.',
             ];
         }
+    }
+
+    /**
+     * The API action without the voucher code or redemption id in its path.
+     */
+    private function loggableEndpoint(string $endpoint): string
+    {
+        return str_ends_with($endpoint, '/validateStatus') ? 'validateStatus' : Str::before($endpoint, '/');
     }
 
     /**
@@ -321,7 +330,8 @@ class ThyagaVoucherService
         Log::info('Thyāga completeRedemption executed', [
             'redemption_id' => $redemptionId,
             'order_reference' => $orderReference,
-            'result' => $result,
+            'success' => $result['success'],
+            'error_code' => $result['error_code'] ?? null,
         ]);
 
         return $result;
@@ -336,7 +346,8 @@ class ThyagaVoucherService
 
         Log::info('Thyāga cancelRedemption executed', [
             'redemption_id' => $redemptionId,
-            'result' => $result,
+            'success' => $result['success'],
+            'error_code' => $result['error_code'] ?? null,
         ]);
 
         return $result;
@@ -409,6 +420,19 @@ class ThyagaVoucherService
         }
 
         return reset($candidates) ?: 'UNKNOWN_ERROR';
+    }
+
+    /**
+     * First name plus initials, e.g. "Nimali Silva" to "Nimali S."
+     */
+    public function maskName(?string $name): string
+    {
+        $parts = preg_split('/\s+/u', trim((string) $name), -1, PREG_SPLIT_NO_EMPTY);
+        $first = array_shift($parts);
+
+        return $first === null
+            ? 'Valued Customer'
+            : trim($first.' '.implode(' ', array_map(fn (string $part): string => mb_substr($part, 0, 1).'.', $parts)));
     }
 
     /**

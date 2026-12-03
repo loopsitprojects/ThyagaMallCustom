@@ -78,6 +78,21 @@ export default function MerchantWaybillModal({
     fetchWaybills();
   }, [orderId]);
 
+  const openPrintPage = async () => {
+    // Opened before the request, or the browser blocks it as a pop-up.
+    const tab = window.open('', '_blank');
+    try {
+      const merchantId = viewAll ? null : waybills[selectedMerchantIndex]?.merchant.id;
+      const page = await api.getAdminWaybillPrintPage(localStorage.getItem('thyaga_admin_token') || '', orderId, merchantId);
+      const url = URL.createObjectURL(page);
+      if (tab) tab.location.href = url;
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (err) {
+      tab?.close();
+      setError(err instanceof Error ? err.message : 'Could not open the printable waybill.');
+    }
+  };
+
   // Which waybills to render
   const renderedWaybills = useMemo(() => {
     if (viewAll) {
@@ -178,15 +193,14 @@ export default function MerchantWaybillModal({
             </div>
 
             {/* Direct printable link */}
-            <a
-              href={`/admin/orders/${orderId}/waybill/${viewAll ? '' : (waybills[selectedMerchantIndex]?.merchant.id || '')}`}
-              target="_blank"
-              rel="noreferrer"
-              className="text-[#6d28d9] hover:text-[#5b21b6] font-bold text-[11px] flex items-center gap-1 ml-auto"
+            <button
+              type="button"
+              onClick={openPrintPage}
+              className="text-[#6d28d9] hover:text-[#5b21b6] font-bold text-[11px] flex items-center gap-1 ml-auto cursor-pointer"
             >
               <span>Open in new tab</span>
               <ExternalLink className="w-3 h-3" />
-            </a>
+            </button>
           </div>
         )}
 

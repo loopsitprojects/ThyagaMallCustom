@@ -13,11 +13,14 @@ import {
   ArrowRight,
   TrendingUp,
   Loader2,
+  BarChart3,
 } from 'lucide-react';
 import { api } from '@/services/api';
-import { Order, Category } from '@/types';
+import { Admin, Order, Category } from '@/types';
+import { hasAdminPermission } from '@/utils/adminPermissions';
 
 export default function AdminDashboardPage() {
+  const [adminUser, setAdminUser] = useState<Admin | null>(null);
   const [stats, setStats] = useState<{
     total_sales: number;
     total_orders: number;
@@ -34,6 +37,13 @@ export default function AdminDashboardPage() {
   useEffect(() => {
     const token = localStorage.getItem('thyaga_admin_token') || '';
     if (!token) return;
+
+    try {
+      const stored = localStorage.getItem('thyaga_admin_user');
+      if (stored) setAdminUser(JSON.parse(stored));
+    } catch {
+      // ignore
+    }
 
     api.getAdminStats(token).then((res) => {
       if (res.success && res.data) {
@@ -60,27 +70,42 @@ export default function AdminDashboardPage() {
           <p className="text-xs text-gray-500">Live analytics, order tracking, and inventory status for Thyaga Mall</p>
         </div>
         <div className="flex gap-2 flex-wrap">
-          <Link
-            href="/thyaga-portal-admin/merchants"
-            className="bg-purple-50 hover:bg-purple-100 text-[#36135d] text-xs font-bold px-3.5 py-2 rounded-xl border border-purple-200 transition flex items-center gap-1.5"
-          >
-            <Store className="w-3.5 h-3.5" />
-            <span>Merchants</span>
-          </Link>
-          <Link
-            href="/thyaga-portal-admin/flash-sales"
-            className="bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold px-3.5 py-2 rounded-xl border border-red-200 transition flex items-center gap-1.5"
-          >
-            <Zap className="w-3.5 h-3.5 fill-current" />
-            <span>Manage Flash Sales</span>
-          </Link>
-          <Link
-            href="/thyaga-portal-admin/products"
-            className="bg-[#36135d] hover:bg-[#a7144c] text-white text-xs font-bold px-3.5 py-2 rounded-xl transition flex items-center gap-1.5 shadow-xs"
-          >
-            <Package className="w-3.5 h-3.5" />
-            <span>Manage Products</span>
-          </Link>
+          {hasAdminPermission(adminUser, 'reports') && (
+            <Link
+              href="/thyaga-portal-admin/reports"
+              className="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold px-3.5 py-2 rounded-xl border border-emerald-200 transition flex items-center gap-1.5"
+            >
+              <BarChart3 className="w-3.5 h-3.5" />
+              <span>Reports</span>
+            </Link>
+          )}
+          {hasAdminPermission(adminUser, 'merchants') && (
+            <Link
+              href="/thyaga-portal-admin/merchants"
+              className="bg-purple-50 hover:bg-purple-100 text-[#36135d] text-xs font-bold px-3.5 py-2 rounded-xl border border-purple-200 transition flex items-center gap-1.5"
+            >
+              <Store className="w-3.5 h-3.5" />
+              <span>Merchants</span>
+            </Link>
+          )}
+          {hasAdminPermission(adminUser, 'flash-sales') && (
+            <Link
+              href="/thyaga-portal-admin/flash-sales"
+              className="bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold px-3.5 py-2 rounded-xl border border-red-200 transition flex items-center gap-1.5"
+            >
+              <Zap className="w-3.5 h-3.5 fill-current" />
+              <span>Manage Flash Sales</span>
+            </Link>
+          )}
+          {hasAdminPermission(adminUser, 'products') && (
+            <Link
+              href="/thyaga-portal-admin/products"
+              className="bg-[#36135d] hover:bg-[#a7144c] text-white text-xs font-bold px-3.5 py-2 rounded-xl transition flex items-center gap-1.5 shadow-xs"
+            >
+              <Package className="w-3.5 h-3.5" />
+              <span>Manage Products</span>
+            </Link>
+          )}
         </div>
       </div>
 
@@ -173,13 +198,15 @@ export default function AdminDashboardPage() {
               <h3 className="text-sm font-bold text-gray-900">Recent Customer Orders</h3>
               <p className="text-[11px] text-gray-400">Latest orders placed through Thyaga Mall</p>
             </div>
-            <Link
-              href="/thyaga-portal-admin/orders"
-              className="text-xs font-bold text-[#36135d] hover:text-[#a7144c] flex items-center gap-1"
-            >
-              <span>View All</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
+            {hasAdminPermission(adminUser, 'orders') && (
+              <Link
+                href="/thyaga-portal-admin/orders"
+                className="text-xs font-bold text-[#36135d] hover:text-[#a7144c] flex items-center gap-1"
+              >
+                <span>View All</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            )}
           </div>
 
           <div className="overflow-x-auto">
@@ -202,7 +229,11 @@ export default function AdminDashboardPage() {
                   {stats.recent_orders.map((ord) => (
                     <tr key={ord.id} className="hover:bg-gray-50/50 transition">
                       <td className="p-3 font-bold text-[#36135d]">
-                        <Link href={`/thyaga-portal-admin/orders`}>{ord.order_number}</Link>
+                        {hasAdminPermission(adminUser, 'orders') ? (
+                          <Link href="/thyaga-portal-admin/orders">{ord.order_number}</Link>
+                        ) : (
+                          <span>{ord.order_number}</span>
+                        )}
                       </td>
                       <td className="p-3">
                         <div className="font-semibold text-gray-800">{ord.customer_name}</div>

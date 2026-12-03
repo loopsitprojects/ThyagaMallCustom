@@ -30,6 +30,9 @@ import {
   OrderEmailRecipient,
   MerchantWaybill,
   CourierTracking,
+  AdminPermissionKey,
+  RolePermissionsData,
+  AdminReportSummary,
 } from '@/types';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8001/api';
@@ -750,22 +753,10 @@ export const api = {
     });
   },
 
-  async initiateWebxpay(orderNumber: string): Promise<{
-    success: boolean;
-    data: {
-      gateway_url: string;
-      params: Record<string, string>;
-      order_number: string;
-      total: number;
-    };
-  }> {
-    return fetcher(`/payment/webxpay/initiate/${orderNumber}`, {
-      method: 'POST',
-    });
-  },
-
   async getOrder(orderNumber: string): Promise<{ success: boolean; data: Order }> {
-    return fetcher(`/orders/${orderNumber}`);
+    // Signed-in customers see their own contact details; everyone else gets them masked.
+    const token = typeof window !== 'undefined' ? localStorage.getItem('thyaga_customer_token') : null;
+    return fetcher(`/orders/${orderNumber}`, token ? { headers: { Authorization: `Bearer ${token}` } } : {});
   },
 
   async trackConsignment(trackingNumber: string): Promise<{ success: boolean; data: CourierTracking }> {
@@ -782,6 +773,15 @@ export const api = {
     return fetcher('/admin/login', {
       method: 'POST',
       body: JSON.stringify({ email, password }),
+    });
+  },
+
+  async getAdminMe(token: string): Promise<{
+    success: boolean;
+    admin: Admin;
+  }> {
+    return fetcher('/admin/me', {
+      headers: { Authorization: `Bearer ${token}` },
     });
   },
 
@@ -1150,6 +1150,16 @@ export const api = {
     });
   },
 
+  // Printable waybill page (HTML). Needs the admin token, so it can't be a plain link.
+  async getAdminWaybillPrintPage(token: string, id: number, merchantId?: number | null): Promise<Blob> {
+    const res = await fetch(`${API_BASE}/admin/orders/${id}/waybill-print${merchantId ? `/${merchantId}` : ''}`, {
+      headers: { Authorization: `Bearer ${token}`, Accept: 'text/html' },
+      cache: 'no-store',
+    });
+    if (!res.ok) throw new ApiError('Could not open the printable waybill.', null, res.status);
+    return new Blob([await res.text()], { type: 'text/html;charset=utf-8' });
+  },
+
   async getAdminOrderWaybills(token: string, id: number): Promise<{
     success: boolean;
     data: {
@@ -1282,6 +1292,7 @@ export const api = {
     email: string;
     phone?: string;
     role: string;
+    permissions?: AdminPermissionKey[] | null;
     status: string;
     password?: string;
   }): Promise<{
@@ -1313,6 +1324,110 @@ export const api = {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${token}` },
     });
+  },
+
+  async getAdminRolePermissions(token: string): Promise<{
+    success: boolean;
+    data: RolePermissionsData;
+  }> {
+    return fetcher('/admin/role-permissions', {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  },
+
+  async updateAdminRolePermissions(
+    token: string,
+    roles: { manager: AdminPermissionKey[]; editor: AdminPermissionKey[] }
+  ): Promise<{
+    success: boolean;
+    message: string;
+    data: RolePermissionsData;
+  }> {
+    return fetcher('/admin/role-permissions', {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ roles }),
+    });
+  },
+
+  async getAdminReportSummary(token: string, params: {
+    start_date?: string;
+    end_date?: string;
+    order_status?: string;
+    payment_status?: string;
+    payment_method?: string;
+    delivery_method?: string;
+    merchant_id?: number;
+    category_id?: number;
+    stock_state?: string;
+  } = {}): Promise<{
+    success: boolean;
+    data: AdminReportSummary;
+  }> {
+    const query = new URLSearchParams();
+    if (params.start_date) query.append('start_date', params.start_date);
+    if (params.end_date) query.append('end_date', params.end_date);
+    if (params.order_status) query.append('order_status', params.order_status);
+    if (params.payment_status) query.append('payment_status', params.payment_status);
+    if (params.payment_method) query.append('payment_method', params.payment_method);
+    if (params.delivery_method) query.append('delivery_method', params.delivery_method);
+    if (params.merchant_id) query.append('merchant_id', params.merchant_id.toString());
+    if (params.category_id) query.append('category_id', params.category_id.toString());
+    if (params.stock_state) query.append('stock_state', params.stock_state);
+
+    const qs = query.toString();
+    return fetcher(`/admin/reports/summary${qs ? `?${qs}` : ''}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  },
+
+  async downloadAdminReportCsv(
+    token: string,
+    type: 'orders' | 'merchant-sales' | 'inventory' | 'product-sales' | 'vouchers' | 'customers',
+    params: {
+      start_date?: string;
+      end_date?: string;
+      order_status?: string;
+      payment_status?: string;
+      payment_method?: string;
+      delivery_method?: string;
+      merchant_id?: number;
+      category_id?: number;
+      stock_state?: string;
+    } = {}
+  ): Promise<{ blob: Blob; filename: string }> {
+    const query = new URLSearchParams();
+    if (params.start_date) query.append('start_date', params.start_date);
+    if (params.end_date) query.append('end_date', params.end_date);
+    if (params.order_status) query.append('order_status', params.order_status);
+    if (params.payment_status) query.append('payment_status', params.payment_status);
+    if (params.payment_method) query.append('payment_method', params.payment_method);
+    if (params.delivery_method) query.append('delivery_method', params.delivery_method);
+    if (params.merchant_id) query.append('merchant_id', params.merchant_id.toString());
+    if (params.category_id) query.append('category_id', params.category_id.toString());
+    if (params.stock_state) query.append('stock_state', params.stock_state);
+
+    const qs = query.toString();
+    const res = await fetch(`${API_BASE}/admin/reports/download/${type}${qs ? `?${qs}` : ''}`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'text/csv',
+      },
+    });
+
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new ApiError(errData.message || 'Failed to download report', null, res.status);
+    }
+
+    const disposition = res.headers.get('Content-Disposition') || '';
+    const match = disposition.match(/filename="?([^"]+)"?/i);
+    const filename = match ? match[1] : `thyaga_${type}_report.csv`;
+
+    return {
+      blob: await res.blob(),
+      filename,
+    };
   },
 
   async getAdminActivityLogs(token: string, params: {

@@ -7,6 +7,8 @@ import Link from 'next/link';
 import { Lock, Mail, ArrowRight, AlertCircle, Loader2 } from 'lucide-react';
 import { api } from '@/services/api';
 import { getAssetUrl } from '@/utils/assets';
+import { getFirstAllowedAdminPath } from '@/utils/adminPermissions';
+import { Admin } from '@/types';
 import PasswordInput from '@/components/common/PasswordInput';
 
 export default function AdminLoginPage() {
@@ -19,7 +21,17 @@ export default function AdminLoginPage() {
   useEffect(() => {
     const token = typeof window !== 'undefined' ? localStorage.getItem('thyaga_admin_token') : null;
     if (token) {
-      router.replace('/thyaga-portal-admin/dashboard/');
+      let target = '/thyaga-portal-admin/dashboard/';
+      try {
+        const stored = localStorage.getItem('thyaga_admin_user');
+        if (stored) {
+          const parsed = JSON.parse(stored) as Admin;
+          target = `${getFirstAllowedAdminPath(parsed) || '/thyaga-portal-admin/dashboard'}/`;
+        }
+      } catch {
+        // ignore
+      }
+      router.replace(target);
     }
   }, [router]);
 
@@ -33,7 +45,8 @@ export default function AdminLoginPage() {
       if (res.success && res.token) {
         localStorage.setItem('thyaga_admin_token', res.token);
         localStorage.setItem('thyaga_admin_user', JSON.stringify(res.admin));
-        router.replace('/thyaga-portal-admin/dashboard/');
+        const target = `${getFirstAllowedAdminPath(res.admin) || '/thyaga-portal-admin/dashboard'}/`;
+        router.replace(target);
       }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Invalid admin credentials');

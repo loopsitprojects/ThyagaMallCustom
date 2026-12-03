@@ -7,10 +7,14 @@ use App\Models\ThyagaVoucherHold;
 use App\Services\ThyagaVoucherService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 
 class ThyagaVoucherController extends Controller
 {
     protected ThyagaVoucherService $service;
+
+    /** Failed voucher lookups allowed per visitor per hour, so codes can't be guessed in bulk. */
+    private const MAX_FAILED_LOOKUPS = 20;
 
     public function __construct(ThyagaVoucherService $service)
     {
@@ -21,7 +25,7 @@ class ThyagaVoucherController extends Controller
      * Check voucher status, owner name, balance, and masked phone
      * GET /api/vouchers/thyaga/details/{code}
      */
-    public function details(string $code): JsonResponse
+    public function details(Request $request, string $code): JsonResponse
     {
         if (! $this->service->isConfigured()) {
             return response()->json([
@@ -30,11 +34,27 @@ class ThyagaVoucherController extends Controller
             ], 503);
         }
 
+        $limitKey = 'thyaga-voucher-lookup:'.$request->ip();
+        if (RateLimiter::tooManyAttempts($limitKey, self::MAX_FAILED_LOOKUPS)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Too many voucher codes tried. Please try again later.',
+            ], 429);
+        }
+
         $result = $this->service->getVoucherDetails($code);
 
-        // Never expose the voucher owner's full phone number — the UI only needs the masked one.
-        if (isset($result['data']) && is_array($result['data'])) {
+        // Anyone can type a code here, so only show enough for the real owner to recognise their voucher.
+        if ($result['success']) {
             unset($result['data']['ownerMobile']);
+            $result['data']['ownerName'] = $this->service->maskName($result['data']['ownerName'] ?? null);
+        } else {
+            unset($result['data']);
+
+            // An outage on Thyāga's side isn't a wrong guess.
+            if (($result['status_code'] ?? 500) < 500) {
+                RateLimiter::hit($limitKey, 3600);
+            }
         }
 
         return response()->json([

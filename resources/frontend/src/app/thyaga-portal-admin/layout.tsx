@@ -25,14 +25,22 @@ import {
   Award,
   Mail,
   MailCheck,
+  BarChart3,
+  ShieldAlert,
   Menu,
   X,
   ChevronLeft,
   ChevronRight,
   Loader2,
 } from 'lucide-react';
-import { Admin } from '@/types';
+import { Admin, AdminPermissionKey } from '@/types';
+import { api } from '@/services/api';
 import { getAssetUrl } from '@/utils/assets';
+import {
+  getFirstAllowedAdminPath,
+  getRequiredPermissionForPath,
+  hasAdminPermission,
+} from '@/utils/adminPermissions';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -56,22 +64,50 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     const token = typeof window !== 'undefined' ? localStorage.getItem('thyaga_admin_token') : null;
     const userStr = typeof window !== 'undefined' ? localStorage.getItem('thyaga_admin_user') : null;
 
-    if (token) {
-      setIsAuthenticated(true);
-      if (userStr) {
-        try {
-          setAdminUser(JSON.parse(userStr));
-        } catch {
-          // ignore
-        }
-      }
-    } else {
+    if (!token) {
       setIsAuthenticated(false);
       setAdminUser(null);
       if (!isLoginPage) {
         router.replace('/thyaga-portal-admin/login/');
       }
+      return;
     }
+
+    setIsAuthenticated(true);
+    if (userStr) {
+      try {
+        setAdminUser(JSON.parse(userStr));
+      } catch {
+        // ignore
+      }
+    }
+
+    let cancelled = false;
+    api.getAdminMe(token)
+      .then((res) => {
+        if (cancelled) return;
+        if (res.success && res.admin) {
+          setAdminUser(res.admin);
+          localStorage.setItem('thyaga_admin_user', JSON.stringify(res.admin));
+        }
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        const status = err && typeof err === 'object' && 'status' in err ? (err as { status: number }).status : 0;
+        if (status === 401 || status === 403) {
+          localStorage.removeItem('thyaga_admin_token');
+          localStorage.removeItem('thyaga_admin_user');
+          setIsAuthenticated(false);
+          setAdminUser(null);
+          if (!isLoginPage) {
+            router.replace('/thyaga-portal-admin/login/');
+          }
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [pathname, isLoginPage, router]);
 
   useEffect(() => {
@@ -90,6 +126,20 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     router.replace('/thyaga-portal-admin/login/');
   };
 
+  const requiredPermission = getRequiredPermissionForPath(pathname);
+  const hasCurrentPageAccess = !adminUser || hasAdminPermission(adminUser, requiredPermission);
+  const fallbackAdminPath = getFirstAllowedAdminPath(adminUser) || '/thyaga-portal-admin/dashboard';
+
+  useEffect(() => {
+    if (isLoginPage || !isAuthenticated || !adminUser) return;
+    if (!hasCurrentPageAccess) {
+      const target = getFirstAllowedAdminPath(adminUser);
+      if (target) {
+        router.replace(target);
+      }
+    }
+  }, [isLoginPage, isAuthenticated, adminUser, hasCurrentPageAccess, router]);
+
   // If on login page, show ONLY the login section (no sidebar, no header)
   if (isLoginPage) {
     return (
@@ -99,13 +149,15 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     );
   }
 
-  // If not logged in, redirecting to login (no sidebar, no header)
-  if (!isAuthenticated) {
+  // If not logged in or waiting on admin identity, block protected shell
+  if (!isAuthenticated || !adminUser) {
     return (
       <div className="min-h-screen bg-slate-50 flex flex-col justify-center items-center w-full p-4 sm:p-6">
         <div className="flex flex-col items-center gap-3 text-gray-500">
           <Loader2 className="w-8 h-8 animate-spin text-[#36135d]" />
-          <span className="text-xs font-semibold">Redirecting to login...</span>
+          <span className="text-xs font-semibold">
+            {!isAuthenticated ? 'Redirecting to login...' : 'Verifying access permissions...'}
+          </span>
         </div>
       </div>
     );
@@ -123,26 +175,35 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     }
   };
 
-  const navItems = [
-    { label: 'Dashboard', href: '/thyaga-portal-admin/dashboard', icon: LayoutDashboard },
-    { label: 'Products', href: '/thyaga-portal-admin/products', icon: Package },
-    { label: 'Categories', href: '/thyaga-portal-admin/categories', icon: FolderTree },
-    { label: 'Brands', href: '/thyaga-portal-admin/brands', icon: Award },
-    { label: 'Merchants', href: '/thyaga-portal-admin/merchants', icon: Store },
-    { label: 'Flash Sales', href: '/thyaga-portal-admin/flash-sales', icon: Zap, badge: 'HOT' },
-    { label: 'Hero Slides', href: '/thyaga-portal-admin/hero-slides', icon: GalleryHorizontalEnd },
-    { label: 'Homepage Sections', href: '/thyaga-portal-admin/home-sections', icon: Flame },
-    { label: 'Onboarding Ad', href: '/thyaga-portal-admin/onboarding-ad', icon: Megaphone },
-    { label: 'Orders', href: '/thyaga-portal-admin/orders', icon: ShoppingBag },
-    { label: 'Store Pickup', href: '/thyaga-portal-admin/store-pickup', icon: MapPin },
-    { label: 'Reviews', href: '/thyaga-portal-admin/reviews', icon: MessageSquareText },
-    { label: 'Restock Alerts', href: '/thyaga-portal-admin/restock-alerts', icon: BellRing },
-    { label: 'Customers', href: '/thyaga-portal-admin/users', icon: Users },
-    { label: 'Subscribers', href: '/thyaga-portal-admin/subscribers', icon: Mail },
-    { label: 'Administrators', href: '/thyaga-portal-admin/admins', icon: ShieldCheck },
-    ...(adminUser?.role === 'super_admin' ? [{ label: 'Email Settings', href: '/thyaga-portal-admin/email-settings', icon: MailCheck }] : []),
-    { label: 'Activity Logs', href: '/thyaga-portal-admin/activity-logs', icon: Activity },
+  const allNavItems: Array<{
+    label: string;
+    href: string;
+    icon: typeof LayoutDashboard;
+    permission: AdminPermissionKey;
+    badge?: string;
+  }> = [
+    { label: 'Dashboard', href: '/thyaga-portal-admin/dashboard', icon: LayoutDashboard, permission: 'dashboard' },
+    { label: 'Products', href: '/thyaga-portal-admin/products', icon: Package, permission: 'products' },
+    { label: 'Categories', href: '/thyaga-portal-admin/categories', icon: FolderTree, permission: 'categories' },
+    { label: 'Brands', href: '/thyaga-portal-admin/brands', icon: Award, permission: 'brands' },
+    { label: 'Merchants', href: '/thyaga-portal-admin/merchants', icon: Store, permission: 'merchants' },
+    { label: 'Flash Sales', href: '/thyaga-portal-admin/flash-sales', icon: Zap, permission: 'flash-sales', badge: 'HOT' },
+    { label: 'Hero Slides', href: '/thyaga-portal-admin/hero-slides', icon: GalleryHorizontalEnd, permission: 'hero-slides' },
+    { label: 'Homepage Sections', href: '/thyaga-portal-admin/home-sections', icon: Flame, permission: 'home-sections' },
+    { label: 'Onboarding Ad', href: '/thyaga-portal-admin/onboarding-ad', icon: Megaphone, permission: 'onboarding-ad' },
+    { label: 'Orders', href: '/thyaga-portal-admin/orders', icon: ShoppingBag, permission: 'orders' },
+    { label: 'Store Pickup', href: '/thyaga-portal-admin/store-pickup', icon: MapPin, permission: 'store-pickup' },
+    { label: 'Reviews', href: '/thyaga-portal-admin/reviews', icon: MessageSquareText, permission: 'reviews' },
+    { label: 'Restock Alerts', href: '/thyaga-portal-admin/restock-alerts', icon: BellRing, permission: 'restock-alerts' },
+    { label: 'Customers', href: '/thyaga-portal-admin/users', icon: Users, permission: 'users' },
+    { label: 'Subscribers', href: '/thyaga-portal-admin/subscribers', icon: Mail, permission: 'subscribers' },
+    { label: 'Reports', href: '/thyaga-portal-admin/reports', icon: BarChart3, permission: 'reports' },
+    { label: 'Administrators', href: '/thyaga-portal-admin/admins', icon: ShieldCheck, permission: 'admins' },
+    { label: 'Email Settings', href: '/thyaga-portal-admin/email-settings', icon: MailCheck, permission: 'email-settings' },
+    { label: 'Activity Logs', href: '/thyaga-portal-admin/activity-logs', icon: Activity, permission: 'activity-logs' },
   ];
+
+  const navItems = allNavItems.filter((item) => hasAdminPermission(adminUser, item.permission));
 
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col w-full">
@@ -160,7 +221,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             <Menu className="w-5 h-5" />
           </button>
 
-          <Link href="/thyaga-portal-admin/dashboard" className="flex items-center gap-2">
+          <Link href={fallbackAdminPath} className="flex items-center gap-2">
             <Image
               src={getAssetUrl('/logo.png')}
               alt="thyāga mall"
@@ -358,7 +419,21 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
         {/* Admin Page Content Area */}
         <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 max-w-site w-full mx-auto">
-          {children}
+          {hasCurrentPageAccess ? (
+            children
+          ) : (
+            <div className="bg-white rounded-2xl border border-gray-200 p-10 text-center max-w-md mx-auto mt-10 space-y-3 shadow-xs">
+              <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto">
+                <ShieldAlert className="w-6 h-6" />
+              </div>
+              <h2 className="text-base font-black text-gray-900">Access Restricted</h2>
+              <p className="text-xs text-gray-500 leading-relaxed">
+                {navItems.length > 0
+                  ? 'You do not have permission to view this page. Redirecting you to an authorized section...'
+                  : 'Your account currently has no page permissions assigned. Please contact a Super Admin.'}
+              </p>
+            </div>
+          )}
         </main>
       </div>
 

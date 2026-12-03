@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Order;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 class WebxpayService
 {
@@ -17,10 +18,6 @@ class WebxpayService
     protected string $secretKey;
 
     protected string $publicKey;
-
-    protected string $apiUsername;
-
-    protected string $apiPassword;
 
     protected string $currency;
 
@@ -39,8 +36,6 @@ class WebxpayService
         $this->merchantId = config('webxpay.merchant_id', '');
         $this->secretKey = config('webxpay.secret_key', '');
         $this->publicKey = config('webxpay.public_key', '');
-        $this->apiUsername = config('webxpay.api_username', '');
-        $this->apiPassword = config('webxpay.api_password', '');
         $this->currency = config('webxpay.currency', 'LKR');
         $this->frontendUrl = rtrim(config('webxpay.frontend_url', 'https://ai.loopsintegrated.co/ThyagaMall'), '/');
         $this->returnUrl = config('webxpay.return_url') ?: ($this->frontendUrl.'/api/payment/webxpay/callback');
@@ -55,7 +50,24 @@ class WebxpayService
     }
 
     /**
+     * The amount WebXpay is asked to charge for an order (the sandbox gateway allows at most LKR 100.00).
+     */
+    public function chargeableAmount(Order $order): string
+    {
+        $total = (float) $order->total;
+
+        return number_format($this->mode === 'sandbox' ? min($total, 100.00) : $total, 2, '.', '');
+    }
+
+    public function isSandbox(): bool
+    {
+        return $this->mode === 'sandbox';
+    }
+
+    /**
      * Prepare payment form fields for WebXpay redirect
+     *
+     * @throws ValidationException When the amount cannot be encrypted for WebXpay.
      */
     public function preparePaymentPayload(Order $order): array
     {
@@ -70,16 +82,7 @@ class WebxpayService
             $cleanPhone = '0770000000';
         }
 
-        // Format price to 2 decimal places (WebXpay Sandbox enforces a maximum test limit of LKR 100.00)
-        $actualTotal = (float) $order->total;
-        $price = number_format($actualTotal, 2, '.', '');
-        if ($this->mode === 'sandbox' && $actualTotal > 100.00) {
-            $price = '100.00';
-            Log::info('WebXpay Sandbox: Total capped to LKR 100.00 for sandbox test gateway compatibility', [
-                'order_number' => $order->order_number,
-                'actual_total' => $actualTotal,
-            ]);
-        }
+        $price = $this->chargeableAmount($order);
 
         // Custom fields pipe-separated (e.g. order_number|total|order_id)
         $customFieldsPlain = $order->order_number.'|'.$price.'|'.$order->id;
@@ -113,31 +116,12 @@ class WebxpayService
             $fields['merchant_mid'] = $this->merchantId;
         }
 
+        // Despite its name, WebXpay requires this key as a form field in the customer's browser.
         if (! empty($this->secretKey)) {
             $fields['secret_key'] = $this->secretKey;
         }
 
-        if (! empty($this->apiUsername)) {
-            $fields['api_username'] = $this->apiUsername;
-        }
-
-        // Encrypt payment payload using WebXPay RSA Public Key (Format: order_id|total_amount)
-        $paymentPlaintext = "{$order->order_number}|{$price}";
-
-        if (! empty($this->publicKey)) {
-            $formattedKey = $this->formatPublicKey($this->publicKey);
-            $publicKeyResource = @openssl_pkey_get_public($formattedKey);
-            $encryptedData = '';
-
-            if ($publicKeyResource && @openssl_public_encrypt($paymentPlaintext, $encryptedData, $publicKeyResource, OPENSSL_PKCS1_OAEP_PADDING)) {
-                $fields['payment'] = base64_encode($encryptedData);
-            } else {
-                Log::error('WebXpay RSA encryption failed: '.openssl_error_string());
-                $fields['payment'] = base64_encode($paymentPlaintext);
-            }
-        } else {
-            $fields['payment'] = base64_encode($paymentPlaintext);
-        }
+        $fields['payment'] = $this->encryptPayment("{$order->order_number}|{$price}");
 
         return [
             'gateway_url' => $this->checkoutUrl,
@@ -146,6 +130,28 @@ class WebxpayService
             'order_number' => $order->order_number,
             'total' => $order->total,
         ];
+    }
+
+    /**
+     * Encrypt "order_id|total_amount" for WebXpay. There is no plain-text fallback: the form passes
+     * through the customer's browser, where an unencrypted amount could be edited.
+     *
+     * @throws ValidationException
+     */
+    protected function encryptPayment(string $payment): string
+    {
+        $key = empty($this->publicKey) ? false : @openssl_pkey_get_public($this->formatPublicKey($this->publicKey));
+        $encrypted = '';
+
+        if (! $key || ! @openssl_public_encrypt($payment, $encrypted, $key, OPENSSL_PKCS1_OAEP_PADDING)) {
+            Log::error('WebXpay payment could not be encrypted. Check WEBXPAY_PUBLIC_KEY.');
+
+            throw ValidationException::withMessages([
+                'payment_method' => ['Card payments are temporarily unavailable. Please choose another payment method.'],
+            ]);
+        }
+
+        return base64_encode($encrypted);
     }
 
     /**
@@ -170,6 +176,7 @@ class WebxpayService
         $transactionId = null;
         $message = 'Payment could not be verified';
 
+        $parsed = [];
         $paymentEncoded = (string) $request->input('payment', '');
         $signatureEncoded = (string) $request->input('signature', '');
 
@@ -207,11 +214,13 @@ class WebxpayService
 
         return [
             'is_valid' => ($status === 'success'),
-            // True when WebXpay signed this result, so a "failed" status can be trusted too.
-            'is_signed' => $signatureValid,
+            // True when WebXpay signed a result we can read, so a "failed" status can be trusted too.
+            'is_signed' => $signatureValid && ($parsed['status_code'] ?? null) !== null,
             'status' => $status,
             'order_number' => $orderNumber ? (string) $orderNumber : null,
             'transaction_id' => $transactionId,
+            // Only set when WebXpay includes it in the signed data (its standard response does not).
+            'amount' => $signatureValid ? ($parsed['amount'] ?? null) : null,
             'message' => mb_substr($message, 0, 200),
         ];
     }
@@ -270,18 +279,21 @@ class WebxpayService
                 'status_code' => $json['status_code'] ?? null,
                 'transaction_id' => $json['transaction_id'] ?? $json['ref_id'] ?? null,
                 'message' => $json['message'] ?? null,
+                'amount' => $json['amount'] ?? $json['transaction_amount'] ?? null,
             ];
         }
 
-        // Fallback: pipe-delimited format (order_id|status_code|ref_id|...)
-        $parts = explode('|', $data);
+        // WebXpay redirect guide v3.0, section 2.6:
+        // order_id|order_reference_number|date_time_transaction|status_code|comment|payment_gateway_used
+        $parts = array_map('trim', explode('|', $data));
+        $statusCode = $parts[3] ?? null;
 
         return [
-            'order_number' => $parts[0] ?? null,
-            'status_code' => $parts[1] ?? null,
-            'status' => (isset($parts[1]) && in_array($parts[1], ['0', '00', 'success', 'approved'])) ? 'success' : 'failed',
-            'transaction_id' => $parts[2] ?? null,
-            'message' => $parts[3] ?? null,
+            'order_number' => $parts[0] ?: null,
+            'transaction_id' => $parts[1] ?? null,
+            'status_code' => $statusCode,
+            'status' => in_array($statusCode, ['0', '00'], true) ? 'success' : 'failed',
+            'message' => $parts[4] ?? null,
         ];
     }
 

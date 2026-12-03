@@ -251,12 +251,99 @@ export interface CartItem {
   isFlashDeal?: boolean;
 }
 
+export type AdminPermissionKey =
+  | 'dashboard'
+  | 'orders'
+  | 'reports'
+  | 'store-pickup'
+  | 'products'
+  | 'categories'
+  | 'brands'
+  | 'merchants'
+  | 'flash-sales'
+  | 'hero-slides'
+  | 'home-sections'
+  | 'onboarding-ad'
+  | 'reviews'
+  | 'restock-alerts'
+  | 'users'
+  | 'subscribers'
+  | 'admins'
+  | 'email-settings'
+  | 'activity-logs';
+
+export interface AdminPermissionDefinition {
+  key: AdminPermissionKey;
+  label: string;
+  group: string;
+  description: string;
+}
+
+export interface RolePermissionsData {
+  pages: AdminPermissionDefinition[];
+  roles: Record<'super_admin' | 'manager' | 'editor', AdminPermissionKey[]>;
+  defaults: Record<'super_admin' | 'manager' | 'editor', AdminPermissionKey[]>;
+}
+
+export interface AdminReportSummary {
+  sales: {
+    total_orders: number;
+    completed_orders: number;
+    cancelled_orders: number;
+    gross_revenue: number;
+    paid_revenue: number;
+    voucher_discounts: number;
+    shipping_fees: number;
+    voucher_orders_count: number;
+  };
+  inventory: {
+    total_products: number;
+    active_products: number;
+    total_units: number;
+    low_stock_count: number;
+    out_of_stock_count: number;
+    inventory_value: number;
+  };
+  customers: {
+    total_customers: number;
+    active_customers: number;
+  };
+  merchant_settlements: Array<{
+    merchant_id: number | null;
+    merchant_code: string;
+    merchant_name: string;
+    contact_person: string;
+    phone: string;
+    orders_count: number;
+    units_sold: number;
+    gross_sales: number;
+    commission_rate: number;
+    commission_amount: number;
+    net_payable: number;
+  }>;
+  top_products: Array<{
+    product_id: number | null;
+    sku: string;
+    product_name: string;
+    category: string;
+    brand: string;
+    merchant: string;
+    current_stock: number;
+    unit_price: number;
+    units_sold: number;
+    revenue: number;
+  }>;
+}
+
 export interface Admin {
   id: number;
   name: string;
   email: string;
   phone?: string | null;
   role: 'super_admin' | 'manager' | 'editor';
+  permissions?: AdminPermissionKey[] | null;
+  effective_permissions?: AdminPermissionKey[];
+  has_custom_permissions?: boolean;
   status: 'active' | 'suspended' | 'inactive';
   avatar?: string | null;
   last_login_at?: string | null;

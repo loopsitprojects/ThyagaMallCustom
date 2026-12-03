@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\Admin\AdminNewsletterController;
 use App\Http\Controllers\Api\Admin\AdminOnboardingAdController;
 use App\Http\Controllers\Api\Admin\AdminOrderController;
 use App\Http\Controllers\Api\Admin\AdminProductController;
+use App\Http\Controllers\Api\Admin\AdminReportController;
 use App\Http\Controllers\Api\Admin\AdminRestockRequestController;
 use App\Http\Controllers\Api\Admin\AdminReviewController;
 use App\Http\Controllers\Api\Admin\AdminStaffController;
@@ -137,7 +138,6 @@ Route::get('/tracking/{trackingNumber}', [CourierTrackingController::class, 'sho
 
 // WebXpay Payment Gateway Endpoints
 Route::prefix('payment/webxpay')->group(function () {
-    Route::post('/initiate/{order_number}', [WebxpayController::class, 'initiate'])->middleware('throttle:10,1');
     Route::match(['get', 'post'], '/callback', [WebxpayController::class, 'callback'])->name('payment.webxpay.callback');
 });
 
@@ -150,114 +150,149 @@ Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function ()
     Route::post('/logout', [AdminAuthController::class, 'logout']);
 
     // Dashboard
-    Route::get('/stats', [AdminDashboardController::class, 'stats']);
+    Route::get('/stats', [AdminDashboardController::class, 'stats'])->middleware('admin.permission:dashboard');
 
     // Products Management
-    Route::get('/products/export', [AdminProductController::class, 'export']);
-    Route::get('/products/template', [AdminProductController::class, 'sampleTemplate']);
-    Route::post('/products/import', [AdminProductController::class, 'import']);
-    Route::post('/products/bulk-pricing', [AdminProductController::class, 'bulkPricing']);
-    Route::get('/products', [AdminProductController::class, 'index']);
-    Route::post('/products', [AdminProductController::class, 'store']);
-    Route::put('/products/{id}', [AdminProductController::class, 'update']);
-    Route::delete('/products/{id}', [AdminProductController::class, 'destroy']);
+    Route::get('/products', [AdminProductController::class, 'index'])->middleware('admin.permission:products,flash-sales,home-sections');
+    Route::middleware('admin.permission:products')->group(function () {
+        Route::get('/products/export', [AdminProductController::class, 'export']);
+        Route::get('/products/template', [AdminProductController::class, 'sampleTemplate']);
+        Route::post('/products/import', [AdminProductController::class, 'import']);
+        Route::post('/products/bulk-pricing', [AdminProductController::class, 'bulkPricing']);
+        Route::post('/products', [AdminProductController::class, 'store']);
+        Route::put('/products/{id}', [AdminProductController::class, 'update']);
+        Route::delete('/products/{id}', [AdminProductController::class, 'destroy']);
+    });
 
     // Merchants Management
-    Route::get('/merchants', [AdminMerchantController::class, 'index']);
-    Route::post('/merchants', [AdminMerchantController::class, 'store']);
-    Route::get('/merchants/{id}', [AdminMerchantController::class, 'show']);
-    Route::put('/merchants/{id}', [AdminMerchantController::class, 'update']);
-    Route::delete('/merchants/{id}', [AdminMerchantController::class, 'destroy']);
-    Route::patch('/merchants/{id}/status', [AdminMerchantController::class, 'toggleStatus']);
-    Route::get('/merchants/{id}/products', [AdminMerchantController::class, 'products']);
+    Route::get('/merchants', [AdminMerchantController::class, 'index'])->middleware('admin.permission:merchants,products,reports');
+    Route::middleware('admin.permission:merchants')->group(function () {
+        Route::post('/merchants', [AdminMerchantController::class, 'store']);
+        Route::get('/merchants/{id}', [AdminMerchantController::class, 'show']);
+        Route::put('/merchants/{id}', [AdminMerchantController::class, 'update']);
+        Route::delete('/merchants/{id}', [AdminMerchantController::class, 'destroy']);
+        Route::patch('/merchants/{id}/status', [AdminMerchantController::class, 'toggleStatus']);
+        Route::get('/merchants/{id}/products', [AdminMerchantController::class, 'products']);
+    });
 
     // Flash Sales Management
-    Route::get('/flash-sales', [AdminFlashSaleController::class, 'index']);
-    Route::post('/flash-sales', [AdminFlashSaleController::class, 'store']);
-    Route::match(['put', 'post'], '/flash-sales/{id}', [AdminFlashSaleController::class, 'update']);
-    Route::post('/flash-sales/{id}/items', [AdminFlashSaleController::class, 'addItem']);
-    Route::match(['delete', 'post'], '/flash-sales/{id}/items/{itemId}', [AdminFlashSaleController::class, 'removeItem']);
+    Route::middleware('admin.permission:flash-sales')->group(function () {
+        Route::get('/flash-sales', [AdminFlashSaleController::class, 'index']);
+        Route::post('/flash-sales', [AdminFlashSaleController::class, 'store']);
+        Route::match(['put', 'post'], '/flash-sales/{id}', [AdminFlashSaleController::class, 'update']);
+        Route::post('/flash-sales/{id}/items', [AdminFlashSaleController::class, 'addItem']);
+        Route::match(['delete', 'post'], '/flash-sales/{id}/items/{itemId}', [AdminFlashSaleController::class, 'removeItem']);
+    });
 
     // Categories & Sub-categories
-    Route::get('/categories', [AdminCategoryController::class, 'index']);
-    Route::post('/categories', [AdminCategoryController::class, 'store']);
-    Route::put('/categories/reorder', [AdminCategoryController::class, 'reorder']);
-    Route::put('/categories/{id}', [AdminCategoryController::class, 'update']);
-    Route::delete('/categories/{id}', [AdminCategoryController::class, 'destroy']);
+    Route::get('/categories', [AdminCategoryController::class, 'index'])->middleware('admin.permission:categories,products,reports');
+    Route::middleware('admin.permission:categories')->group(function () {
+        Route::post('/categories', [AdminCategoryController::class, 'store']);
+        Route::put('/categories/reorder', [AdminCategoryController::class, 'reorder']);
+        Route::put('/categories/{id}', [AdminCategoryController::class, 'update']);
+        Route::delete('/categories/{id}', [AdminCategoryController::class, 'destroy']);
+    });
 
     // Brands Management
-    Route::get('/brands', [AdminBrandController::class, 'index']);
-    Route::post('/brands', [AdminBrandController::class, 'store']);
-    Route::put('/brands/reorder', [AdminBrandController::class, 'reorder']);
-    Route::get('/brands/{id}', [AdminBrandController::class, 'show']);
-    Route::put('/brands/{id}', [AdminBrandController::class, 'update']);
-    Route::delete('/brands/{id}', [AdminBrandController::class, 'destroy']);
-    Route::patch('/brands/{id}/toggle-featured', [AdminBrandController::class, 'toggleFeatured']);
-    Route::patch('/brands/{id}/toggle-status', [AdminBrandController::class, 'toggleStatus']);
+    Route::get('/brands', [AdminBrandController::class, 'index'])->middleware('admin.permission:brands,products');
+    Route::middleware('admin.permission:brands')->group(function () {
+        Route::post('/brands', [AdminBrandController::class, 'store']);
+        Route::put('/brands/reorder', [AdminBrandController::class, 'reorder']);
+        Route::get('/brands/{id}', [AdminBrandController::class, 'show']);
+        Route::put('/brands/{id}', [AdminBrandController::class, 'update']);
+        Route::delete('/brands/{id}', [AdminBrandController::class, 'destroy']);
+        Route::patch('/brands/{id}/toggle-featured', [AdminBrandController::class, 'toggleFeatured']);
+        Route::patch('/brands/{id}/toggle-status', [AdminBrandController::class, 'toggleStatus']);
+    });
 
     // Product Reviews moderation
-    Route::get('/reviews', [AdminReviewController::class, 'index']);
-    Route::patch('/reviews/{id}/status', [AdminReviewController::class, 'updateStatus']);
-    Route::delete('/reviews/{id}', [AdminReviewController::class, 'destroy']);
+    Route::middleware('admin.permission:reviews')->group(function () {
+        Route::get('/reviews', [AdminReviewController::class, 'index']);
+        Route::patch('/reviews/{id}/status', [AdminReviewController::class, 'updateStatus']);
+        Route::delete('/reviews/{id}', [AdminReviewController::class, 'destroy']);
+    });
 
-    // Homepage Hero Slides
-    Route::get('/hero-slides', [AdminHeroSlideController::class, 'index']);
-    Route::post('/hero-slides', [AdminHeroSlideController::class, 'store']);
-    Route::put('/hero-slides/reorder', [AdminHeroSlideController::class, 'reorder']);
-    Route::put('/hero-slides/{id}', [AdminHeroSlideController::class, 'update']);
-    Route::delete('/hero-slides/{id}', [AdminHeroSlideController::class, 'destroy']);
+    // Homepage Hero Slides & Hero Carousel
+    Route::middleware('admin.permission:hero-slides')->group(function () {
+        Route::get('/hero-slides', [AdminHeroSlideController::class, 'index']);
+        Route::post('/hero-slides', [AdminHeroSlideController::class, 'store']);
+        Route::put('/hero-slides/reorder', [AdminHeroSlideController::class, 'reorder']);
+        Route::put('/hero-slides/{id}', [AdminHeroSlideController::class, 'update']);
+        Route::delete('/hero-slides/{id}', [AdminHeroSlideController::class, 'destroy']);
 
-    // Homepage hero mode (3D / image carousel) and carousel images
-    Route::get('/hero-banner', [AdminHeroBannerController::class, 'index']);
-    Route::put('/hero-banner/mode', [AdminHeroBannerController::class, 'updateMode']);
-    Route::post('/hero-banner/images', [AdminHeroBannerController::class, 'storeImage']);
-    Route::put('/hero-banner/images/reorder', [AdminHeroBannerController::class, 'reorderImages']);
-    Route::put('/hero-banner/images/{id}', [AdminHeroBannerController::class, 'updateImage']);
-    Route::delete('/hero-banner/images/{id}', [AdminHeroBannerController::class, 'destroyImage']);
+        Route::get('/hero-banner', [AdminHeroBannerController::class, 'index']);
+        Route::put('/hero-banner/mode', [AdminHeroBannerController::class, 'updateMode']);
+        Route::post('/hero-banner/images', [AdminHeroBannerController::class, 'storeImage']);
+        Route::put('/hero-banner/images/reorder', [AdminHeroBannerController::class, 'reorderImages']);
+        Route::put('/hero-banner/images/{id}', [AdminHeroBannerController::class, 'updateImage']);
+        Route::delete('/hero-banner/images/{id}', [AdminHeroBannerController::class, 'destroyImage']);
+    });
 
     // Emails waiting on out-of-stock products
-    Route::get('/restock-requests', [AdminRestockRequestController::class, 'index']);
-    Route::delete('/restock-requests/{id}', [AdminRestockRequestController::class, 'destroy']);
+    Route::middleware('admin.permission:restock-alerts')->group(function () {
+        Route::get('/restock-requests', [AdminRestockRequestController::class, 'index']);
+        Route::delete('/restock-requests/{id}', [AdminRestockRequestController::class, 'destroy']);
+    });
 
     // Homepage Trending / Best Sellers product picks
-    Route::get('/home-sections', [AdminHomeSectionController::class, 'index']);
-    Route::whereIn('section', HomeSectionProduct::SECTIONS)->group(function () {
-        Route::post('/home-sections/{section}/products', [AdminHomeSectionController::class, 'store']);
-        Route::put('/home-sections/{section}/reorder', [AdminHomeSectionController::class, 'reorder']);
-        Route::delete('/home-sections/{section}/products/{productId}', [AdminHomeSectionController::class, 'destroy']);
+    Route::middleware('admin.permission:home-sections')->group(function () {
+        Route::get('/home-sections', [AdminHomeSectionController::class, 'index']);
+        Route::whereIn('section', HomeSectionProduct::SECTIONS)->group(function () {
+            Route::post('/home-sections/{section}/products', [AdminHomeSectionController::class, 'store']);
+            Route::put('/home-sections/{section}/reorder', [AdminHomeSectionController::class, 'reorder']);
+            Route::delete('/home-sections/{section}/products/{productId}', [AdminHomeSectionController::class, 'destroy']);
+        });
     });
 
     // Storefront welcome pop-up (onboarding ad)
-    Route::get('/onboarding-ad', [AdminOnboardingAdController::class, 'show']);
-    Route::put('/onboarding-ad', [AdminOnboardingAdController::class, 'update']);
-    Route::post('/onboarding-ad/image', [AdminOnboardingAdController::class, 'uploadImage']);
-    Route::delete('/onboarding-ad/image', [AdminOnboardingAdController::class, 'removeImage']);
+    Route::middleware('admin.permission:onboarding-ad')->group(function () {
+        Route::get('/onboarding-ad', [AdminOnboardingAdController::class, 'show']);
+        Route::put('/onboarding-ad', [AdminOnboardingAdController::class, 'update']);
+        Route::post('/onboarding-ad/image', [AdminOnboardingAdController::class, 'uploadImage']);
+        Route::delete('/onboarding-ad/image', [AdminOnboardingAdController::class, 'removeImage']);
+    });
 
     // Checkout store pickup location
-    Route::get('/store-pickup', [AdminStorePickupController::class, 'show']);
-    Route::put('/store-pickup', [AdminStorePickupController::class, 'update']);
+    Route::middleware('admin.permission:store-pickup')->group(function () {
+        Route::get('/store-pickup', [AdminStorePickupController::class, 'show']);
+        Route::put('/store-pickup', [AdminStorePickupController::class, 'update']);
+    });
 
     // Orders Management
-    Route::get('/orders', [AdminOrderController::class, 'index']);
-    Route::get('/orders/{id}', [AdminOrderController::class, 'show']);
-    Route::put('/orders/{id}/status', [AdminOrderController::class, 'updateStatus']);
-    Route::get('/orders/{id}/waybills', [AdminOrderController::class, 'waybills']);
-    Route::get('/orders/{id}/waybill-print/{merchantId?}', [AdminOrderController::class, 'printWaybill']);
+    Route::middleware('admin.permission:orders')->group(function () {
+        Route::get('/orders', [AdminOrderController::class, 'index']);
+        Route::get('/orders/{id}', [AdminOrderController::class, 'show']);
+        Route::put('/orders/{id}/status', [AdminOrderController::class, 'updateStatus']);
+        Route::get('/orders/{id}/waybills', [AdminOrderController::class, 'waybills']);
+        Route::get('/orders/{id}/waybill-print/{merchantId?}', [AdminOrderController::class, 'printWaybill']);
+    });
 
     // Customers Management (users table)
-    Route::get('/users', [AdminUserController::class, 'index']);
-    Route::post('/users', [AdminUserController::class, 'store']);
-    Route::put('/users/{id}', [AdminUserController::class, 'update']);
-    Route::delete('/users/{id}', [AdminUserController::class, 'destroy']);
+    Route::middleware('admin.permission:users')->group(function () {
+        Route::get('/users', [AdminUserController::class, 'index']);
+        Route::post('/users', [AdminUserController::class, 'store']);
+        Route::put('/users/{id}', [AdminUserController::class, 'update']);
+        Route::delete('/users/{id}', [AdminUserController::class, 'destroy']);
+    });
 
-    // Administrators Management (admins table) — super admins only
-    Route::middleware('admin:super_admin')->group(function () {
+    // Reports & CSV Exports
+    Route::middleware('admin.permission:reports')->group(function () {
+        Route::get('/reports/summary', [AdminReportController::class, 'summary']);
+        Route::get('/reports/download/{type}', [AdminReportController::class, 'download']);
+    });
+
+    // Administrators Management & Role Permissions
+    Route::middleware('admin.permission:admins')->group(function () {
         Route::get('/admins', [AdminStaffController::class, 'index']);
         Route::post('/admins', [AdminStaffController::class, 'store']);
         Route::put('/admins/{id}', [AdminStaffController::class, 'update']);
         Route::delete('/admins/{id}', [AdminStaffController::class, 'destroy']);
+        Route::get('/role-permissions', [AdminStaffController::class, 'rolePermissions']);
+        Route::put('/role-permissions', [AdminStaffController::class, 'updateRolePermissions']);
+    });
 
-        // Email addresses that receive new-order notifications
+    // Email addresses that receive new-order notifications
+    Route::middleware('admin.permission:email-settings')->group(function () {
         Route::get('/email-settings', [AdminEmailSettingsController::class, 'index']);
         Route::post('/email-settings/recipients', [AdminEmailSettingsController::class, 'storeRecipient']);
         Route::patch('/email-settings/recipients/{id}', [AdminEmailSettingsController::class, 'updateRecipient']);
@@ -265,11 +300,13 @@ Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function ()
     });
 
     // Activity Logs
-    Route::get('/activity-logs', [AdminActivityLogController::class, 'index']);
+    Route::get('/activity-logs', [AdminActivityLogController::class, 'index'])->middleware('admin.permission:activity-logs');
 
     // Newsletter Subscribers Management
-    Route::get('/newsletter-subscribers', [AdminNewsletterController::class, 'index']);
-    Route::post('/newsletter-subscribers', [AdminNewsletterController::class, 'store']);
-    Route::patch('/newsletter-subscribers/{id}/status', [AdminNewsletterController::class, 'toggleStatus']);
-    Route::delete('/newsletter-subscribers/{id}', [AdminNewsletterController::class, 'destroy']);
+    Route::middleware('admin.permission:subscribers')->group(function () {
+        Route::get('/newsletter-subscribers', [AdminNewsletterController::class, 'index']);
+        Route::post('/newsletter-subscribers', [AdminNewsletterController::class, 'store']);
+        Route::patch('/newsletter-subscribers/{id}/status', [AdminNewsletterController::class, 'toggleStatus']);
+        Route::delete('/newsletter-subscribers/{id}', [AdminNewsletterController::class, 'destroy']);
+    });
 });

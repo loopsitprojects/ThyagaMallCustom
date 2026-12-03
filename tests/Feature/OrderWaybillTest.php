@@ -162,11 +162,19 @@ class OrderWaybillTest extends TestCase
         $this->assertEquals('Office Chair Ergonomic', $wbB['items'][0]['product_name']);
     }
 
+    public function test_waybill_pages_cannot_be_opened_without_an_admin_login(): void
+    {
+        [$order] = $this->createOrderWithMerchants();
+
+        $this->get("/admin/orders/{$order->id}/waybill")->assertNotFound()->assertDontSee('Kasun Perera');
+        $this->getJson("/api/admin/orders/{$order->id}/waybill-print")->assertUnauthorized();
+    }
+
     public function test_printable_html_waybill_endpoint_renders_properly(): void
     {
         [$order, $merchantA] = $this->createOrderWithMerchants();
 
-        $response = $this->get("/admin/orders/{$order->id}/waybill/{$merchantA->id}");
+        $response = $this->withToken($this->adminToken())->get("/api/admin/orders/{$order->id}/waybill-print/{$merchantA->id}");
 
         $response->assertOk()
             ->assertSee('O R D E R &nbsp; F O R M', false)

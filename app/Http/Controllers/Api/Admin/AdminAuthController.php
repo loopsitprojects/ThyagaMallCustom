@@ -12,6 +12,9 @@ use Illuminate\Validation\ValidationException;
 
 class AdminAuthController extends Controller
 {
+    /** Admins sign in again after this long, so a stolen token is only useful briefly. */
+    private const TOKEN_LIFETIME_HOURS = 12;
+
     public function login(Request $request): JsonResponse
     {
         $request->validate([
@@ -34,7 +37,7 @@ class AdminAuthController extends Controller
         }
 
         $admin->update(['last_login_at' => now()]);
-        $token = $admin->createToken('admin-token', ['admin'])->plainTextToken;
+        $token = $admin->createToken('admin-token', ['admin'], now()->addHours(self::TOKEN_LIFETIME_HOURS))->plainTextToken;
 
         ActivityLog::record(
             'LOGIN',
@@ -49,24 +52,39 @@ class AdminAuthController extends Controller
             'success' => true,
             'message' => 'Admin authenticated successfully',
             'token' => $token,
-            'admin' => [
-                'id' => $admin->id,
-                'name' => $admin->name,
-                'email' => $admin->email,
-                'role' => $admin->role,
-                'avatar' => $admin->avatar,
-            ],
+            'admin' => $this->formatAdmin($admin),
         ]);
     }
 
     public function me(Request $request): JsonResponse
     {
+        /** @var Admin $admin */
         $admin = $request->user();
 
         return response()->json([
             'success' => true,
-            'admin' => $admin,
+            'admin' => $this->formatAdmin($admin),
         ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function formatAdmin(Admin $admin): array
+    {
+        return [
+            'id' => $admin->id,
+            'name' => $admin->name,
+            'email' => $admin->email,
+            'phone' => $admin->phone,
+            'role' => $admin->role,
+            'status' => $admin->status,
+            'avatar' => $admin->avatar,
+            'last_login_at' => $admin->last_login_at,
+            'permissions' => $admin->resolvedPermissions(),
+            'effective_permissions' => $admin->resolvedPermissions(),
+            'has_custom_permissions' => $admin->has_custom_permissions,
+        ];
     }
 
     public function logout(Request $request): JsonResponse

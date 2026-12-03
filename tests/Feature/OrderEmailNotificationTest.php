@@ -87,6 +87,8 @@ class OrderEmailNotificationTest extends TestCase
                 'order_number' => $order->order_number, 'status' => 'success', 'is_valid' => true,
                 'transaction_id' => 'TX-1', 'message' => 'ok',
             ]);
+            $mock->shouldReceive('chargeableAmount')->andReturn('100.00');
+            $mock->shouldReceive('isSandbox')->andReturn(true);
             $mock->shouldReceive('getFrontendRedirectUrl')->andReturn('https://example.com/order-success');
         });
 

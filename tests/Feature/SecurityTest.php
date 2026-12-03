@@ -105,7 +105,7 @@ class SecurityTest extends TestCase
         // Plain forged fields
         $this->post('/api/payment/webxpay/callback', ['order_id' => $order, 'status_code' => '0']);
         // Forged payment blob without a signature
-        $this->post('/api/payment/webxpay/callback', ['payment' => base64_encode("{$order}|00|TX1")]);
+        $this->post('/api/payment/webxpay/callback', ['payment' => base64_encode("{$order}|TX1|2026-12-03 10:00:00|00|Approved|40")]);
 
         $this->assertSame('pending', Order::where('order_number', $order)->value('payment_status'));
     }
@@ -119,7 +119,7 @@ class SecurityTest extends TestCase
         $order = $this->postJson('/api/orders', $this->orderPayload($this->product(), ['payment_method' => 'webxpay']))
             ->assertCreated()->json('data.order_number');
 
-        $payment = "{$order}|00|TX123";
+        $payment = "{$order}|TX123|2026-12-03 10:00:00|00|Approved|40";
         openssl_private_encrypt($payment, $signature, $key);
 
         $this->post('/api/payment/webxpay/callback', [

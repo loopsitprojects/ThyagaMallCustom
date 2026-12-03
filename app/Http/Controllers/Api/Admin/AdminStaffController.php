@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
 use App\Models\Admin;
+use App\Support\AdminPermissions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -62,17 +63,23 @@ class AdminStaffController extends Controller
             'email' => 'required|email|unique:admins,email',
             'phone' => 'nullable|string|max:30',
             'role' => 'required|in:super_admin,manager,editor',
+            'permissions' => 'nullable|array',
+            'permissions.*' => ['string', Rule::in(AdminPermissions::allKeys())],
             'status' => 'nullable|in:active,suspended,inactive',
             'password' => 'required|string|min:10',
         ]);
 
         $hashedPassword = Hash::make($validated['password']);
+        $customPermissions = ($validated['role'] !== 'super_admin' && array_key_exists('permissions', $validated) && is_array($validated['permissions']))
+            ? AdminPermissions::sanitize($validated['permissions'])
+            : null;
 
         $admin = Admin::create([
             'name' => $validated['name'],
             'email' => $validated['email'],
             'phone' => $validated['phone'] ?? null,
             'role' => $validated['role'],
+            'permissions' => $customPermissions,
             'status' => $validated['status'] ?? 'active',
             'password' => $hashedPassword,
             'avatar' => 'https://ui-avatars.com/api/?name='.urlencode($validated['name']).'&background=36135d&color=fff',
@@ -103,6 +110,8 @@ class AdminStaffController extends Controller
             'email' => ['sometimes', 'required', 'email', Rule::unique('admins')->ignore($admin->id)],
             'phone' => 'nullable|string|max:30',
             'role' => 'sometimes|required|in:super_admin,manager,editor',
+            'permissions' => 'nullable|array',
+            'permissions.*' => ['string', Rule::in(AdminPermissions::allKeys())],
             'status' => 'sometimes|required|in:active,suspended,inactive',
             'password' => 'nullable|string|min:10',
         ]);
@@ -117,11 +126,26 @@ class AdminStaffController extends Controller
             ], 422);
         }
 
+        $nextRole = $validated['role'] ?? $admin->role;
+        $nextPermissions = $admin->permissions;
+
+        if ($nextRole === 'super_admin') {
+            $nextPermissions = null;
+        } elseif (array_key_exists('permissions', $validated)) {
+            $nextPermissions = is_array($validated['permissions'])
+                ? AdminPermissions::sanitize($validated['permissions'])
+                : null;
+        } elseif ($nextRole !== $admin->role) {
+            // Switching roles without specifying custom permissions resets to the new role's defaults.
+            $nextPermissions = null;
+        }
+
         $updateData = [
             'name' => $validated['name'] ?? $admin->name,
             'email' => $validated['email'] ?? $admin->email,
             'phone' => array_key_exists('phone', $validated) ? $validated['phone'] : $admin->phone,
-            'role' => $validated['role'] ?? $admin->role,
+            'role' => $nextRole,
+            'permissions' => $nextPermissions,
             'status' => $validated['status'] ?? $admin->status,
         ];
 
@@ -148,7 +172,53 @@ class AdminStaffController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Administrator updated successfully',
-            'data' => $admin,
+            'data' => $admin->fresh(),
+        ]);
+    }
+
+    public function rolePermissions(): JsonResponse
+    {
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'pages' => AdminPermissions::PAGES,
+                'roles' => AdminPermissions::getRolePermissions(),
+                'defaults' => AdminPermissions::DEFAULT_ROLE_PERMISSIONS,
+            ],
+        ]);
+    }
+
+    public function updateRolePermissions(Request $request): JsonResponse
+    {
+        $validKeys = AdminPermissions::allKeys();
+
+        $validated = $request->validate([
+            'roles' => 'required|array',
+            'roles.manager' => 'sometimes|array',
+            'roles.manager.*' => ['string', Rule::in($validKeys)],
+            'roles.editor' => 'sometimes|array',
+            'roles.editor.*' => ['string', Rule::in($validKeys)],
+        ]);
+
+        $saved = AdminPermissions::saveRolePermissions($validated['roles']);
+
+        ActivityLog::record(
+            'UPDATE_ROLE_PERMISSIONS',
+            'Updated role page permissions for Manager and Editor roles',
+            'RolePermissions',
+            null,
+            $request->user(),
+            $request
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Role permissions updated successfully',
+            'data' => [
+                'pages' => AdminPermissions::PAGES,
+                'roles' => $saved,
+                'defaults' => AdminPermissions::DEFAULT_ROLE_PERMISSIONS,
+            ],
         ]);
     }
 

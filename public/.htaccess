@@ -72,4 +72,7 @@ ErrorDocument 404 /Thyaga/404.html
     Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
     Header set Referrer-Policy "strict-origin-when-cross-origin"
     Header set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+    # 'unsafe-inline' is needed by the static Next.js pages; scripts, requests and frames from other sites are blocked.
+    # form-action allows https because card payments post to WebXpay, which forwards to the customer's bank.
+    Header set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; frame-src 'self'; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https:"
 </IfModule>

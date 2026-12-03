@@ -7,7 +7,9 @@ use App\Models\Product;
 use App\Services\WebxpayService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
@@ -91,6 +93,8 @@ class ThyagaVoucherRedemptionTest extends TestCase
                 'order_number' => $order->order_number, 'status' => $status, 'is_valid' => $status === 'success',
                 'is_signed' => $isSigned, 'transaction_id' => 'TX-1', 'message' => $status,
             ]);
+            $mock->shouldReceive('chargeableAmount')->andReturn('100.00');
+            $mock->shouldReceive('isSandbox')->andReturn(true);
             $mock->shouldReceive('getFrontendRedirectUrl')->andReturn('https://example.com/return');
         });
     }
@@ -103,6 +107,7 @@ class ThyagaVoucherRedemptionTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.amount', 1000)
             ->assertJsonPath('data.maskedPhone', '0771****567')
+            ->assertJsonPath('data.ownerName', 'Nimali S.')
             ->assertJsonMissingPath('data.ownerMobile');
     }
 
@@ -212,5 +217,42 @@ class ThyagaVoucherRedemptionTest extends TestCase
         $this->postJson('/api/orders', $this->orderPayload($this->product(), 'voucher_cod'))->assertCreated();
 
         $this->assertStringContainsString('Thyāga voucher NOT redeemed (CANCELLED)', (string) Order::firstOrFail()->notes);
+    }
+
+    public function test_guessing_many_voucher_codes_is_blocked(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class);
+        $this->fakeThyaga([self::API.'getVoucherDetails/*' => Http::response(['detail' => 'VOUCHER_NOT_FOUND'], 400)]);
+
+        for ($attempt = 0; $attempt < 20; $attempt++) {
+            $this->getJson("/api/vouchers/thyaga/details/BAD{$attempt}")->assertStatus(400);
+        }
+
+        $this->getJson('/api/vouchers/thyaga/details/BAD20')->assertTooManyRequests();
+        Http::assertSentCount(20);
+    }
+
+    public function test_an_unusable_voucher_reveals_nothing_about_its_owner(): void
+    {
+        $this->fakeThyaga([self::API.'getVoucherDetails/*' => Http::response([
+            'ownerName' => 'Nimali Silva', 'ownerMobile' => '0771234567', 'amount' => 0, 'status' => 'expired',
+        ])]);
+
+        $response = $this->getJson('/api/vouchers/thyaga/details/09297673ZW')->assertStatus(400)->assertJsonPath('data', null);
+        $this->assertStringNotContainsString('Nimali', $response->getContent());
+    }
+
+    public function test_voucher_owner_details_and_codes_are_never_logged(): void
+    {
+        Log::spy();
+        $this->fakeThyaga();
+
+        $this->getJson('/api/vouchers/thyaga/details/09297673ZW')->assertOk();
+
+        Log::shouldHaveReceived('debug')->withArgs(function (string $message, array $context): bool {
+            $logged = json_encode($context);
+
+            return ! str_contains($logged, 'Nimali') && ! str_contains($logged, '0771234567') && ! str_contains($logged, '09297673ZW');
+        })->once();
     }
 }

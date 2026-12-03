@@ -17,13 +17,29 @@ import {
   Phone,
   User as UserIcon,
   Crown,
+  KeyRound,
+  RotateCcw,
+  Save,
 } from 'lucide-react';
 import { api } from '@/services/api';
-import { Admin } from '@/types';
+import {
+  Admin,
+  AdminPermissionDefinition,
+  AdminPermissionKey,
+  RolePermissionsData,
+} from '@/types';
 import PasswordInput from '@/components/common/PasswordInput';
 
 export default function AdminStaffPage() {
+  const [activeTab, setActiveTab] = useState<'accounts' | 'roles'>('accounts');
   const [admins, setAdmins] = useState<Admin[]>([]);
+  const [roleConfig, setRoleConfig] = useState<RolePermissionsData | null>(null);
+  const [roleDraft, setRoleDraft] = useState<{ manager: AdminPermissionKey[]; editor: AdminPermissionKey[] }>({
+    manager: [],
+    editor: [],
+  });
+  const [savingRoles, setSavingRoles] = useState(false);
+
   const [stats, setStats] = useState({
     total_admins: 0,
     super_admins: 0,
@@ -52,6 +68,8 @@ export default function AdminStaffPage() {
     role: 'manager' as Admin['role'],
     status: 'active' as Admin['status'],
     password: '',
+    useCustomPermissions: false,
+    customPermissions: [] as AdminPermissionKey[],
   });
 
   // Form state for Edit Admin
@@ -62,7 +80,27 @@ export default function AdminStaffPage() {
     role: 'manager' as Admin['role'],
     status: 'active' as Admin['status'],
     password: '',
+    useCustomPermissions: false,
+    customPermissions: [] as AdminPermissionKey[],
   });
+
+  const fetchRolePermissions = async () => {
+    const token = localStorage.getItem('thyaga_admin_token') || '';
+    if (!token) return;
+
+    try {
+      const res = await api.getAdminRolePermissions(token);
+      if (res.success && res.data) {
+        setRoleConfig(res.data);
+        setRoleDraft({
+          manager: res.data.roles.manager || [],
+          editor: res.data.roles.editor || [],
+        });
+      }
+    } catch {
+      // ignore
+    }
+  };
 
   const fetchAdmins = async (page = 1) => {
     const token = localStorage.getItem('thyaga_admin_token') || '';
@@ -91,7 +129,52 @@ export default function AdminStaffPage() {
 
   useEffect(() => {
     fetchAdmins(1);
+    fetchRolePermissions();
   }, [selectedRole, selectedStatus]);
+
+  const groupedPages = React.useMemo(() => {
+    const groups = new Map<string, AdminPermissionDefinition[]>();
+    (roleConfig?.pages || []).forEach((p) => {
+      const existing = groups.get(p.group) || [];
+      existing.push(p);
+      groups.set(p.group, existing);
+    });
+    return Array.from(groups.entries());
+  }, [roleConfig]);
+
+  const toggleRolePermission = (role: 'manager' | 'editor', key: AdminPermissionKey) => {
+    setRoleDraft((prev) => {
+      const current = prev[role] || [];
+      const exists = current.includes(key);
+      return {
+        ...prev,
+        [role]: exists ? current.filter((k) => k !== key) : [...current, key],
+      };
+    });
+  };
+
+  const handleSaveRolePermissions = async () => {
+    const token = localStorage.getItem('thyaga_admin_token') || '';
+    if (!token) return;
+
+    setSavingRoles(true);
+    try {
+      const res = await api.updateAdminRolePermissions(token, roleDraft);
+      if (res.success && res.data) {
+        setRoleConfig(res.data);
+        setRoleDraft({
+          manager: res.data.roles.manager || [],
+          editor: res.data.roles.editor || [],
+        });
+        showFeedback('success', 'Role permissions saved. Staff access updated across all non-custom accounts.');
+        fetchAdmins(pagination.current_page);
+      }
+    } catch (err: unknown) {
+      showFeedback('error', err instanceof Error ? err.message : 'Failed to save role permissions');
+    } finally {
+      setSavingRoles(false);
+    }
+  };
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -110,7 +193,18 @@ export default function AdminStaffPage() {
 
     setIsSubmitting(true);
     try {
-      const res = await api.createAdminStaff(token, formData);
+      const res = await api.createAdminStaff(token, {
+        name: formData.name,
+        email: formData.email,
+        phone: formData.phone,
+        role: formData.role,
+        status: formData.status,
+        password: formData.password,
+        permissions:
+          formData.role !== 'super_admin' && formData.useCustomPermissions
+            ? formData.customPermissions
+            : null,
+      });
       if (res.success) {
         showFeedback('success', `Administrator '${formData.name}' created successfully`);
         setIsAddModalOpen(false);
@@ -121,6 +215,8 @@ export default function AdminStaffPage() {
           role: 'manager',
           status: 'active',
           password: '',
+          useCustomPermissions: false,
+          customPermissions: [],
         });
         fetchAdmins(1);
       }
@@ -145,6 +241,10 @@ export default function AdminStaffPage() {
         phone: editFormData.phone,
         role: editFormData.role,
         status: editFormData.status,
+        permissions:
+          editFormData.role !== 'super_admin' && editFormData.useCustomPermissions
+            ? editFormData.customPermissions
+            : null,
       };
       if (editFormData.password.trim()) {
         payload.password = editFormData.password.trim();
@@ -187,6 +287,7 @@ export default function AdminStaffPage() {
 
   const startEdit = (admin: Admin) => {
     setEditingAdmin(admin);
+    const defaultPerms = roleConfig?.roles?.[admin.role] || admin.effective_permissions || [];
     setEditFormData({
       name: admin.name,
       email: admin.email,
@@ -194,6 +295,10 @@ export default function AdminStaffPage() {
       role: admin.role,
       status: admin.status || 'active',
       password: '',
+      useCustomPermissions: Boolean(admin.has_custom_permissions),
+      customPermissions: admin.has_custom_permissions
+        ? (admin.permissions || admin.effective_permissions || [])
+        : defaultPerms,
     });
   };
 
@@ -235,6 +340,143 @@ export default function AdminStaffPage() {
           <span>{feedback.message}</span>
         </div>
       )}
+
+      {/* Tabs: Staff Accounts vs Role Permissions */}
+      <div className="bg-white p-1.5 rounded-xl border border-gray-200/80 shadow-xs inline-flex gap-1">
+        <button
+          type="button"
+          onClick={() => setActiveTab('accounts')}
+          className={`px-4 py-2 rounded-lg text-xs font-bold flex items-center gap-2 transition cursor-pointer ${
+            activeTab === 'accounts'
+              ? 'bg-[#36135d] text-white shadow-xs'
+              : 'text-gray-600 hover:bg-gray-100'
+          }`}
+        >
+          <ShieldCheck className="w-3.5 h-3.5" />
+          <span>Staff Accounts ({stats.total_admins})</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('roles')}
+          className={`px-4 py-2 rounded-lg text-xs font-bold flex items-center gap-2 transition cursor-pointer ${
+            activeTab === 'roles'
+              ? 'bg-[#36135d] text-white shadow-xs'
+              : 'text-gray-600 hover:bg-gray-100'
+          }`}
+        >
+          <KeyRound className="w-3.5 h-3.5" />
+          <span>Role Permissions</span>
+        </button>
+      </div>
+
+      {activeTab === 'roles' && roleConfig && (
+        <div className="bg-white rounded-2xl border border-gray-200/80 shadow-xs overflow-hidden">
+          <div className="p-5 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-black text-gray-900">Role-Based Page Access Matrix</h2>
+              <p className="text-xs text-gray-500">
+                Choose which admin pages each role can view and access. Users without permission will not see restricted pages.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  setRoleDraft({
+                    manager: roleConfig.defaults.manager || [],
+                    editor: roleConfig.defaults.editor || [],
+                  })
+                }
+                className="px-3 py-2 rounded-xl border border-gray-200 bg-gray-50 hover:bg-gray-100 text-gray-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Reset Defaults</span>
+              </button>
+              <button
+                type="button"
+                disabled={savingRoles}
+                onClick={handleSaveRolePermissions}
+                className="px-4 py-2 rounded-xl bg-[#36135d] hover:bg-[#a7144c] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer transition shadow-xs disabled:opacity-50"
+              >
+                {savingRoles ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                <span>Save Role Permissions</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-gray-50 border-b border-gray-200 text-[11px] font-bold uppercase text-gray-500">
+                <tr>
+                  <th className="p-3.5">Page / Section</th>
+                  <th className="p-3.5 text-center w-36 text-[#36135d]">Super Admin</th>
+                  <th className="p-3.5 text-center w-40 text-blue-700">
+                    <div>Store Manager</div>
+                    <div className="text-[9px] font-semibold normal-case text-gray-400">
+                      ({roleDraft.manager.length} / {roleConfig.pages.length} pages)
+                    </div>
+                  </th>
+                  <th className="p-3.5 text-center w-40 text-cyan-700">
+                    <div>Content Editor</div>
+                    <div className="text-[9px] font-semibold normal-case text-gray-400">
+                      ({roleDraft.editor.length} / {roleConfig.pages.length} pages)
+                    </div>
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {groupedPages.map(([groupName, pages]) => (
+                  <React.Fragment key={groupName}>
+                    <tr className="bg-purple-50/40">
+                      <td colSpan={4} className="px-3.5 py-2 text-[10px] font-black uppercase tracking-wider text-[#36135d]">
+                        {groupName}
+                      </td>
+                    </tr>
+                    {pages.map((page) => (
+                      <tr key={page.key} className="hover:bg-gray-50/60 transition">
+                        <td className="px-3.5 py-2.5">
+                          <div className="font-bold text-gray-900">{page.label}</div>
+                          <div className="text-[11px] text-gray-400">{page.description}</div>
+                        </td>
+                        <td className="p-3 text-center">
+                          <input
+                            type="checkbox"
+                            checked
+                            disabled
+                            className="w-4 h-4 accent-[#36135d] rounded opacity-60 cursor-not-allowed"
+                            aria-label={`${page.label} for Super Admin`}
+                          />
+                        </td>
+                        <td className="p-3 text-center">
+                          <input
+                            type="checkbox"
+                            checked={roleDraft.manager.includes(page.key)}
+                            onChange={() => toggleRolePermission('manager', page.key)}
+                            className="w-4 h-4 accent-blue-600 rounded cursor-pointer"
+                            aria-label={`${page.label} for Store Manager`}
+                          />
+                        </td>
+                        <td className="p-3 text-center">
+                          <input
+                            type="checkbox"
+                            checked={roleDraft.editor.includes(page.key)}
+                            onChange={() => toggleRolePermission('editor', page.key)}
+                            className="w-4 h-4 accent-cyan-600 rounded cursor-pointer"
+                            aria-label={`${page.label} for Content Editor`}
+                          />
+                        </td>
+                      </tr>
+                    ))}
+                  </React.Fragment>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'accounts' && (
+        <>
 
       {/* Metric Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -355,6 +597,7 @@ export default function AdminStaffPage() {
                   <th className="p-3">Staff Profile</th>
                   <th className="p-3">Email & Contact</th>
                   <th className="p-3">Privilege Role</th>
+                  <th className="p-3">Page Access</th>
                   <th className="p-3">Access Status</th>
                   <th className="p-3">Last Active</th>
                   <th className="p-3 text-right">Actions</th>
@@ -407,6 +650,22 @@ export default function AdminStaffPage() {
                         >
                           {adm.role.replace('_', ' ')}
                         </span>
+                      </td>
+
+                      <td className="p-3">
+                        {adm.role === 'super_admin' ? (
+                          <span className="px-2 py-0.5 rounded-md bg-purple-50 text-[#36135d] text-[10px] font-bold">
+                            All Pages
+                          </span>
+                        ) : adm.has_custom_permissions ? (
+                          <span className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold">
+                            Custom ({adm.effective_permissions?.length ?? 0})
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded-md bg-gray-100 text-gray-700 text-[10px] font-bold">
+                            Role Default ({adm.effective_permissions?.length ?? 0})
+                          </span>
+                        )}
                       </td>
 
                       <td className="p-3">
@@ -492,11 +751,13 @@ export default function AdminStaffPage() {
           </div>
         )}
       </div>
+        </>
+      )}
 
       {/* Add Administrator Modal */}
       {isAddModalOpen && (
         <div className="fixed inset-0 z-50 overflow-y-auto bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-gray-100 pb-3">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-lg bg-purple-50 text-[#36135d] flex items-center justify-center">
@@ -591,6 +852,61 @@ export default function AdminStaffPage() {
                 />
               </div>
 
+              {formData.role !== 'super_admin' && roleConfig && (
+                <div className="p-3 rounded-xl border border-gray-200 bg-gray-50/70 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-gray-800">Page Access Permissions</span>
+                    <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#36135d] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={formData.useCustomPermissions}
+                        onChange={(e) => {
+                          const checked = e.target.checked;
+                          const defaults = roleConfig.roles[formData.role] || [];
+                          setFormData({
+                            ...formData,
+                            useCustomPermissions: checked,
+                            customPermissions: checked ? defaults : [],
+                          });
+                        }}
+                        className="w-3.5 h-3.5 accent-[#36135d] rounded"
+                      />
+                      <span>Customize for this user</span>
+                    </label>
+                  </div>
+
+                  {!formData.useCustomPermissions ? (
+                    <p className="text-[11px] text-gray-500">
+                      Uses the <strong>{formData.role}</strong> role permissions ({roleConfig.roles[formData.role]?.length ?? 0} pages).
+                    </p>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-1.5 max-h-40 overflow-y-auto pr-1">
+                      {roleConfig.pages.map((p) => {
+                        const checked = formData.customPermissions.includes(p.key);
+                        return (
+                          <label key={p.key} className="flex items-center gap-1.5 text-[11px] text-gray-700 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() =>
+                                setFormData((prev) => ({
+                                  ...prev,
+                                  customPermissions: checked
+                                    ? prev.customPermissions.filter((k) => k !== p.key)
+                                    : [...prev.customPermissions, p.key],
+                                }))
+                              }
+                              className="w-3.5 h-3.5 accent-[#36135d] rounded"
+                            />
+                            <span className="truncate">{p.label}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div className="flex items-center justify-end gap-2 pt-3 border-t border-gray-100">
                 <button
                   type="button"
@@ -620,7 +936,7 @@ export default function AdminStaffPage() {
       {/* Edit Administrator Modal */}
       {editingAdmin && (
         <div className="fixed inset-0 z-50 overflow-y-auto bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-gray-100 pb-3">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-lg bg-purple-50 text-[#36135d] flex items-center justify-center">
@@ -716,6 +1032,63 @@ export default function AdminStaffPage() {
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-hidden focus:border-[#36135d]"
                 />
               </div>
+
+              {editFormData.role !== 'super_admin' && roleConfig && (
+                <div className="p-3 rounded-xl border border-gray-200 bg-gray-50/70 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-gray-800">Page Access Permissions</span>
+                    <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#36135d] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={editFormData.useCustomPermissions}
+                        onChange={(e) => {
+                          const checked = e.target.checked;
+                          const defaults = roleConfig.roles[editFormData.role] || [];
+                          setEditFormData({
+                            ...editFormData,
+                            useCustomPermissions: checked,
+                            customPermissions: checked
+                              ? (editFormData.customPermissions.length > 0 ? editFormData.customPermissions : defaults)
+                              : defaults,
+                          });
+                        }}
+                        className="w-3.5 h-3.5 accent-[#36135d] rounded"
+                      />
+                      <span>Customize for this user</span>
+                    </label>
+                  </div>
+
+                  {!editFormData.useCustomPermissions ? (
+                    <p className="text-[11px] text-gray-500">
+                      Uses the <strong>{editFormData.role}</strong> role permissions ({roleConfig.roles[editFormData.role]?.length ?? 0} pages).
+                    </p>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-1.5 max-h-40 overflow-y-auto pr-1">
+                      {roleConfig.pages.map((p) => {
+                        const checked = editFormData.customPermissions.includes(p.key);
+                        return (
+                          <label key={p.key} className="flex items-center gap-1.5 text-[11px] text-gray-700 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() =>
+                                setEditFormData((prev) => ({
+                                  ...prev,
+                                  customPermissions: checked
+                                    ? prev.customPermissions.filter((k) => k !== p.key)
+                                    : [...prev.customPermissions, p.key],
+                                }))
+                              }
+                              className="w-3.5 h-3.5 accent-[#36135d] rounded"
+                            />
+                            <span className="truncate">{p.label}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
 
               <div className="flex items-center justify-end gap-2 pt-3 border-t border-gray-100">
                 <button
