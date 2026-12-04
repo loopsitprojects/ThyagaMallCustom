@@ -65,9 +65,10 @@ export default function CategoryTiles() {
 
         <Link
           href="/shop"
-          className="text-xs font-bold text-[#6d28d9] hover:text-[#5b21b6] flex items-center gap-1 group"
+          className="text-xs font-bold text-[#6d28d9] hover:text-[#5b21b6] flex items-center gap-1 group shrink-0"
         >
-          <span>View All Categories</span>
+          <span className="sm:hidden">View All</span>
+          <span className="hidden sm:inline">View All Categories</span>
           <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
         </Link>
       </div>
@@ -75,7 +76,7 @@ export default function CategoryTiles() {
       {isLoading ? (
         <div className={ROW_CLASS}>
           {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className={`${tileWidthClass(6)} h-44 rounded-2xl bg-gray-100 animate-pulse`} />
+            <div key={i} className={`${tileWidthClass(6)} h-28 sm:h-40 md:h-44 rounded-2xl bg-gray-100 animate-pulse`} />
           ))}
         </div>
       ) : (
@@ -87,7 +88,7 @@ export default function CategoryTiles() {
                 <TiltCard max={12}>
                   <Link
                     href={categoryHref(cat)}
-                    className="rounded-2xl p-3.5 flex flex-col justify-between h-44 relative group hover:shadow-[0_20px_40px_-14px_rgba(54,19,93,0.35)] transition-shadow duration-300 border border-black/5 [transform-style:preserve-3d]"
+                    className="rounded-2xl p-3 sm:p-3.5 flex flex-col justify-between h-28 sm:h-40 md:h-44 relative group hover:shadow-[0_20px_40px_-14px_rgba(54,19,93,0.35)] transition-shadow duration-300 border border-black/5 [transform-style:preserve-3d]"
                     style={{ background: `linear-gradient(160deg, ${from}26, ${to}1f)` }}
                   >
                     {/* Decorative ring that grows on hover */}
@@ -96,14 +97,14 @@ export default function CategoryTiles() {
                     </span>
 
                     {/* Text details */}
-                    <div className="relative z-10 [transform:translateZ(25px)]">
+                    <div className="relative z-10 pr-2 sm:pr-0 [transform:translateZ(25px)]">
                       <h3 className="text-xs font-extrabold text-gray-900 leading-tight">{cat.name}</h3>
-                      {cat.subtitle && <p className="text-[10px] text-gray-500 font-medium">{cat.subtitle}</p>}
+                      {cat.subtitle && <p className="text-[10px] text-gray-500 font-medium line-clamp-1">{cat.subtitle}</p>}
                     </div>
 
                     {/* Category photo, or the category's icon on its colour gradient */}
                     <div
-                      className="absolute bottom-2.5 right-2.5 w-20 h-20 sm:w-22 sm:h-22 rounded-2xl overflow-hidden shadow-md border-2 border-white bg-white flex items-center justify-center [transform:translateZ(50px)] group-hover:[transform:translateZ(70px)_rotate(-4deg)_scale(1.06)] group-hover:shadow-2xl transition-all duration-500"
+                      className="absolute bottom-2 right-2 sm:bottom-2.5 sm:right-2.5 w-14 h-14 sm:w-20 sm:h-20 rounded-xl sm:rounded-2xl overflow-hidden shadow-md border-2 border-white bg-white flex items-center justify-center [transform:translateZ(50px)] group-hover:[transform:translateZ(70px)_rotate(-4deg)_scale(1.06)] group-hover:shadow-2xl transition-all duration-500"
                       style={cat.image ? undefined : { background: `linear-gradient(135deg, ${from}, ${to})` }}
                     >
                       {cat.image ? (
@@ -115,7 +116,7 @@ export default function CategoryTiles() {
                           className="object-cover group-hover:scale-110 transition-transform duration-500"
                         />
                       ) : (
-                        <CategoryIcon icon={cat.icon} className="w-9 h-9 text-white drop-shadow-sm" strokeWidth={2} />
+                        <CategoryIcon icon={cat.icon} className="w-7 h-7 sm:w-9 sm:h-9 text-white drop-shadow-sm" strokeWidth={2} />
                       )}
                     </div>
 

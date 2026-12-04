@@ -31,23 +31,24 @@ export default function TopBrands() {
 
         <Link
           href="/shop"
-          className="text-xs font-bold text-[#6d28d9] hover:text-[#5b21b6] flex items-center gap-1 group"
+          className="text-xs font-bold text-[#6d28d9] hover:text-[#5b21b6] flex items-center gap-1 group shrink-0"
         >
-          <span>View All Brands</span>
+          <span className="sm:hidden">View All</span>
+          <span className="hidden sm:inline">View All Brands</span>
           <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
         </Link>
       </div>
 
       {/* Infinite brand marquee — pauses on hover */}
-      <div className="marquee-wrap relative overflow-hidden -mx-1 py-1 mask-[linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]">
-        <div className="marquee-track flex w-max gap-3">
+      <div className="marquee-wrap relative overflow-hidden py-1 mask-[linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]">
+        <div className="marquee-track flex w-max gap-2.5 sm:gap-3">
           {[...BRANDS, ...BRANDS].map((b, i) => (
             <Link
               key={`${b.name}-${i}`}
               href={`/shop?search=${encodeURIComponent(b.name.replace(' ', ''))}`}
               aria-hidden={i >= BRANDS.length}
               tabIndex={i >= BRANDS.length ? -1 : undefined}
-              className="h-14 w-32 sm:w-36 shrink-0 rounded-xl border border-gray-100 hover:border-purple-300 bg-gray-50/50 hover:bg-white flex items-center justify-center p-2 text-center transition-all duration-300 hover:shadow-lg hover:shadow-purple-200/50 hover:-translate-y-1 group"
+              className="h-12 sm:h-14 w-28 sm:w-36 shrink-0 rounded-xl border border-gray-100 hover:border-purple-300 bg-gray-50/50 hover:bg-white flex items-center justify-center p-2 text-center transition-all duration-300 hover:shadow-lg hover:shadow-purple-200/50 hover:-translate-y-1 group"
             >
               <span className={`${b.fontClass} group-hover:scale-110 transition-transform duration-300 select-none`}>
                 {b.name}

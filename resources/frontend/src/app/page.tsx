@@ -18,7 +18,7 @@ export default function HomePage() {
   const { flashSale, isActive } = useFlashSale();
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* 1. Hero: category sidebar + full-width banner (3D slides or image carousel) */}
       <HeroBanner />
 

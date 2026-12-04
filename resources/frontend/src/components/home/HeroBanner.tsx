@@ -14,7 +14,7 @@ import { useCategories, categoryHref } from '@/hooks/useCategories';
 const EASE = [0.22, 1, 0.36, 1] as const;
 
 // The banner takes the full width beside the category list.
-const HERO_SIZE = 'lg:col-span-9 min-h-[230px] h-[260px] sm:h-[340px] lg:h-[425px]';
+const HERO_SIZE = 'lg:col-span-9 min-h-[200px] h-[215px] sm:h-[340px] lg:h-[425px]';
 
 export default function HeroBanner() {
   const [slides, setSlides] = useState<HeroSlide[]>(DEFAULT_HERO_SLIDES);

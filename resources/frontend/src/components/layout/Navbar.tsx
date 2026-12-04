@@ -41,10 +41,10 @@ export default function Navbar() {
             {/* Flyout Category Menu with sub-category panel */}
             {isMegaOpen && (
               <div
-                className="absolute top-full left-0 bg-white text-gray-800 shadow-2xl border border-gray-200 rounded-b-xl flex z-50"
+                className="absolute top-full left-0 bg-white text-gray-800 shadow-2xl border border-gray-200 rounded-b-xl flex z-50 max-w-[calc(100vw-2rem)]"
                 onMouseLeave={() => setHoveredId(null)}
               >
-                <div className="w-64 py-2 flex flex-col">
+                <div className="w-[min(16rem,calc(100vw-2rem))] max-h-[70vh] overflow-y-auto py-2 flex flex-col">
                   {categories.map((cat) => (
                     <Link
                       key={cat.id}
@@ -72,7 +72,7 @@ export default function Navbar() {
                 </div>
 
                 {hovered && !!hovered.children?.length && (
-                  <div className="w-60 py-3 px-2 border-l border-gray-100 bg-gray-50/60 rounded-br-xl">
+                  <div className="hidden lg:block w-60 py-3 px-2 border-l border-gray-100 bg-gray-50/60 rounded-br-xl">
                     <p className="px-3 pb-2 text-[10px] font-black uppercase tracking-wider text-gray-400">{hovered.name}</p>
                     {hovered.children.map((sub) => (
                       <div key={sub.id}>
@@ -155,9 +155,15 @@ export default function Navbar() {
           </div>
         </div>
 
-        {/* Right Nav CTA - Hidden when flash sales are inactive */}
-        {isActive && (
-          <div className="flex items-center gap-3">
+        {/* Right Nav CTA - Track Order shortcut on mobile + Flash Deals when active */}
+        <div className="flex items-center gap-2 shrink-0">
+          <Link
+            href="/track-order"
+            className="lg:hidden text-[11px] font-bold text-[#36135d] bg-purple-50 hover:bg-purple-100 px-3 py-1.5 rounded-full transition"
+          >
+            Track Order
+          </Link>
+          {isActive && (
             <Link
               href="/flash-deals"
               className="flex items-center gap-1.5 text-xs font-black text-[#e11d48] hover:text-[#be123c] bg-red-50 hover:bg-red-100 px-3 py-1.5 rounded-full transition"
@@ -165,8 +171,8 @@ export default function Navbar() {
               <span className="animate-pulse">⚡</span>
               <span>Flash Deals</span>
             </Link>
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </nav>
   );

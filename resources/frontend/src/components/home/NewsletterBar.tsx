@@ -37,23 +37,23 @@ export default function NewsletterBar() {
   };
 
   return (
-    <section className="my-6">
-      <div className="bg-linear-to-r from-[#240d42] via-[#36135d] to-[#5b21b6] rounded-2xl p-6 sm:p-8 text-white shadow-md relative overflow-hidden">
+    <section className="my-4 sm:my-6">
+      <div className="bg-linear-to-r from-[#240d42] via-[#36135d] to-[#5b21b6] rounded-2xl p-4 sm:p-8 text-white shadow-md relative overflow-hidden">
         {/* Subtle decorative background circles */}
         <div className="absolute -top-12 -right-12 w-48 h-48 bg-white/5 rounded-full pointer-events-none blur-xl" />
         <div className="absolute -bottom-16 -left-12 w-56 h-56 bg-pink-500/10 rounded-full pointer-events-none blur-2xl" />
 
-        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-center">
           {/* Left Info: Send icon + Text */}
-          <div className="lg:col-span-5 flex items-start gap-4">
-            <div className="w-12 h-12 rounded-full bg-white/10 backdrop-blur-xs border border-white/15 flex items-center justify-center text-pink-300 shrink-0 shadow-inner">
-              <Send className="w-5 h-5 -rotate-12" />
+          <div className="lg:col-span-5 flex items-start gap-3 sm:gap-4">
+            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-white/10 backdrop-blur-xs border border-white/15 flex items-center justify-center text-pink-300 shrink-0 shadow-inner">
+              <Send className="w-4 h-4 sm:w-5 sm:h-5 -rotate-12" />
             </div>
             <div>
-              <h3 className="text-lg sm:text-xl font-black tracking-tight font-poppins">
+              <h3 className="text-base sm:text-xl font-black tracking-tight font-poppins">
                 Subscribe &amp; Get Exclusive Offers
               </h3>
-              <p className="text-xs text-purple-200 mt-1 leading-relaxed">
+              <p className="text-[11px] sm:text-xs text-purple-200 mt-1 leading-relaxed">
                 Be the first to know about deals, new arrivals and more.
               </p>
             </div>

@@ -101,7 +101,7 @@ export default function BestSellersSection() {
         </div>
 
         {/* Mobile Filter Pills (Horizontal Scroll) */}
-        <div className="flex md:hidden items-center gap-2 text-xs font-semibold overflow-x-auto no-scrollbar -mx-1 px-1 pb-1">
+        <div className="flex md:hidden items-center gap-2 text-xs font-semibold overflow-x-auto no-scrollbar -mx-1 px-1 pr-4 pb-1">
           {TABS.map((tab) => (
             <button
               key={tab.label}
