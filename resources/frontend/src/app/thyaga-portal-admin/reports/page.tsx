@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import {
   BarChart3,
   Download,
@@ -18,9 +19,19 @@ import {
   AlertCircle,
   CheckCircle2,
   Boxes,
+  MailCheck,
+  Clock,
+  Send,
+  PieChart,
+  Truck,
 } from 'lucide-react';
 import { api } from '@/services/api';
-import { AdminReportSummary, Category, Merchant } from '@/types';
+import {
+  AdminReportSummary,
+  Category,
+  Merchant,
+  MerchantPaymentScheduleOverview,
+} from '@/types';
 
 type ReportType =
   | 'orders'
@@ -123,6 +134,13 @@ export default function AdminReportsPage() {
   const [previewTab, setPreviewTab] = useState<'merchants' | 'products'>('merchants');
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
+  // Weekly Monday Merchant Payment Schedule state
+  const [schedule, setSchedule] = useState<MerchantPaymentScheduleOverview | null>(null);
+  const [scheduleLoading, setScheduleLoading] = useState(true);
+  const [togglingSchedule, setTogglingSchedule] = useState(false);
+  const [sendingScheduleNow, setSendingScheduleNow] = useState(false);
+  const [downloadingScheduleCsv, setDownloadingScheduleCsv] = useState(false);
+
   const buildFilterParams = useCallback(
     () => ({
       start_date: startDate || undefined,
@@ -171,6 +189,13 @@ export default function AdminReportsPage() {
         if (res.success) setCategories(res.data);
       })
       .catch(() => {});
+
+    api.getMerchantPaymentSchedule(token)
+      .then((res) => {
+        if (res.success && res.data) setSchedule(res.data);
+      })
+      .catch(() => {})
+      .finally(() => setScheduleLoading(false));
   }, []);
 
   useEffect(() => {
@@ -219,6 +244,86 @@ export default function AdminReportsPage() {
     setOrderStatus('');
     setPaymentStatus('');
     setStockState('');
+  };
+
+  const handleToggleSchedule = async () => {
+    if (!schedule || togglingSchedule) return;
+    const token = localStorage.getItem('thyaga_admin_token') || '';
+    if (!token) return;
+
+    setTogglingSchedule(true);
+    setFeedback(null);
+    try {
+      const res = await api.updateMerchantPaymentSchedule(token, !schedule.enabled);
+      if (res.success && res.data) {
+        setSchedule(res.data);
+        setFeedback({ type: 'success', message: res.message });
+        setTimeout(() => setFeedback(null), 5000);
+      }
+    } catch (err: unknown) {
+      setFeedback({
+        type: 'error',
+        message: err instanceof Error ? err.message : 'Failed to update schedule setting.',
+      });
+    } finally {
+      setTogglingSchedule(false);
+    }
+  };
+
+  const handleSendScheduleNow = async () => {
+    if (!schedule || sendingScheduleNow) return;
+    const token = localStorage.getItem('thyaga_admin_token') || '';
+    if (!token) return;
+
+    setSendingScheduleNow(true);
+    setFeedback(null);
+    try {
+      const res = await api.sendMerchantPaymentReportNow(token, schedule.next_dispatch_monday);
+      if (res.success) {
+        setSchedule(res.data.schedule);
+        setFeedback({ type: 'success', message: res.message });
+        setTimeout(() => setFeedback(null), 6000);
+      }
+    } catch (err: unknown) {
+      setFeedback({
+        type: 'error',
+        message: err instanceof Error ? err.message : 'Could not send weekly merchant payment report.',
+      });
+    } finally {
+      setSendingScheduleNow(false);
+    }
+  };
+
+  const handleDownloadScheduleCsv = async () => {
+    if (!schedule || downloadingScheduleCsv) return;
+    const token = localStorage.getItem('thyaga_admin_token') || '';
+    if (!token) return;
+
+    setDownloadingScheduleCsv(true);
+    setFeedback(null);
+    try {
+      const { blob, filename } = await api.downloadMerchantPaymentScheduleCsv(
+        token,
+        schedule.next_dispatch_monday
+      );
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      setFeedback({ type: 'success', message: `Downloaded ${filename}` });
+      setTimeout(() => setFeedback(null), 4000);
+    } catch (err: unknown) {
+      setFeedback({
+        type: 'error',
+        message: err instanceof Error ? err.message : 'Failed to download scheduled CSV.',
+      });
+    } finally {
+      setDownloadingScheduleCsv(false);
+    }
   };
 
   const handleDownload = async (type: ReportType) => {
@@ -476,6 +581,432 @@ export default function AdminReportsPage() {
             {summary?.inventory.low_stock_count ?? 0} low stock · {summary?.inventory.out_of_stock_count ?? 0} out of stock
           </div>
         </div>
+      </div>
+
+      {/* Analytics Section */}
+      {(() => {
+        const analytics = summary?.analytics;
+        const dailyTrend = analytics?.daily_trend ?? [];
+        const maxDailyRevenue = Math.max(1, ...dailyTrend.map((d) => d.revenue));
+        const statusColors: Record<string, string> = {
+          delivered: 'bg-emerald-500',
+          shipped: 'bg-blue-500',
+          processing: 'bg-purple-500',
+          pending: 'bg-amber-400',
+          cancelled: 'bg-red-400',
+        };
+
+        return (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <PieChart className="w-4 h-4 text-[#36135d]" />
+                <h2 className="text-sm font-black text-gray-900 uppercase tracking-wider">
+                  Sales &amp; Operations Analytics
+                </h2>
+              </div>
+              <span className="text-[11px] text-gray-500">
+                Computed dynamically from your active filters
+              </span>
+            </div>
+
+            {/* Analytics Performance KPI Strip */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="bg-white p-4 rounded-2xl border border-gray-200/80 shadow-xs">
+                <div className="text-[10px] font-bold uppercase text-gray-500">Average Order Value</div>
+                <div className="text-lg font-black text-gray-900 mt-1">
+                  Rs. {(analytics?.kpis.average_order_value ?? 0).toLocaleString()}
+                </div>
+                <div className="text-[10px] text-gray-500 mt-0.5">
+                  {(analytics?.kpis.total_units_sold ?? 0).toLocaleString()} total units sold
+                </div>
+              </div>
+
+              <div className="bg-white p-4 rounded-2xl border border-gray-200/80 shadow-xs">
+                <div className="text-[10px] font-bold uppercase text-gray-500">Fulfillment Rate</div>
+                <div className="text-lg font-black text-emerald-700 mt-1">
+                  {analytics?.kpis.fulfillment_rate ?? 0}%
+                </div>
+                <div className="text-[10px] text-gray-500 mt-0.5">
+                  Delivered of non-cancelled orders
+                </div>
+              </div>
+
+              <div className="bg-white p-4 rounded-2xl border border-gray-200/80 shadow-xs">
+                <div className="text-[10px] font-bold uppercase text-gray-500">Cancellation Rate</div>
+                <div className="text-lg font-black text-red-600 mt-1">
+                  {analytics?.kpis.cancellation_rate ?? 0}%
+                </div>
+                <div className="text-[10px] text-gray-500 mt-0.5">
+                  {summary?.sales.cancelled_orders ?? 0} cancelled order(s)
+                </div>
+              </div>
+
+              <div className="bg-white p-4 rounded-2xl border border-gray-200/80 shadow-xs">
+                <div className="text-[10px] font-bold uppercase text-gray-500">Merchant Payout vs Commission</div>
+                <div className="text-lg font-black text-[#36135d] mt-1">
+                  Rs. {(analytics?.kpis.total_merchant_net_payable ?? 0).toLocaleString()}
+                </div>
+                <div className="text-[10px] text-amber-700 font-semibold mt-0.5">
+                  Commission: Rs. {(analytics?.kpis.total_commission_earned ?? 0).toLocaleString()}
+                </div>
+              </div>
+            </div>
+
+            {/* Daily Trend Chart & Status Distribution */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+              {/* Daily Revenue Trend */}
+              <div className="lg:col-span-2 bg-white p-5 rounded-2xl border border-gray-200/80 shadow-xs">
+                <div className="flex items-center justify-between gap-2 mb-4">
+                  <div>
+                    <h3 className="text-xs font-black uppercase text-gray-900 tracking-wider">
+                      Daily Revenue Trend
+                    </h3>
+                    <p className="text-[11px] text-gray-500">
+                      Up to last 30 active days within selected filters (hover bars for details)
+                    </p>
+                  </div>
+                  <TrendingUp className="w-4 h-4 text-[#36135d]" />
+                </div>
+
+                {dailyTrend.length === 0 ? (
+                  <div className="h-44 flex items-center justify-center text-xs text-gray-400 border border-dashed border-gray-200 rounded-xl">
+                    No order revenue recorded for the current filter selection.
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <div className="h-44 flex items-end gap-1.5 sm:gap-2 pt-4 pb-1 px-1 border-b border-gray-100 overflow-x-auto">
+                      {dailyTrend.map((day) => {
+                        const heightPct = Math.max(8, Math.round((day.revenue / maxDailyRevenue) * 100));
+                        return (
+                          <div
+                            key={day.date}
+                            className="flex-1 min-w-[22px] flex flex-col items-center gap-1 group h-full justify-end"
+                            title={`${day.label}: Rs. ${day.revenue.toLocaleString()} (${day.orders} orders)`}
+                          >
+                            <div className="text-[9px] font-bold text-[#36135d] opacity-0 group-hover:opacity-100 transition whitespace-nowrap">
+                              {day.orders} ord
+                            </div>
+                            <div
+                              className="w-full max-w-[30px] rounded-t-md bg-gradient-to-t from-[#36135d] to-[#a7144c] group-hover:opacity-90 transition-all"
+                              style={{ height: `${heightPct}%` }}
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <div className="flex justify-between text-[10px] text-gray-400 font-semibold px-1">
+                      <span>{dailyTrend[0]?.label}</span>
+                      <span>
+                        Peak: Rs. {maxDailyRevenue.toLocaleString()}
+                      </span>
+                      <span>{dailyTrend[dailyTrend.length - 1]?.label}</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Order Status Breakdown */}
+              <div className="bg-white p-5 rounded-2xl border border-gray-200/80 shadow-xs space-y-3">
+                <h3 className="text-xs font-black uppercase text-gray-900 tracking-wider">
+                  Order Status Split
+                </h3>
+                <div className="space-y-2.5 text-xs">
+                  {(analytics?.order_status_breakdown ?? []).map((row) => (
+                    <div key={row.status} className="space-y-1">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-gray-700">{row.label}</span>
+                        <span className="text-[11px] font-semibold text-gray-600">
+                          {row.count} ({row.share_pct}%)
+                        </span>
+                      </div>
+                      <div className="h-2 w-full bg-gray-100 rounded-full overflow-hidden">
+                        <div
+                          className={`h-full rounded-full ${statusColors[row.status] ?? 'bg-gray-500'}`}
+                          style={{ width: `${Math.min(100, row.share_pct)}%` }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Payment Method, Delivery Mode & Category Breakdowns */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="bg-white p-5 rounded-2xl border border-gray-200/80 shadow-xs space-y-3">
+                <h3 className="text-xs font-black uppercase text-gray-900 tracking-wider">
+                  Payment Methods
+                </h3>
+                {!(analytics?.payment_method_breakdown?.length) ? (
+                  <p className="text-xs text-gray-400 py-4">No payment data available.</p>
+                ) : (
+                  <div className="space-y-2.5 text-xs">
+                    {analytics.payment_method_breakdown.map((pm) => (
+                      <div key={pm.method} className="space-y-1">
+                        <div className="flex justify-between">
+                          <span className="font-bold text-gray-700">{pm.label}</span>
+                          <span className="font-semibold text-gray-900">
+                            Rs. {pm.revenue.toLocaleString()} ({pm.share_pct}%)
+                          </span>
+                        </div>
+                        <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
+                          <div
+                            className="h-full bg-[#36135d] rounded-full"
+                            style={{ width: `${Math.min(100, pm.share_pct)}%` }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="bg-white p-5 rounded-2xl border border-gray-200/80 shadow-xs space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-xs font-black uppercase text-gray-900 tracking-wider">
+                    Delivery vs Pickup
+                  </h3>
+                  <Truck className="w-4 h-4 text-emerald-600" />
+                </div>
+                <div className="space-y-3 text-xs">
+                  {(analytics?.delivery_method_breakdown ?? []).map((dm) => (
+                    <div key={dm.method} className="p-3 rounded-xl bg-gray-50 border border-gray-100 flex items-center justify-between">
+                      <div>
+                        <div className="font-bold text-gray-900">{dm.label}</div>
+                        <div className="text-[11px] text-gray-500">{dm.count} order(s) &middot; {dm.share_pct}%</div>
+                      </div>
+                      <div className="text-right font-black text-[#36135d]">
+                        Rs. {dm.revenue.toLocaleString()}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="bg-white p-5 rounded-2xl border border-gray-200/80 shadow-xs space-y-3">
+                <h3 className="text-xs font-black uppercase text-gray-900 tracking-wider">
+                  Top Categories
+                </h3>
+                {!(analytics?.category_breakdown?.length) ? (
+                  <p className="text-xs text-gray-400 py-4">No category sales in range.</p>
+                ) : (
+                  <div className="space-y-2 text-xs">
+                    {analytics.category_breakdown.slice(0, 5).map((cat) => (
+                      <div key={cat.category} className="space-y-1">
+                        <div className="flex justify-between">
+                          <span className="font-bold text-gray-700 truncate max-w-[140px]">{cat.category}</span>
+                          <span className="font-semibold text-gray-900">
+                            Rs. {cat.revenue.toLocaleString()} ({cat.share_pct}%)
+                          </span>
+                        </div>
+                        <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
+                          <div
+                            className="h-full bg-emerald-600 rounded-full"
+                            style={{ width: `${Math.min(100, cat.share_pct)}%` }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* Weekly Monday Merchant Payment Report Schedule */}
+      <div className="bg-white rounded-2xl border border-purple-200/80 p-5 sm:p-6 shadow-xs space-y-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-gray-100 pb-4">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-purple-100 text-[#36135d] flex items-center justify-center shrink-0">
+              <MailCheck className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-sm sm:text-base font-black text-gray-900">
+                  Scheduled Monday Merchant Payment Reports
+                </h2>
+                <span
+                  className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${
+                    schedule?.enabled
+                      ? 'bg-emerald-100 text-emerald-800'
+                      : 'bg-amber-100 text-amber-800'
+                  }`}
+                >
+                  {schedule?.enabled ? 'Auto-Send Active' : 'Paused'}
+                </span>
+              </div>
+              <p className="text-xs text-gray-500 mt-0.5">
+                Automatically generated <strong>every Monday at 08:00 AM ({schedule?.timezone || 'Asia/Colombo'})</strong> covering
+                orders placed from <strong>Saturday 00:00 through Friday 23:59</strong>. Weekend (Sat/Sun) through next Friday orders roll into the next Monday report.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              disabled={scheduleLoading || togglingSchedule || !schedule}
+              onClick={handleToggleSchedule}
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition cursor-pointer disabled:opacity-50 ${
+                schedule?.enabled
+                  ? 'bg-amber-50 border-amber-200 text-amber-800 hover:bg-amber-100'
+                  : 'bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100'
+              }`}
+            >
+              {togglingSchedule ? 'Updating...' : schedule?.enabled ? 'Pause Monday Emails' : 'Resume Monday Emails'}
+            </button>
+            <button
+              type="button"
+              disabled={scheduleLoading || downloadingScheduleCsv || !schedule}
+              onClick={handleDownloadScheduleCsv}
+              className="px-3.5 py-2 rounded-xl text-xs font-bold border border-gray-200 bg-gray-50 hover:bg-gray-100 text-gray-800 transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              {downloadingScheduleCsv ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
+              <span>Download Monday CSV</span>
+            </button>
+            <button
+              type="button"
+              disabled={scheduleLoading || sendingScheduleNow || !schedule}
+              onClick={handleSendScheduleNow}
+              className="px-4 py-2 rounded-xl text-xs font-bold bg-[#36135d] hover:bg-[#a7144c] text-white transition flex items-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-50"
+            >
+              {sendingScheduleNow ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+              <span>Email Report Now</span>
+            </button>
+          </div>
+        </div>
+
+        {scheduleLoading ? (
+          <div className="py-8 flex items-center justify-center text-gray-400 text-xs gap-2">
+            <Loader2 className="w-4 h-4 animate-spin text-[#36135d]" />
+            <span>Loading weekly merchant payout schedule...</span>
+          </div>
+        ) : schedule ? (
+          <div className="space-y-4 text-xs">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div className="p-3.5 rounded-xl bg-purple-50/70 border border-purple-100">
+                <div className="text-[10px] font-bold uppercase text-[#36135d] flex items-center gap-1">
+                  <Calendar className="w-3.5 h-3.5" />
+                  <span>Scheduled Monday Dispatch</span>
+                </div>
+                <div className="text-sm font-black text-gray-900 mt-1">
+                  {schedule.next_dispatch_monday_label}
+                </div>
+                <div className="text-[11px] text-gray-600 mt-0.5">
+                  Includes Sat&ndash;Fri cutoff: <strong>{schedule.preview_report.period_label}</strong>
+                </div>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-gray-50 border border-gray-200/80">
+                <div className="text-[10px] font-bold uppercase text-gray-600 flex items-center gap-1">
+                  <Clock className="w-3.5 h-3.5" />
+                  <span>Current Cycle Cutoff (Sat &rarr; Fri)</span>
+                </div>
+                <div className="text-sm font-black text-gray-900 mt-1">
+                  {schedule.accumulating_period_label}
+                </div>
+                <div className="text-[11px] text-gray-600 mt-0.5">
+                  Report sent on: <strong>{schedule.accumulating_monday_label}</strong>
+                </div>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200/80">
+                <div className="text-[10px] font-bold uppercase text-emerald-800">
+                  Notification Email Recipients ({schedule.recipients.length})
+                </div>
+                {schedule.recipients.length === 0 ? (
+                  <div className="text-[11px] text-amber-800 font-semibold mt-1">
+                    No active notification emails configured.
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap gap-1 mt-1.5">
+                    {schedule.recipients.map((r) => (
+                      <span
+                        key={r.id}
+                        className="px-2 py-0.5 rounded-md bg-white border border-emerald-200 text-[10px] font-semibold text-gray-800"
+                      >
+                        {r.email}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                <div className="mt-2 flex items-center justify-between text-[10px] text-gray-500">
+                  <span>
+                    {schedule.last_sent_monday
+                      ? `Last sent for ${schedule.last_sent_monday}`
+                      : 'Not dispatched yet'}
+                  </span>
+                  <Link
+                    href="/thyaga-portal-admin/email-settings"
+                    className="font-bold text-[#36135d] hover:underline"
+                  >
+                    Manage Emails &rarr;
+                  </Link>
+                </div>
+              </div>
+            </div>
+
+            {/* Summary Strip + Merchant List for Pending Monday Report */}
+            <div className="border border-gray-200 rounded-xl overflow-hidden">
+              <div className="bg-gray-50 px-4 py-2.5 border-b border-gray-200 flex flex-wrap items-center justify-between gap-2">
+                <span className="font-bold text-gray-800">
+                  Monday ({schedule.next_dispatch_monday}) Settlement Preview ({schedule.preview_report.period_label})
+                </span>
+                <div className="flex flex-wrap gap-4 font-bold text-[11px]">
+                  <span>{schedule.preview_report.summary.merchants_count} Merchants</span>
+                  <span>{schedule.preview_report.summary.total_orders} Orders</span>
+                  <span>Gross: Rs. {schedule.preview_report.summary.gross_sales.toLocaleString()}</span>
+                  <span className="text-emerald-700">
+                    Net Payable: Rs. {schedule.preview_report.summary.net_payable.toLocaleString()}
+                  </span>
+                </div>
+              </div>
+
+              {schedule.preview_report.merchants.length === 0 ? (
+                <div className="p-6 text-center text-gray-400">
+                  No merchant orders recorded yet in the {schedule.preview_report.period_label} Sat&ndash;Fri window.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-white text-gray-500 uppercase text-[10px] border-b border-gray-100">
+                      <tr>
+                        <th className="p-2.5">Merchant</th>
+                        <th className="p-2.5 text-right">Orders</th>
+                        <th className="p-2.5 text-right">Units</th>
+                        <th className="p-2.5 text-right">Gross Sales</th>
+                        <th className="p-2.5 text-right">Commission</th>
+                        <th className="p-2.5 text-right">Net Payable</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100">
+                      {schedule.preview_report.merchants.map((m, idx) => (
+                        <tr key={`${m.merchant_code}-${idx}`}>
+                          <td className="p-2.5">
+                            <span className="font-bold text-gray-900">{m.merchant_name}</span>
+                            <span className="ml-2 text-[10px] text-gray-400">{m.merchant_code}</span>
+                          </td>
+                          <td className="p-2.5 text-right">{m.orders_count}</td>
+                          <td className="p-2.5 text-right">{m.units_sold}</td>
+                          <td className="p-2.5 text-right font-semibold">Rs. {m.gross_sales.toLocaleString()}</td>
+                          <td className="p-2.5 text-right text-amber-700">
+                            Rs. {m.commission_amount.toLocaleString()} ({m.commission_rate}%)
+                          </td>
+                          <td className="p-2.5 text-right font-black text-emerald-700">
+                            Rs. {m.net_payable.toLocaleString()}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+        ) : null}
       </div>
 
       {/* Downloadable Reports Cards */}

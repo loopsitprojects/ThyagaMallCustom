@@ -10,10 +10,13 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\User;
+use App\Services\MerchantPaymentReportService;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AdminReportController extends Controller
@@ -33,7 +36,7 @@ class AdminReportController extends Controller
     public function summary(Request $request): JsonResponse
     {
         $ordersQuery = $this->filteredOrdersQuery($request);
-        $orders = (clone $ordersQuery)->with(['items.product.merchant'])->latest()->get();
+        $orders = (clone $ordersQuery)->with(['items.product.merchant', 'items.product.category'])->latest()->get();
 
         $nonCancelledOrders = $orders->filter(fn (Order $o) => $o->order_status !== 'cancelled');
         $paidOrders = $orders->filter(fn (Order $o) => $o->payment_status === 'paid' || $o->order_status === 'delivered');
@@ -41,6 +44,7 @@ class AdminReportController extends Controller
 
         $merchantSettlements = $this->buildMerchantSettlements($request);
         $productSales = $this->buildProductSales($request);
+        $analytics = $this->buildAnalytics($orders, $merchantSettlements);
 
         $inventoryQuery = $this->filteredProductsQuery($request);
         $products = $inventoryQuery->get();
@@ -89,8 +93,263 @@ class AdminReportController extends Controller
                 ],
                 'merchant_settlements' => array_slice($merchantSettlements, 0, 15),
                 'top_products' => array_slice($productSales, 0, 15),
+                'analytics' => $analytics,
             ],
         ]);
+    }
+
+    /**
+     * Return the Monday merchant payment schedule overview and recipient list.
+     */
+    public function merchantPaymentSchedule(MerchantPaymentReportService $service): JsonResponse
+    {
+        return response()->json([
+            'success' => true,
+            'data' => $service->getScheduleOverview(),
+        ]);
+    }
+
+    /**
+     * Pause or resume automated Monday merchant payment emails.
+     */
+    public function updateMerchantPaymentSchedule(Request $request, MerchantPaymentReportService $service): JsonResponse
+    {
+        $validated = $request->validate([
+            'enabled' => 'required|boolean',
+        ]);
+
+        $enabled = (bool) $validated['enabled'];
+        $service->setEnabled($enabled);
+
+        ActivityLog::record(
+            'UPDATE_MERCHANT_PAYMENT_SCHEDULE',
+            $enabled ? 'Enabled weekly Monday merchant payment email schedule' : 'Paused weekly Monday merchant payment email schedule',
+            'Report',
+            null,
+            $request->user(),
+            $request
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => $enabled
+                ? 'Weekly Monday merchant payment report emails enabled.'
+                : 'Weekly Monday merchant payment report emails paused.',
+            'data' => $service->getScheduleOverview(),
+        ]);
+    }
+
+    /**
+     * Manually dispatch the Monday merchant payment report to active notification recipients now.
+     */
+    public function sendMerchantPaymentReportNow(Request $request, MerchantPaymentReportService $service): JsonResponse
+    {
+        $validated = $request->validate([
+            'report_monday' => 'nullable|date',
+        ]);
+
+        $reference = ! empty($validated['report_monday'])
+            ? CarbonImmutable::parse((string) $validated['report_monday'], $service->timezone())
+            : $service->scheduleDates()['pending_dispatch_monday'];
+
+        $result = $service->sendForMonday($reference, true, $request->user());
+
+        if (! $result['sent']) {
+            return response()->json([
+                'success' => false,
+                'message' => $result['skipped_reason'] ?? 'Could not send merchant payment report.',
+            ], 422);
+        }
+
+        $count = count($result['recipients']);
+
+        return response()->json([
+            'success' => true,
+            'message' => "Sent merchant payment report ({$result['period_label']}) to {$count} notification email(s).",
+            'data' => [
+                'recipients' => $result['recipients'],
+                'failed_recipients' => $result['failed_recipients'],
+                'schedule' => $service->getScheduleOverview(),
+            ],
+        ]);
+    }
+
+    /**
+     * Download the CSV for the scheduled Monday Sat->Fri merchant payment report.
+     */
+    public function downloadMerchantPaymentScheduleCsv(Request $request, MerchantPaymentReportService $service): StreamedResponse
+    {
+        $reference = $request->query('report_monday')
+            ? CarbonImmutable::parse((string) $request->query('report_monday'), $service->timezone())
+            : $service->scheduleDates()['pending_dispatch_monday'];
+
+        $report = $service->buildReportForMonday($reference);
+        $csv = $service->toCsvString($report);
+        $filename = 'thyaga_merchant_payment_report_'.$report['report_monday'].'.csv';
+
+        ActivityLog::record(
+            'DOWNLOAD_REPORT',
+            "Downloaded scheduled Monday ({$report['report_monday']}) merchant payment CSV",
+            'Report',
+            null,
+            $request->user(),
+            $request
+        );
+
+        return response()->streamDownload(function () use ($csv) {
+            echo $csv;
+        }, $filename, [
+            'Content-Type' => 'text/csv; charset=utf-8',
+            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
+        ]);
+    }
+
+    /**
+     * Compute chart & distribution analytics for the Reports Analytics section.
+     *
+     * @param  Collection<int, Order>  $orders
+     * @param  list<array<string, mixed>>  $merchantSettlements
+     * @return array<string, mixed>
+     */
+    private function buildAnalytics($orders, array $merchantSettlements): array
+    {
+        $totalOrders = $orders->count();
+        $nonCancelled = $orders->filter(fn (Order $o) => $o->order_status !== 'cancelled');
+        $nonCancelledCount = $nonCancelled->count();
+        $deliveredCount = $nonCancelled->where('order_status', 'delivered')->count();
+        $cancelledCount = $orders->where('order_status', 'cancelled')->count();
+
+        $grossRevenue = (float) $nonCancelled->sum('total');
+        $aov = $nonCancelledCount > 0 ? round($grossRevenue / $nonCancelledCount, 2) : 0.0;
+        $fulfillmentRate = $nonCancelledCount > 0 ? round(($deliveredCount / $nonCancelledCount) * 100, 1) : 0.0;
+        $cancellationRate = $totalOrders > 0 ? round(($cancelledCount / $totalOrders) * 100, 1) : 0.0;
+
+        $totalUnitsSold = 0;
+        $dailyMap = [];
+        $categoryMap = [];
+
+        foreach ($nonCancelled as $order) {
+            $dayKey = $order->created_at?->copy()->setTimezone(config('app.timezone', 'Asia/Colombo'))->toDateString() ?? now()->toDateString();
+            if (! isset($dailyMap[$dayKey])) {
+                $dailyMap[$dayKey] = [
+                    'date' => $dayKey,
+                    'label' => Carbon::parse($dayKey)->format('M d'),
+                    'orders' => 0,
+                    'revenue' => 0.0,
+                ];
+            }
+            $dailyMap[$dayKey]['orders']++;
+            $dailyMap[$dayKey]['revenue'] += (float) $order->total;
+
+            foreach ($order->items as $item) {
+                $qty = (int) $item->quantity;
+                $lineTotal = (float) ($item->total_price ?: ((float) $item->unit_price * $qty));
+                $totalUnitsSold += $qty;
+
+                $catName = $item->product?->category?->name ?? 'Uncategorized';
+                if (! isset($categoryMap[$catName])) {
+                    $categoryMap[$catName] = [
+                        'category' => $catName,
+                        'units_sold' => 0,
+                        'revenue' => 0.0,
+                    ];
+                }
+                $categoryMap[$catName]['units_sold'] += $qty;
+                $categoryMap[$catName]['revenue'] += $lineTotal;
+            }
+        }
+
+        ksort($dailyMap);
+        $dailyTrend = array_values(array_map(function (array $row) {
+            $row['revenue'] = round($row['revenue'], 2);
+
+            return $row;
+        }, array_slice($dailyMap, -30, null, true)));
+
+        $categoryTotalRevenue = array_sum(array_column($categoryMap, 'revenue'));
+        $categories = array_values(array_map(function (array $row) use ($categoryTotalRevenue) {
+            $row['revenue'] = round($row['revenue'], 2);
+            $row['share_pct'] = $categoryTotalRevenue > 0 ? round(($row['revenue'] / $categoryTotalRevenue) * 100, 1) : 0.0;
+
+            return $row;
+        }, $categoryMap));
+        usort($categories, fn (array $a, array $b) => $b['revenue'] <=> $a['revenue']);
+
+        $statusLabels = [
+            'pending' => 'Pending',
+            'processing' => 'Processing',
+            'shipped' => 'Shipped',
+            'delivered' => 'Delivered',
+            'cancelled' => 'Cancelled',
+        ];
+        $statusBreakdown = [];
+        foreach ($statusLabels as $statusKey => $label) {
+            $subset = $orders->where('order_status', $statusKey);
+            $count = $subset->count();
+            $statusBreakdown[] = [
+                'status' => $statusKey,
+                'label' => $label,
+                'count' => $count,
+                'revenue' => round((float) $subset->sum('total'), 2),
+                'share_pct' => $totalOrders > 0 ? round(($count / $totalOrders) * 100, 1) : 0.0,
+            ];
+        }
+
+        $paymentLabels = [
+            'cod' => 'Cash on Delivery',
+            'webxpay' => 'Online Card / Wallet',
+            'card' => 'Card Payment',
+            'voucher' => 'Thyāga Voucher',
+            'voucher_cod' => 'Voucher + COD',
+        ];
+        $paymentBreakdown = [];
+        foreach ($nonCancelled->groupBy(fn (Order $o) => strtolower((string) ($o->payment_method ?: 'other'))) as $method => $group) {
+            $count = $group->count();
+            $paymentBreakdown[] = [
+                'method' => $method,
+                'label' => $paymentLabels[$method] ?? strtoupper($method),
+                'count' => $count,
+                'revenue' => round((float) $group->sum('total'), 2),
+                'share_pct' => $nonCancelledCount > 0 ? round(($count / $nonCancelledCount) * 100, 1) : 0.0,
+            ];
+        }
+        usort($paymentBreakdown, fn (array $a, array $b) => $b['revenue'] <=> $a['revenue']);
+
+        $deliveryLabels = [
+            'delivery' => 'Home Delivery',
+            'pickup' => 'Store Pickup',
+        ];
+        $deliveryBreakdown = [];
+        foreach (['delivery', 'pickup'] as $deliveryKey) {
+            $group = $nonCancelled->filter(fn (Order $o) => ($o->delivery_method ?? 'delivery') === $deliveryKey);
+            $count = $group->count();
+            $deliveryBreakdown[] = [
+                'method' => $deliveryKey,
+                'label' => $deliveryLabels[$deliveryKey],
+                'count' => $count,
+                'revenue' => round((float) $group->sum('total'), 2),
+                'share_pct' => $nonCancelledCount > 0 ? round(($count / $nonCancelledCount) * 100, 1) : 0.0,
+            ];
+        }
+
+        $totalCommission = array_sum(array_column($merchantSettlements, 'commission_amount'));
+        $totalNetPayable = array_sum(array_column($merchantSettlements, 'net_payable'));
+
+        return [
+            'kpis' => [
+                'average_order_value' => $aov,
+                'fulfillment_rate' => $fulfillmentRate,
+                'cancellation_rate' => $cancellationRate,
+                'total_units_sold' => $totalUnitsSold,
+                'total_commission_earned' => round((float) $totalCommission, 2),
+                'total_merchant_net_payable' => round((float) $totalNetPayable, 2),
+            ],
+            'daily_trend' => $dailyTrend,
+            'order_status_breakdown' => $statusBreakdown,
+            'payment_method_breakdown' => $paymentBreakdown,
+            'delivery_method_breakdown' => $deliveryBreakdown,
+            'category_breakdown' => array_slice($categories, 0, 8),
+        ];
     }
 
     /**

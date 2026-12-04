@@ -395,6 +395,100 @@ export interface AdminReportSummary {
     units_sold: number;
     revenue: number;
   }>;
+  analytics?: {
+    kpis: {
+      average_order_value: number;
+      fulfillment_rate: number;
+      cancellation_rate: number;
+      total_units_sold: number;
+      total_commission_earned: number;
+      total_merchant_net_payable: number;
+    };
+    daily_trend: Array<{
+      date: string;
+      label: string;
+      orders: number;
+      revenue: number;
+    }>;
+    order_status_breakdown: Array<{
+      status: string;
+      label: string;
+      count: number;
+      revenue: number;
+      share_pct: number;
+    }>;
+    payment_method_breakdown: Array<{
+      method: string;
+      label: string;
+      count: number;
+      revenue: number;
+      share_pct: number;
+    }>;
+    delivery_method_breakdown: Array<{
+      method: string;
+      label: string;
+      count: number;
+      revenue: number;
+      share_pct: number;
+    }>;
+    category_breakdown: Array<{
+      category: string;
+      units_sold: number;
+      revenue: number;
+      share_pct: number;
+    }>;
+  };
+}
+
+export interface MerchantPaymentScheduleOverview {
+  enabled: boolean;
+  schedule_label: string;
+  timezone: string;
+  cutoff_rule: string;
+  next_dispatch_monday: string;
+  next_dispatch_monday_label: string;
+  accumulating_monday: string;
+  accumulating_monday_label: string;
+  accumulating_period_label: string;
+  last_sent_monday: string | null;
+  last_sent_at: string | null;
+  last_sent_recipients: number;
+  recipients: Array<{
+    id: number;
+    email: string;
+    name: string | null;
+  }>;
+  preview_report: {
+    report_monday: string;
+    report_monday_label: string;
+    period_start: string;
+    period_end: string;
+    period_label: string;
+    cutoff_rule: string;
+    summary: {
+      merchants_count: number;
+      total_orders: number;
+      total_units: number;
+      gross_sales: number;
+      commission_amount: number;
+      net_payable: number;
+    };
+    merchants: Array<{
+      merchant_id: number | null;
+      merchant_code: string;
+      merchant_name: string;
+      contact_person: string;
+      phone: string;
+      email: string;
+      orders_count: number;
+      order_numbers: string[];
+      units_sold: number;
+      gross_sales: number;
+      commission_rate: number;
+      commission_amount: number;
+      net_payable: number;
+    }>;
+  };
 }
 
 export interface Admin {

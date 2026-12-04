@@ -35,6 +35,7 @@ import {
   AdminPermissionKey,
   RolePermissionsData,
   AdminReportSummary,
+  MerchantPaymentScheduleOverview,
 } from '@/types';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8001/api';
@@ -1528,6 +1529,70 @@ export const api = {
       blob: await res.blob(),
       filename,
     };
+  },
+
+  async getMerchantPaymentSchedule(token: string): Promise<{
+    success: boolean;
+    data: MerchantPaymentScheduleOverview;
+  }> {
+    return fetcher('/admin/reports/merchant-payment-schedule', {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  },
+
+  async updateMerchantPaymentSchedule(
+    token: string,
+    enabled: boolean
+  ): Promise<{
+    success: boolean;
+    message: string;
+    data: MerchantPaymentScheduleOverview;
+  }> {
+    return fetcher('/admin/reports/merchant-payment-schedule', {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ enabled }),
+    });
+  },
+
+  async sendMerchantPaymentReportNow(
+    token: string,
+    reportMonday?: string
+  ): Promise<{
+    success: boolean;
+    message: string;
+    data: {
+      recipients: string[];
+      failed_recipients: string[];
+      schedule: MerchantPaymentScheduleOverview;
+    };
+  }> {
+    return fetcher('/admin/reports/merchant-payment-schedule/send', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify(reportMonday ? { report_monday: reportMonday } : {}),
+    });
+  },
+
+  async downloadMerchantPaymentScheduleCsv(
+    token: string,
+    reportMonday?: string
+  ): Promise<{ blob: Blob; filename: string }> {
+    const qs = reportMonday ? `?report_monday=${encodeURIComponent(reportMonday)}` : '';
+    const res = await fetch(`${API_BASE}/admin/reports/merchant-payment-schedule/download${qs}`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'text/csv',
+      },
+    });
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new ApiError(errData.message || 'Failed to download scheduled report CSV', null, res.status);
+    }
+    const disposition = res.headers.get('Content-Disposition') || '';
+    const match = disposition.match(/filename="?([^"]+)"?/i);
+    const filename = match ? match[1] : 'thyaga_merchant_payment_report.csv';
+    return { blob: await res.blob(), filename };
   },
 
   async getAdminActivityLogs(token: string, params: {

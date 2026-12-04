@@ -137,7 +137,16 @@ class AdminReportTest extends TestCase
             ->assertJsonPath('data.merchant_settlements.0.commission_amount', 2000)
             ->assertJsonPath('data.merchant_settlements.0.net_payable', 18000)
             ->assertJsonPath('data.top_products.0.sku', 'TP-001')
-            ->assertJsonPath('data.top_products.0.units_sold', 2);
+            ->assertJsonPath('data.top_products.0.units_sold', 2)
+            ->assertJsonPath('data.analytics.kpis.average_order_value', 18000)
+            ->assertJsonPath('data.analytics.kpis.fulfillment_rate', 100)
+            ->assertJsonPath('data.analytics.kpis.cancellation_rate', 0)
+            ->assertJsonPath('data.analytics.kpis.total_units_sold', 2)
+            ->assertJsonPath('data.analytics.kpis.total_commission_earned', 2000)
+            ->assertJsonPath('data.analytics.kpis.total_merchant_net_payable', 18000)
+            ->assertJsonPath('data.analytics.category_breakdown.0.category', 'Electronics')
+            ->assertJsonPath('data.analytics.payment_method_breakdown.0.method', 'voucher_cod')
+            ->assertJsonCount(1, 'data.analytics.daily_trend');
     }
 
     public function test_all_csv_report_downloads_stream_properly_and_escape_formulas(): void

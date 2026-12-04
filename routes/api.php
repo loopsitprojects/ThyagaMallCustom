@@ -288,6 +288,10 @@ Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function ()
     Route::middleware('admin.permission:reports')->group(function () {
         Route::get('/reports/summary', [AdminReportController::class, 'summary']);
         Route::get('/reports/download/{type}', [AdminReportController::class, 'download']);
+        Route::get('/reports/merchant-payment-schedule', [AdminReportController::class, 'merchantPaymentSchedule']);
+        Route::put('/reports/merchant-payment-schedule', [AdminReportController::class, 'updateMerchantPaymentSchedule']);
+        Route::post('/reports/merchant-payment-schedule/send', [AdminReportController::class, 'sendMerchantPaymentReportNow']);
+        Route::get('/reports/merchant-payment-schedule/download', [AdminReportController::class, 'downloadMerchantPaymentScheduleCsv']);
     });
 
     // Administrators Management & Role Permissions
