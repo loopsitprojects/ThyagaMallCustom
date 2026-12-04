@@ -144,6 +144,7 @@ export default function OrderSuccessClient() {
   };
 
   const isPaid = isPaymentPaidQuery || order?.payment_status === 'paid';
+  const isPickup = order?.delivery_method === 'pickup';
   const paymentMethodUpper = (order?.payment_method || (isPaid ? 'webxpay' : 'cod')).toUpperCase();
 
   if (isLoading) {
@@ -193,12 +194,16 @@ export default function OrderSuccessClient() {
         <p className="text-xs sm:text-sm text-gray-600 max-w-lg mx-auto leading-relaxed mb-6">
           {isPaid ? (
             <>
-              Your online payment was verified and processed securely. We are now preparing your order for dispatch. A confirmation receipt has been sent to{' '}
+              {isPickup
+                ? 'Your online payment was verified and processed securely. We are now preparing your order for store pickup. A confirmation receipt has been sent to '
+                : 'Your online payment was verified and processed securely. We are now preparing your order for dispatch. A confirmation receipt has been sent to '}
               <strong className="text-gray-900">{order?.customer_email || 'your email'}</strong>.
             </>
           ) : (
             <>
-              Your order has been recorded and is currently being prepared for dispatch. A confirmation notification has been sent to{' '}
+              {isPickup
+                ? 'Your order has been recorded and is currently being prepared for store pickup. A confirmation notification has been sent to '
+                : 'Your order has been recorded and is currently being prepared for dispatch. A confirmation notification has been sent to '}
               <strong className="text-gray-900">{order?.customer_email || 'your email'}</strong>.
             </>
           )}
@@ -224,8 +229,8 @@ export default function OrderSuccessClient() {
           )}
         </div>
 
-        {/* Order Reference Number Pill */}
-        {orderNumber && (
+        {/* Order Reference Number Pill (hidden for store pickup orders) */}
+        {orderNumber && !isPickup && (
           <div className="bg-gradient-to-br from-purple-50/80 to-purple-100/40 border border-purple-200/90 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4 text-left max-w-lg mx-auto">
             <div>
               <div className="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-0.5">
@@ -339,7 +344,7 @@ export default function OrderSuccessClient() {
             <div className="bg-gray-50/80 rounded-2xl p-4 border border-gray-100 space-y-2">
               <div className="font-bold text-gray-700 uppercase tracking-wider text-[10px] flex items-center gap-1.5">
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Payment & Dispatch</span>
+                <span>{isPickup ? 'Payment & Pickup' : 'Payment & Dispatch'}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-gray-500">Payment Method:</span>
@@ -352,8 +357,10 @@ export default function OrderSuccessClient() {
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-gray-500">Estimated Delivery:</span>
-                <span className="font-semibold text-gray-800">1 - 3 Business Days</span>
+                <span className="text-gray-500">{isPickup ? 'Fulfillment:' : 'Estimated Delivery:'}</span>
+                <span className="font-semibold text-gray-800">
+                  {isPickup ? "Store Pickup (we'll call when ready)" : '1 - 3 Business Days'}
+                </span>
               </div>
             </div>
           </div>
@@ -407,7 +414,7 @@ export default function OrderSuccessClient() {
 
       {/* Action Buttons */}
       <div className="flex flex-col sm:flex-row gap-3 justify-center pt-2">
-        {orderNumber && (
+        {orderNumber && !isPickup && (
           <Link
             href={`/track-order?order_number=${orderNumber}`}
             className="inline-flex items-center justify-center gap-2 bg-[#36135d] hover:bg-[#a7144c] text-white px-6 py-3.5 rounded-2xl font-bold text-xs uppercase tracking-wider shadow-sm transition active:scale-95"
