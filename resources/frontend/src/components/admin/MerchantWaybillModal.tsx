@@ -115,7 +115,7 @@ export default function MerchantWaybillModal({
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 waybill-modal-backdrop">
-      <div className="bg-gray-100 rounded-2xl max-w-4xl w-full max-h-[95vh] flex flex-col shadow-2xl overflow-hidden border border-gray-300">
+      <div className="bg-gray-100 rounded-2xl max-w-4xl w-full max-h-[95vh] flex flex-col shadow-2xl overflow-hidden border border-gray-300 waybill-modal-shell">
         
         {/* Top Control Bar (Hidden when printing) */}
         <div className="no-print bg-white px-5 py-4 border-b border-gray-200 flex flex-wrap items-center justify-between gap-3">
@@ -471,31 +471,59 @@ export default function MerchantWaybillModal({
             padding: 0 !important;
             margin: 0 !important;
           }
+          main {
+            padding: 0 !important;
+            margin: 0 !important;
+            max-width: none !important;
+          }
           .no-print,
-          .waybill-modal-backdrop,
+          .waybill-modal-backdrop > *:not(.waybill-modal-shell),
           header,
           footer,
           nav,
           aside {
             display: none !important;
           }
+          .waybill-modal-backdrop {
+            position: static !important;
+            inset: auto !important;
+            display: block !important;
+            overflow: visible !important;
+            background: #ffffff !important;
+            padding: 0 !important;
+            margin: 0 !important;
+          }
+          .waybill-modal-shell {
+            max-width: 100% !important;
+            max-height: none !important;
+            display: block !important;
+            overflow: visible !important;
+            border: none !important;
+            border-radius: 0 !important;
+            box-shadow: none !important;
+            background: #ffffff !important;
+          }
           .printable-waybill-content {
             display: block !important;
+            overflow: visible !important;
             padding: 0 !important;
             margin: 0 !important;
             background: #ffffff !important;
           }
           .waybill-paper-sheet {
             max-width: 100% !important;
+            min-height: 0 !important;
             margin: 0 !important;
-            padding: 15mm 12mm !important;
+            padding: 8mm 10mm !important;
             border: none !important;
             box-shadow: none !important;
             page-break-after: always !important;
+            break-after: page !important;
             break-inside: avoid !important;
           }
           .waybill-paper-sheet:last-child {
             page-break-after: auto !important;
+            break-after: auto !important;
           }
           @page {
             size: A4 portrait;
