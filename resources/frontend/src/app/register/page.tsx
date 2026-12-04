@@ -15,6 +15,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import AuthShell from '@/components/auth/AuthShell';
+import GoogleContinueButton from '@/components/auth/GoogleContinueButton';
 import PasswordInput from '@/components/common/PasswordInput';
 
 function RegisterForm() {
@@ -116,6 +117,12 @@ function RegisterForm() {
           <div className="flex-1 font-medium">{error}</div>
         </div>
       )}
+
+      <GoogleContinueButton
+        redirectTo={redirectUrl}
+        disabled={isLoading}
+        onError={(message) => setError(message || null)}
+      />
 
       <form onSubmit={handleSubmit} className="space-y-3.5">
         {/* Name & Phone Row on larger viewports */}

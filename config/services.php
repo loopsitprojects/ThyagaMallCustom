@@ -50,4 +50,10 @@ return [
         'cache_seconds' => (int) env('PROMPTXPRESS_CACHE_SECONDS', 60),
     ],
 
+    'google' => [
+        'client_id' => env('GOOGLE_CLIENT_ID'),
+        'client_secret' => env('GOOGLE_CLIENT_SECRET'),
+        'redirect' => env('GOOGLE_REDIRECT_URI'),
+    ],
+
 ];

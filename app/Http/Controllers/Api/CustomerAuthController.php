@@ -7,10 +7,13 @@ use App\Mail\CustomerPasswordResetMail;
 use App\Models\Order;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
@@ -92,22 +95,8 @@ class CustomerAuthController extends Controller
         }
 
         $user->update(['last_login_at' => now()]);
-        $token = $user->createToken('customer-token', ['customer'])->plainTextToken;
 
-        return response()->json([
-            'success' => true,
-            'message' => 'Welcome back, '.$user->name.'!',
-            'token' => $token,
-            'user' => [
-                'id' => $user->id,
-                'name' => $user->name,
-                'email' => $user->email,
-                'phone' => $user->phone,
-                'role' => $user->role,
-                'status' => $user->status,
-                'created_at' => $user->created_at,
-            ],
-        ]);
+        return $this->customerSessionResponse($user, 'Welcome back, '.$user->name.'!');
     }
 
     /**
@@ -267,5 +256,307 @@ class CustomerAuthController extends Controller
             'success' => true,
             'message' => 'Your password has been reset successfully. You can now sign in.',
         ]);
+    }
+
+    /**
+     * Build the Google OAuth 2.0 consent URL for customer sign-in or sign-up.
+     */
+    public function googleRedirectUrl(Request $request): JsonResponse
+    {
+        $config = $this->googleOAuthConfig();
+
+        if (! $config) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Google sign-in is not configured yet. Please continue with email and password.',
+            ], 422);
+        }
+
+        $redirectPath = $this->sanitizeFrontendRedirect($request->query('redirect'));
+        $state = Str::random(40);
+
+        Cache::put('google_oauth_state:'.$state, [
+            'redirect' => $redirectPath,
+        ], now()->addMinutes(10));
+
+        $authUrl = 'https://accounts.google.com/o/oauth2/v2/auth?'.http_build_query([
+            'client_id' => $config['client_id'],
+            'redirect_uri' => $config['redirect'],
+            'response_type' => 'code',
+            'scope' => 'openid email profile',
+            'state' => $state,
+            'access_type' => 'online',
+            'prompt' => 'select_account',
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'url' => $authUrl,
+        ]);
+    }
+
+    /**
+     * Handle Google OAuth 2.0 callback, find or register the customer, and redirect to the storefront login page.
+     */
+    public function googleCallback(Request $request): RedirectResponse
+    {
+        if ($request->filled('error')) {
+            return redirect()->away($this->buildFrontendLoginUrl([
+                'google_error' => 'Google sign-in was cancelled. Please try again.',
+            ]));
+        }
+
+        $code = trim((string) $request->query('code', ''));
+        $state = trim((string) $request->query('state', ''));
+
+        if ($code === '' || $state === '') {
+            return redirect()->away($this->buildFrontendLoginUrl([
+                'google_error' => 'Invalid response received from Google. Please try again.',
+            ]));
+        }
+
+        $statePayload = Cache::pull('google_oauth_state:'.$state);
+        if (! is_array($statePayload)) {
+            return redirect()->away($this->buildFrontendLoginUrl([
+                'google_error' => 'Your Google sign-in session expired. Please try again.',
+            ]));
+        }
+
+        $redirectPath = $this->sanitizeFrontendRedirect($statePayload['redirect'] ?? null);
+        $config = $this->googleOAuthConfig();
+
+        if (! $config) {
+            return redirect()->away($this->buildFrontendLoginUrl([
+                'google_error' => 'Google sign-in is currently unavailable. Please use email and password.',
+                'redirect' => $redirectPath,
+            ]));
+        }
+
+        try {
+            $tokenResponse = Http::asForm()->timeout(10)->post('https://oauth2.googleapis.com/token', [
+                'code' => $code,
+                'client_id' => $config['client_id'],
+                'client_secret' => $config['client_secret'],
+                'redirect_uri' => $config['redirect'],
+                'grant_type' => 'authorization_code',
+            ]);
+
+            $accessToken = (string) ($tokenResponse->json('access_token') ?? '');
+            if (! $tokenResponse->successful() || $accessToken === '') {
+                Log::warning('Google OAuth token exchange failed', [
+                    'status' => $tokenResponse->status(),
+                ]);
+
+                return redirect()->away($this->buildFrontendLoginUrl([
+                    'google_error' => 'Could not verify your Google sign-in. Please try again.',
+                    'redirect' => $redirectPath,
+                ]));
+            }
+
+            $profileResponse = Http::withToken($accessToken)
+                ->timeout(10)
+                ->get('https://openidconnect.googleapis.com/v1/userinfo');
+
+            if (! $profileResponse->successful()) {
+                Log::warning('Google OAuth userinfo fetch failed', [
+                    'status' => $profileResponse->status(),
+                ]);
+
+                return redirect()->away($this->buildFrontendLoginUrl([
+                    'google_error' => 'Could not retrieve your Google profile details. Please try again.',
+                    'redirect' => $redirectPath,
+                ]));
+            }
+        } catch (Throwable $exception) {
+            Log::warning('Google OAuth request exception', [
+                'message' => $exception->getMessage(),
+            ]);
+
+            return redirect()->away($this->buildFrontendLoginUrl([
+                'google_error' => 'Google sign-in service is temporarily unavailable. Please try again.',
+                'redirect' => $redirectPath,
+            ]));
+        }
+
+        $googleId = trim((string) $profileResponse->json('sub', ''));
+        $email = strtolower(trim((string) $profileResponse->json('email', '')));
+        $emailVerified = filter_var($profileResponse->json('email_verified', false), FILTER_VALIDATE_BOOLEAN);
+        $name = trim((string) $profileResponse->json('name', ''));
+
+        if ($googleId === '' || $email === '' || ! $emailVerified) {
+            return redirect()->away($this->buildFrontendLoginUrl([
+                'google_error' => 'Your Google account must have a verified email address.',
+                'redirect' => $redirectPath,
+            ]));
+        }
+
+        $user = User::where('google_id', $googleId)->first();
+        if (! $user) {
+            $user = User::where('email', $email)->first();
+        }
+
+        if ($user) {
+            if ($user->role !== 'customer') {
+                return redirect()->away($this->buildFrontendLoginUrl([
+                    'google_error' => 'Please sign in via the admin portal.',
+                ]));
+            }
+
+            if ($user->status === 'suspended' || $user->status === 'inactive') {
+                return redirect()->away($this->buildFrontendLoginUrl([
+                    'google_error' => 'Your account has been deactivated. Please contact support at support@thyaga.lk.',
+                ]));
+            }
+
+            $user->forceFill([
+                'google_id' => $googleId,
+                'name' => $user->name !== '' ? $user->name : ($name !== '' ? $name : Str::before($email, '@')),
+                'email_verified_at' => $user->email_verified_at ?? now(),
+                'last_login_at' => now(),
+            ])->save();
+
+            $message = 'Welcome back, '.$user->name.'!';
+        } else {
+            $user = User::create([
+                'name' => $name !== '' ? $name : Str::before($email, '@'),
+                'email' => $email,
+                'password' => Hash::make(Str::random(40)),
+                'google_id' => $googleId,
+                'role' => 'customer',
+                'status' => 'active',
+                'last_login_at' => now(),
+            ]);
+
+            $user->forceFill([
+                'email_verified_at' => now(),
+            ])->save();
+
+            $message = 'Welcome to Thyaga Mall! Your account has been created.';
+        }
+
+        $exchangeCode = Str::random(48);
+        Cache::put('google_auth_exchange:'.$exchangeCode, [
+            'user_id' => $user->id,
+            'redirect' => $redirectPath,
+            'message' => $message,
+        ], now()->addMinutes(5));
+
+        return redirect()->away($this->buildFrontendLoginUrl([
+            'google_code' => $exchangeCode,
+            'redirect' => $redirectPath,
+        ]));
+    }
+
+    /**
+     * Exchange a short-lived single-use Google callback code for a Sanctum customer session.
+     */
+    public function googleExchange(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'code' => 'required|string|min:16|max:128',
+        ]);
+
+        $payload = Cache::pull('google_auth_exchange:'.$validated['code']);
+        if (! is_array($payload) || empty($payload['user_id'])) {
+            return response()->json([
+                'success' => false,
+                'message' => 'This Google sign-in session has expired or was already used. Please try again.',
+            ], 422);
+        }
+
+        $user = User::find($payload['user_id']);
+        if (! $user || $user->role !== 'customer') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Please sign in via the admin portal.',
+            ], 403);
+        }
+
+        if ($user->status === 'suspended' || $user->status === 'inactive') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Your account has been deactivated. Please contact support at support@thyaga.lk.',
+            ], 403);
+        }
+
+        return $this->customerSessionResponse(
+            $user,
+            (string) ($payload['message'] ?? 'Welcome back, '.$user->name.'!'),
+            200,
+            ['redirect' => $this->sanitizeFrontendRedirect($payload['redirect'] ?? null)],
+        );
+    }
+
+    /**
+     * Issue a Sanctum token and standard customer auth payload.
+     *
+     * @param  array<string, mixed>  $extra
+     */
+    private function customerSessionResponse(User $user, string $message, int $status = 200, array $extra = []): JsonResponse
+    {
+        $token = $user->createToken('customer-token', ['customer'])->plainTextToken;
+
+        return response()->json(array_merge([
+            'success' => true,
+            'message' => $message,
+            'token' => $token,
+            'user' => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'email' => $user->email,
+                'phone' => $user->phone,
+                'role' => $user->role,
+                'status' => $user->status,
+                'created_at' => $user->created_at,
+            ],
+        ], $extra), $status);
+    }
+
+    /**
+     * Resolve configured Google OAuth credentials and callback URL.
+     *
+     * @return array{client_id: string, client_secret: string, redirect: string}|null
+     */
+    private function googleOAuthConfig(): ?array
+    {
+        $clientId = trim((string) config('services.google.client_id', ''));
+        $clientSecret = trim((string) config('services.google.client_secret', ''));
+        $redirect = trim((string) config('services.google.redirect', '')) ?: url('/api/auth/google/callback');
+
+        if ($clientId === '' || $clientSecret === '') {
+            return null;
+        }
+
+        return [
+            'client_id' => $clientId,
+            'client_secret' => $clientSecret,
+            'redirect' => $redirect,
+        ];
+    }
+
+    /**
+     * Sanitize an in-app storefront redirect path so open redirects are never allowed.
+     */
+    private function sanitizeFrontendRedirect(mixed $redirect): string
+    {
+        $path = is_string($redirect) ? trim($redirect) : '';
+
+        if ($path === '' || ! str_starts_with($path, '/') || str_starts_with($path, '//') || str_contains($path, '\\')) {
+            return '/account';
+        }
+
+        return $path;
+    }
+
+    /**
+     * Build a storefront /login URL with query parameters for Google OAuth return handling.
+     *
+     * @param  array<string, string>  $query
+     */
+    private function buildFrontendLoginUrl(array $query): string
+    {
+        $frontendUrl = rtrim((string) config('app.frontend_url', ''), '/');
+
+        return $frontendUrl.'/login/?'.http_build_query($query);
     }
 }

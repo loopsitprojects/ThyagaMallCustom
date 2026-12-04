@@ -74,6 +74,9 @@ Route::prefix('auth')->middleware('throttle:10,1')->group(function () {
     Route::post('/login', [CustomerAuthController::class, 'login']);
     Route::post('/forgot-password', [CustomerAuthController::class, 'forgotPassword']);
     Route::post('/reset-password', [CustomerAuthController::class, 'resetPassword']);
+    Route::get('/google/url', [CustomerAuthController::class, 'googleRedirectUrl']);
+    Route::get('/google/callback', [CustomerAuthController::class, 'googleCallback']);
+    Route::post('/google/exchange', [CustomerAuthController::class, 'googleExchange']);
 });
 
 // Authenticated Customer Endpoints

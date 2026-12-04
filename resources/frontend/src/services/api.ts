@@ -96,6 +96,22 @@ export const api = {
     });
   },
 
+  async getGoogleAuthUrl(redirect = '/account'): Promise<{
+    success: boolean;
+    url?: string;
+    message?: string;
+  }> {
+    const query = new URLSearchParams({ redirect }).toString();
+    return fetcher(`/auth/google/url?${query}`);
+  },
+
+  async exchangeGoogleAuthCode(code: string): Promise<CustomerAuthResponse> {
+    return fetcher('/auth/google/exchange', {
+      method: 'POST',
+      body: JSON.stringify({ code }),
+    });
+  },
+
   async customerForgotPassword(email: string): Promise<{ success: boolean; message: string }> {
     return fetcher('/auth/forgot-password', {
       method: 'POST',

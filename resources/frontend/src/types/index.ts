@@ -549,6 +549,7 @@ export interface CustomerAuthResponse {
   message: string;
   token: string;
   user: CustomerAuthUser;
+  redirect?: string;
 }
 
 export interface NewsletterSubscriber {

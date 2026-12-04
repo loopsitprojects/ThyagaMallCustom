@@ -10,6 +10,11 @@ interface AuthContextType {
   isAuthenticated: boolean;
   isLoading: boolean;
   login: (email: string, password: string) => Promise<{ success: boolean; message?: string }>;
+  loginWithGoogleCode: (code: string) => Promise<{
+    success: boolean;
+    message?: string;
+    redirect?: string;
+  }>;
   register: (data: {
     name: string;
     email: string;
@@ -129,6 +134,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const loginWithGoogleCode = async (code: string) => {
+    try {
+      const res = await api.exchangeGoogleAuthCode(code);
+      if (res.success && res.token && res.user) {
+        setToken(res.token);
+        setUser(res.user);
+        localStorage.setItem(TOKEN_KEY, res.token);
+        localStorage.setItem(USER_KEY, JSON.stringify(res.user));
+        return {
+          success: true,
+          message: res.message,
+          redirect: res.redirect,
+        };
+      }
+      return { success: false, message: res.message || 'Google sign-in failed.' };
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error ? err.message : 'Unable to complete Google sign-in. Please try again.';
+      return { success: false, message };
+    }
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -137,6 +164,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isAuthenticated: !!token && !!user,
         isLoading,
         login,
+        loginWithGoogleCode,
         register,
         logout,
         refreshProfile,

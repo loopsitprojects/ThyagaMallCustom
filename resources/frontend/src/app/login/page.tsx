@@ -12,26 +12,69 @@ import {
   Loader2,
 } from 'lucide-react';
 import AuthShell from '@/components/auth/AuthShell';
+import GoogleContinueButton from '@/components/auth/GoogleContinueButton';
 import PasswordInput from '@/components/common/PasswordInput';
 
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const redirectUrl = searchParams.get('redirect') || '/account';
+  const googleCode = searchParams.get('google_code');
+  const googleError = searchParams.get('google_error');
 
-  const { login, isAuthenticated } = useAuth();
+  const { login, loginWithGoogleCode, isAuthenticated } = useAuth();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const handledGoogleCodeRef = React.useRef<string | null>(null);
 
   React.useEffect(() => {
-    if (isAuthenticated) {
+    if (isAuthenticated && !googleCode) {
       router.push(redirectUrl);
     }
-  }, [isAuthenticated, redirectUrl, router]);
+  }, [isAuthenticated, googleCode, redirectUrl, router]);
+
+  React.useEffect(() => {
+    if (googleError) {
+      setError(googleError);
+    }
+  }, [googleError]);
+
+  React.useEffect(() => {
+    if (!googleCode || handledGoogleCodeRef.current === googleCode) {
+      return;
+    }
+
+    handledGoogleCodeRef.current = googleCode;
+    let active = true;
+
+    const completeGoogleSignIn = async () => {
+      setError(null);
+      setIsGoogleLoading(true);
+
+      const res = await loginWithGoogleCode(googleCode);
+      if (!active) {
+        return;
+      }
+
+      if (res.success) {
+        router.replace(res.redirect || redirectUrl);
+      } else {
+        setError(res.message || 'Could not complete Google sign-in. Please try again.');
+        setIsGoogleLoading(false);
+      }
+    };
+
+    completeGoogleSignIn();
+
+    return () => {
+      active = false;
+    };
+  }, [googleCode, loginWithGoogleCode, redirectUrl, router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -80,6 +123,19 @@ function LoginForm() {
         >
           <AlertCircle className="w-4 h-4 shrink-0 text-rose-600 mt-0.5" />
           <div className="flex-1 font-medium">{error}</div>
+        </div>
+      )}
+
+      <GoogleContinueButton
+        redirectTo={redirectUrl}
+        disabled={isLoading || isGoogleLoading}
+        onError={(message) => setError(message || null)}
+      />
+
+      {isGoogleLoading && (
+        <div className="mb-4 flex items-center justify-center gap-2 rounded-xl bg-purple-50 px-3.5 py-2.5 text-xs font-semibold text-[#441566]">
+          <Loader2 className="h-4 w-4 animate-spin" />
+          <span>Signing you in with Google...</span>
         </div>
       )}
 
