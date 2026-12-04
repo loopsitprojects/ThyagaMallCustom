@@ -76,47 +76,60 @@ export default function FlashSaleSection({ flashSale }: FlashSaleSectionProps) {
   const formatDigit = (num: number) => num.toString().padStart(2, '0');
 
   return (
-    <section className="my-6 bg-white rounded-xl border border-gray-200 shadow-2xs p-4 sm:p-5">
+    <section className="my-5 sm:my-6 bg-white rounded-xl border border-gray-200 shadow-2xs p-3 sm:p-5">
       {/* Flash Deals Header Bar */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 mb-4 border-b border-gray-100">
-        <div className="flex flex-wrap items-center gap-4">
-          {/* Lightning Icon & Title */}
-          <div className="flex items-center gap-1.5">
-            <Zap className="w-5 h-5 text-[#dc2626] fill-[#dc2626]" />
-            <h2 className="text-lg font-black text-gray-900 tracking-tight font-poppins">
-              Flash Deals
-            </h2>
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between pb-3 mb-3.5 sm:mb-4 border-b border-gray-100">
+        <div className="flex items-center justify-between gap-2 sm:flex-wrap sm:gap-4">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-4">
+            {/* Lightning Icon & Title */}
+            <div className="flex items-center gap-1.5">
+              <Zap className="w-4 h-4 sm:w-5 sm:h-5 text-[#dc2626] fill-[#dc2626]" />
+              <h2 className="text-base sm:text-lg font-black text-gray-900 tracking-tight font-poppins whitespace-nowrap">
+                Flash Deals
+              </h2>
+            </div>
+
+            {/* Ends In Countdown Badges */}
+            {timeLeft && (
+              <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-gray-500 font-medium whitespace-nowrap">
+                <span className="hidden xs:inline sm:inline">Ends in</span>
+                <div className="flex items-center gap-0.5 sm:gap-1 font-bold tabular-nums">
+                  <span className="bg-[#dc2626] text-white px-1.5 py-0.5 rounded text-[10px] sm:text-[11px] font-black">
+                    {formatDigit(timeLeft.hours)}
+                  </span>
+                  <span className="text-[#dc2626] font-bold">:</span>
+                  <span className="bg-[#dc2626] text-white px-1.5 py-0.5 rounded text-[10px] sm:text-[11px] font-black">
+                    {formatDigit(timeLeft.minutes)}
+                  </span>
+                  <span className="text-[#dc2626] font-bold">:</span>
+                  <span className="bg-[#dc2626] text-white px-1.5 py-0.5 rounded text-[10px] sm:text-[11px] font-black">
+                    {formatDigit(timeLeft.seconds)}
+                  </span>
+                </div>
+              </div>
+            )}
           </div>
 
-          {/* Ends In Countdown Badges */}
-          {timeLeft && (
-            <div className="flex items-center gap-1.5 text-xs text-gray-500 font-medium">
-              <span>Ends in</span>
-              <div className="flex items-center gap-1 font-bold">
-                <span className="bg-[#dc2626] text-white px-1.5 py-0.5 rounded text-[11px] font-black">
-                  {formatDigit(timeLeft.hours)}
-                </span>
-                <span className="text-[#dc2626] font-bold">:</span>
-                <span className="bg-[#dc2626] text-white px-1.5 py-0.5 rounded text-[11px] font-black">
-                  {formatDigit(timeLeft.minutes)}
-                </span>
-                <span className="text-[#dc2626] font-bold">:</span>
-                <span className="bg-[#dc2626] text-white px-1.5 py-0.5 rounded text-[11px] font-black">
-                  {formatDigit(timeLeft.seconds)}
-                </span>
-              </div>
-            </div>
-          )}
+          {/* View All Link (aligned cleanly right on mobile header row) */}
+          <Link
+            href="/flash-deals"
+            className="sm:hidden text-xs font-bold text-[#e11d48] hover:text-[#be123c] flex items-center gap-1 group shrink-0 whitespace-nowrap"
+          >
+            <span>View All</span>
+            <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
+          </Link>
+        </div>
 
+        <div className="flex items-center justify-between gap-3">
           {/* Category Filter Tabs */}
           {categoryTabs.length > 1 && (
-            <div className="hidden sm:flex items-center gap-4 text-xs font-semibold text-gray-500 ml-2">
+            <div className="flex items-center gap-2 sm:gap-4 text-[11px] sm:text-xs font-semibold text-gray-500 overflow-x-auto no-scrollbar py-0.5">
               {categoryTabs.map((tab) => (
                 <button
                   key={tab}
                   type="button"
                   onClick={() => setActiveTab(tab)}
-                  className={`transition cursor-pointer pb-0.5 ${
+                  className={`transition cursor-pointer whitespace-nowrap shrink-0 pb-0.5 ${
                     activeTab === tab
                       ? 'text-[#36135d] border-b-2 border-[#36135d] font-bold'
                       : 'hover:text-gray-900'
@@ -127,20 +140,20 @@ export default function FlashSaleSection({ flashSale }: FlashSaleSectionProps) {
               ))}
             </div>
           )}
-        </div>
 
-        {/* View All Link */}
-        <Link
-          href="/flash-deals"
-          className="text-xs font-bold text-[#e11d48] hover:text-[#be123c] flex items-center gap-1 group self-start md:self-auto"
-        >
-          <span>View All</span>
-          <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
-        </Link>
+          {/* View All Link (Desktop) */}
+          <Link
+            href="/flash-deals"
+            className="hidden sm:flex text-xs font-bold text-[#e11d48] hover:text-[#be123c] items-center gap-1 group shrink-0 whitespace-nowrap"
+          >
+            <span>View All</span>
+            <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
+          </Link>
+        </div>
       </div>
 
       {/* 6 Flash Deal Cards in a Row */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-3.5">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3.5">
         {visibleItems.map((item) => {
           const product = item.product;
           if (!product) return null;
