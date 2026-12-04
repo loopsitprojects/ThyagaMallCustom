@@ -1244,8 +1244,27 @@ export const api = {
 
   // merchantId 0 prints the items without a merchant; leave it out for every waybill.
   // Printable waybill page (HTML). Needs the admin token, so it can't be a plain link.
-  async getAdminWaybillPrintPage(token: string, id: number, merchantId?: number | null): Promise<Blob> {
-    const res = await fetch(`${API_BASE}/admin/orders/${id}/waybill-print${merchantId != null ? `/${merchantId}` : ''}`, {
+  async getAdminWaybillPrintPage(
+    token: string,
+    id: number,
+    merchantId?: number | null,
+    overrides?: {
+      delivery_date?: string;
+      delivery_address?: string;
+      dispatch_contact?: string;
+      store_address?: string;
+    }
+  ): Promise<Blob> {
+    const params = new URLSearchParams();
+    if (overrides) {
+      Object.entries(overrides).forEach(([k, v]) => {
+        if (v !== undefined && v !== null && String(v).trim() !== '') {
+          params.set(k, String(v));
+        }
+      });
+    }
+    const qs = params.toString() ? `?${params.toString()}` : '';
+    const res = await fetch(`${API_BASE}/admin/orders/${id}/waybill-print${merchantId != null ? `/${merchantId}` : ''}${qs}`, {
       headers: { Authorization: `Bearer ${token}`, Accept: 'text/html' },
       cache: 'no-store',
     });

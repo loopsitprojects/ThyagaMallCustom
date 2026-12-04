@@ -174,7 +174,7 @@ class OrderWaybillTest extends TestCase
     {
         [$order, $merchantA] = $this->createOrderWithMerchants();
 
-        $response = $this->withToken($this->adminToken())->get("/api/admin/orders/{$order->id}/waybill-print/{$merchantA->id}");
+        $response = $this->withToken($this->adminToken())->get("/api/admin/orders/{$order->id}/waybill-print/{$merchantA->id}?delivery_address=25+Galle+Road");
 
         $response->assertOk()
             ->assertSee('O R D E R &nbsp; F O R M', false)
@@ -182,6 +182,8 @@ class OrderWaybillTest extends TestCase
             ->assertSee('0015LS')
             ->assertSee('ORD-116')
             ->assertSee('Wireless SOS alarm')
+            ->assertSee('25 Galle Road')
+            ->assertSee('data:image/png;base64,', false)
             ->assertSee('No.2 Sulaiman Terrace, Colombo 5')
             ->assertSee('JOY- 0710982629');
     }

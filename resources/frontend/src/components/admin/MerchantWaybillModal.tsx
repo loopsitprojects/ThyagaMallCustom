@@ -90,7 +90,17 @@ export default function MerchantWaybillModal({
     const tab = window.open('', '_blank');
     try {
       const merchantId = viewAll ? null : waybills[selectedMerchantIndex]?.merchant.id ?? 0;
-      const page = await api.getAdminWaybillPrintPage(localStorage.getItem('thyaga_admin_token') || '', orderId, merchantId);
+      const page = await api.getAdminWaybillPrintPage(
+        localStorage.getItem('thyaga_admin_token') || '',
+        orderId,
+        merchantId,
+        {
+          delivery_date: deliveryDate,
+          delivery_address: deliveryAddress,
+          dispatch_contact: dispatchContact,
+          store_address: storeAddress,
+        }
+      );
       const url = URL.createObjectURL(page);
       if (tab) tab.location.href = url;
       setTimeout(() => URL.revokeObjectURL(url), 60000);

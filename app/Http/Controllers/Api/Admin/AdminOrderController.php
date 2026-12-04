@@ -100,7 +100,12 @@ class AdminOrderController extends Controller
     public function printWaybill(Request $request, int $id, ?int $merchantId = null)
     {
         $order = Order::with(['items.product.merchant'])->findOrFail($id);
-        $data = $this->buildOrderWaybills($order);
+        $data = $this->buildOrderWaybills($order, $request->only([
+            'delivery_date',
+            'delivery_address',
+            'dispatch_contact',
+            'store_address',
+        ]));
 
         if ($merchantId !== null) {
             $data['waybills'] = array_values(array_filter($data['waybills'], function ($wb) use ($merchantId) {
@@ -111,7 +116,7 @@ class AdminOrderController extends Controller
         return view('admin.waybill', [
             'order' => $data['order'],
             'waybills' => $data['waybills'],
-            'logoUrl' => asset('logo.png'),
+            'logoUrl' => $this->resolveLogoUrl(),
         ]);
     }
 
@@ -171,7 +176,7 @@ class AdminOrderController extends Controller
         return view('admin.delivery-note', [
             'deliveryNote' => $data,
             'labelSize' => $labelSize,
-            'logoUrl' => asset('logo.png'),
+            'logoUrl' => $this->resolveLogoUrl(),
         ]);
     }
 
@@ -274,9 +279,10 @@ class AdminOrderController extends Controller
     /**
      * Build structured waybills grouped by merchant for an order.
      *
+     * @param  array<string, mixed>  $overrides
      * @return array{order: array<string, mixed>, waybills: array<int, array<string, mixed>>}
      */
-    private function buildOrderWaybills(Order $order): array
+    private function buildOrderWaybills(Order $order, array $overrides = []): array
     {
         $order->loadMissing(['items.product.merchant']);
 
@@ -320,10 +326,10 @@ class AdminOrderController extends Controller
         }
 
         $waybills = [];
-        $defaultDeliveryDate = (string) config('thyaga.waybill.default_delivery_date', 'Within 24 hours');
-        $defaultDeliveryAddress = (string) config('thyaga.waybill.default_delivery_address', 'THYAGA OFFICE');
-        $storeAddress = (string) config('thyaga.waybill.store_address', 'No.2 Sulaiman Terrace, Colombo 5');
-        $dispatchContact = (string) config('thyaga.waybill.dispatch_contact', 'JOY- 0710982629');
+        $defaultDeliveryDate = trim((string) ($overrides['delivery_date'] ?? '')) ?: (string) config('thyaga.waybill.default_delivery_date', 'Within 24 hours');
+        $defaultDeliveryAddress = trim((string) ($overrides['delivery_address'] ?? '')) ?: (string) config('thyaga.waybill.default_delivery_address', 'THYAGA OFFICE');
+        $storeAddress = trim((string) ($overrides['store_address'] ?? '')) ?: (string) config('thyaga.waybill.store_address', 'No.2 Sulaiman Terrace, Colombo 5');
+        $dispatchContact = trim((string) ($overrides['dispatch_contact'] ?? '')) ?: (string) config('thyaga.waybill.dispatch_contact', 'JOY- 0710982629');
 
         foreach ($groups as $group) {
             $subtotal = round((float) $group['subtotal'], 2);
@@ -362,5 +368,23 @@ class AdminOrderController extends Controller
             ],
             'waybills' => $waybills,
         ];
+    }
+
+    /**
+     * Resolve an inline-safe logo URI so standalone blob print tabs always display the logo.
+     */
+    private function resolveLogoUrl(): string
+    {
+        $logoPath = public_path('logo.png');
+        if (is_file($logoPath)) {
+            $contents = file_get_contents($logoPath);
+            if ($contents !== false) {
+                return 'data:image/png;base64,'.base64_encode($contents);
+            }
+        }
+
+        $frontendUrl = rtrim((string) config('app.frontend_url', ''), '/');
+
+        return $frontendUrl !== '' ? $frontendUrl.'/logo.png' : asset('logo.png');
     }
 }
