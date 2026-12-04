@@ -24,7 +24,7 @@ export default function Footer() {
   const menuCategories = categories.filter((c) => c.show_in_menu);
 
   return (
-    <footer className="relative overflow-hidden bg-gradient-to-br from-[#1b0736] via-[#2f0f5c] to-[#210844] text-purple-100 mt-10 pb-16 md:pb-0">
+    <footer className="hidden md:block relative overflow-hidden bg-gradient-to-br from-[#1b0736] via-[#2f0f5c] to-[#210844] text-purple-100 mt-10">
       {/* Top luminous accent line */}
       <div
         className="h-[2px] w-full bg-gradient-to-r from-[#36135d] via-[#d946ef]/70 to-[#36135d]"
