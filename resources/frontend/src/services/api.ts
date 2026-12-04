@@ -96,6 +96,25 @@ export const api = {
     });
   },
 
+  async customerForgotPassword(email: string): Promise<{ success: boolean; message: string }> {
+    return fetcher('/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    });
+  },
+
+  async customerResetPassword(data: {
+    email: string;
+    token: string;
+    password: string;
+    password_confirmation: string;
+  }): Promise<{ success: boolean; message: string }> {
+    return fetcher('/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
   async customerGetMe(token: string): Promise<{ success: boolean; user: CustomerAuthUser }> {
     return fetcher('/user/me', {
       headers: { Authorization: `Bearer ${token}` },

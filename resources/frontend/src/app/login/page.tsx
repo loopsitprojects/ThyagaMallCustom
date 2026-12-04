@@ -2,11 +2,17 @@
 
 import React, { useState, Suspense } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
-import { Mail, Lock, Eye, EyeOff, ArrowRight, ShieldCheck, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
-import { getAssetUrl } from '@/utils/assets';
+import {
+  Mail,
+  Lock,
+  ArrowRight,
+  AlertCircle,
+  Loader2,
+} from 'lucide-react';
+import AuthShell from '@/components/auth/AuthShell';
+import PasswordInput from '@/components/common/PasswordInput';
 
 function LoginForm() {
   const router = useRouter();
@@ -17,12 +23,10 @@ function LoginForm() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // If already authenticated, redirect
   React.useEffect(() => {
     if (isAuthenticated) {
       router.push(redirectUrl);
@@ -54,156 +58,132 @@ function LoginForm() {
   };
 
   return (
-    <div className="min-h-[75vh] flex items-center justify-center py-8 px-4 sm:px-6">
-      <div className="w-full max-w-md">
-        {/* Card Container */}
-        <div className="bg-white rounded-2xl shadow-xl border border-gray-100 p-6 sm:p-8 relative overflow-hidden">
-          {/* Decorative Top Accent Bar */}
-          <div className="absolute top-0 left-0 right-0 h-1.5 bg-linear-to-r from-[#36135d] via-[#a7144c] to-[#e11d48]" />
-
-          {/* Header */}
-          <div className="text-center mb-6 pt-2">
-            <Link href="/" className="inline-flex items-center gap-2 mb-3">
-              <div className="relative w-9 h-9">
-                <Image
-                  src={getAssetUrl('/logo.png')}
-                  alt="Thyaga Mall"
-                  fill
-                  className="object-contain"
-                  priority
-                />
-              </div>
-              <span className="text-xl font-black tracking-tight text-[#36135d]">
-                thyaga<span className="text-[#a7144c]">mall</span>
-              </span>
-            </Link>
-            <h1 className="text-xl sm:text-2xl font-extrabold text-gray-900 tracking-tight">
-              Customer Sign In
-            </h1>
-            <p className="text-xs sm:text-sm text-gray-500 mt-1">
-              Sign in to manage your orders, wishlist, and vouchers
-            </p>
-          </div>
-
-          {/* Error Alert */}
-          {error && (
-            <div className="mb-5 bg-rose-50 border border-rose-200 text-rose-700 px-3.5 py-2.5 rounded-xl text-xs flex items-start gap-2.5 animate-in fade-in duration-200">
-              <AlertCircle className="w-4 h-4 shrink-0 text-rose-600 mt-0.5" />
-              <div className="flex-1 font-medium">{error}</div>
-            </div>
-          )}
-
-          {/* Form */}
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {/* Email Field */}
-            <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1.5 uppercase tracking-wider">
-                Email Address
-              </label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
-                  <Mail className="w-4 h-4" />
-                </div>
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="name@example.com"
-                  required
-                  className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs sm:text-sm text-gray-900 focus:outline-hidden focus:bg-white focus:border-[#36135d] focus:ring-2 focus:ring-[#36135d]/10 transition"
-                />
-              </div>
-            </div>
-
-            {/* Password Field */}
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider">
-                  Password
-                </label>
-              </div>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
-                  <Lock className="w-4 h-4" />
-                </div>
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter your password"
-                  required
-                  className="w-full pl-10 pr-10 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs sm:text-sm text-gray-900 focus:outline-hidden focus:bg-white focus:border-[#36135d] focus:ring-2 focus:ring-[#36135d]/10 transition"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-gray-400 hover:text-gray-600 cursor-pointer"
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
-            </div>
-
-            {/* Remember Me */}
-            <div className="flex items-center justify-between text-xs pt-1">
-              <label className="flex items-center gap-2 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={rememberMe}
-                  onChange={(e) => setRememberMe(e.target.checked)}
-                  className="rounded border-gray-300 text-[#36135d] focus:ring-[#36135d] w-3.5 h-3.5 cursor-pointer"
-                />
-                <span className="text-gray-600">Remember me</span>
-              </label>
-              <span className="text-gray-400 text-[11px]">Protected by SSL</span>
-            </div>
-
-            {/* Submit Button */}
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="w-full mt-2 bg-[#36135d] hover:bg-[#a7144c] text-white font-bold py-3 px-4 rounded-xl text-xs sm:text-sm transition duration-200 flex items-center justify-center gap-2 cursor-pointer shadow-md hover:shadow-lg disabled:opacity-70 disabled:cursor-not-allowed"
-            >
-              {isLoading ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Signing In...</span>
-                </>
-              ) : (
-                <>
-                  <span>Sign In</span>
-                  <ArrowRight className="w-4 h-4" />
-                </>
-              )}
-            </button>
-          </form>
-
-          {/* Register Prompt */}
-          <div className="mt-6 text-center text-xs text-gray-500">
-            Don&apos;t have an account yet?{' '}
-            <Link
-              href={redirectUrl !== '/account' ? `/register?redirect=${encodeURIComponent(redirectUrl)}` : '/register'}
-              className="font-bold text-[#36135d] hover:text-[#a7144c] underline transition"
-            >
-              Create an account
-            </Link>
-          </div>
-        </div>
-
-        {/* Footer Badges */}
-        <div className="mt-6 flex items-center justify-center gap-6 text-gray-400 text-xs">
-          <div className="flex items-center gap-1.5">
-            <ShieldCheck className="w-4 h-4 text-emerald-600" />
-            <span>100% Secure Checkout</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-            <span>Verified Customer Protection</span>
-          </div>
-        </div>
+    <AuthShell
+      mode="login"
+      redirectUrl={redirectUrl}
+      headline="Welcome back to Thyaga Mall"
+      subtext="Sign in to track your islandwide deliveries, view order receipts, and shop faster with saved preferences."
+    >
+      <div className="mb-6">
+        <h1 className="text-xl sm:text-2xl font-black text-gray-900 tracking-tight font-poppins">
+          Sign in to your account
+        </h1>
+        <p className="text-xs sm:text-sm text-gray-500 mt-1">
+          Enter your email and password to continue shopping
+        </p>
       </div>
-    </div>
+
+      {error && (
+        <div
+          role="alert"
+          className="mb-5 bg-rose-50 border border-rose-200 text-rose-700 px-3.5 py-2.5 rounded-xl text-xs flex items-start gap-2.5 animate-in fade-in duration-200"
+        >
+          <AlertCircle className="w-4 h-4 shrink-0 text-rose-600 mt-0.5" />
+          <div className="flex-1 font-medium">{error}</div>
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit} className="space-y-4">
+        {/* Email Address */}
+        <div>
+          <label
+            htmlFor="login-email"
+            className="block text-xs font-semibold text-gray-700 mb-1.5"
+          >
+            Email address
+          </label>
+          <div className="relative">
+            <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
+              <Mail className="w-4 h-4" />
+            </div>
+            <input
+              id="login-email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="name@example.com"
+              autoComplete="email"
+              required
+              className="w-full pl-10 pr-4 py-3 bg-gray-50/80 border border-gray-200 rounded-xl text-xs sm:text-sm text-gray-900 placeholder:text-gray-400 focus:outline-hidden focus:bg-white focus:border-[#36135d] focus:ring-2 focus:ring-[#36135d]/15 transition"
+            />
+          </div>
+        </div>
+
+        {/* Password + Forgot Password link */}
+        <div>
+          <div className="flex items-center justify-between mb-1.5">
+            <label
+              htmlFor="login-password"
+              className="block text-xs font-semibold text-gray-700"
+            >
+              Password
+            </label>
+            <Link
+              href={email.trim() ? `/forgot-password?email=${encodeURIComponent(email.trim())}` : '/forgot-password'}
+              className="text-xs font-bold text-[#6d28d9] hover:text-[#a7144c] transition"
+            >
+              Forgot password?
+            </Link>
+          </div>
+          <div className="relative">
+            <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400 z-10">
+              <Lock className="w-4 h-4" />
+            </div>
+            <PasswordInput
+              id="login-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Enter your password"
+              autoComplete="current-password"
+              required
+              className="w-full pl-10 py-3 bg-gray-50/80 border border-gray-200 rounded-xl text-xs sm:text-sm text-gray-900 placeholder:text-gray-400 focus:outline-hidden focus:bg-white focus:border-[#36135d] focus:ring-2 focus:ring-[#36135d]/15 transition"
+            />
+          </div>
+        </div>
+
+        {/* Remember me */}
+        <div className="flex items-center justify-between text-xs pt-0.5">
+          <label className="flex items-center gap-2 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={rememberMe}
+              onChange={(e) => setRememberMe(e.target.checked)}
+              className="rounded border-gray-300 text-[#36135d] focus:ring-[#36135d] w-4 h-4 cursor-pointer"
+            />
+            <span className="text-gray-600 font-medium">Keep me signed in</span>
+          </label>
+        </div>
+
+        {/* Sign In Button */}
+        <button
+          type="submit"
+          disabled={isLoading}
+          className="w-full mt-2 bg-linear-to-r from-[#36135d] to-[#5b21b6] hover:from-[#4c1d95] hover:to-[#a7144c] text-white font-bold py-3.5 px-4 rounded-xl text-xs sm:text-sm transition duration-200 flex items-center justify-center gap-2 cursor-pointer shadow-md hover:shadow-lg disabled:opacity-70 disabled:cursor-not-allowed"
+        >
+          {isLoading ? (
+            <>
+              <Loader2 className="w-4 h-4 animate-spin" />
+              <span>Signing In...</span>
+            </>
+          ) : (
+            <>
+              <span>Sign In</span>
+              <ArrowRight className="w-4 h-4" />
+            </>
+          )}
+        </button>
+      </form>
+
+      <div className="mt-5 text-center text-xs text-gray-500">
+        New to Thyaga Mall?{' '}
+        <Link
+          href={redirectUrl !== '/account' ? `/register?redirect=${encodeURIComponent(redirectUrl)}` : '/register'}
+          className="font-bold text-[#36135d] hover:text-[#a7144c] underline underline-offset-2 transition"
+        >
+          Create an account
+        </Link>
+      </div>
+    </AuthShell>
   );
 }
 

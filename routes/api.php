@@ -72,6 +72,8 @@ Route::get('/health', function () {
 Route::prefix('auth')->middleware('throttle:10,1')->group(function () {
     Route::post('/register', [CustomerAuthController::class, 'register']);
     Route::post('/login', [CustomerAuthController::class, 'login']);
+    Route::post('/forgot-password', [CustomerAuthController::class, 'forgotPassword']);
+    Route::post('/reset-password', [CustomerAuthController::class, 'resetPassword']);
 });
 
 // Authenticated Customer Endpoints

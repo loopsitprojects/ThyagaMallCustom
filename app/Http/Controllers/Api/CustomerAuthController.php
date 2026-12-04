@@ -3,12 +3,19 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Mail\CustomerPasswordResetMail;
 use App\Models\Order;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class CustomerAuthController extends Controller
 {
@@ -161,6 +168,104 @@ class CustomerAuthController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'You have been signed out successfully.',
+        ]);
+    }
+
+    /**
+     * Send a password reset link to an active customer's email address.
+     */
+    public function forgotPassword(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => 'required|email|max:255',
+        ]);
+
+        $email = strtolower(trim($validated['email']));
+        $user = User::where('email', $email)
+            ->where('role', 'customer')
+            ->where('status', 'active')
+            ->first();
+
+        if ($user) {
+            $token = Str::random(64);
+
+            DB::table('password_reset_tokens')->updateOrInsert(
+                ['email' => $email],
+                [
+                    'token' => Hash::make($token),
+                    'created_at' => now(),
+                ]
+            );
+
+            try {
+                Mail::to($user->email)->send(new CustomerPasswordResetMail($user, $token));
+            } catch (Throwable $exception) {
+                Log::error('Customer password reset email failed', [
+                    'email' => $email,
+                    'error' => $exception->getMessage(),
+                ]);
+            }
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => "If an account exists with {$email}, we've sent password reset instructions.",
+        ]);
+    }
+
+    /**
+     * Reset a customer's password using a valid reset token from email.
+     */
+    public function resetPassword(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => 'required|email|max:255',
+            'token' => 'required|string',
+            'password' => 'required|string|min:8|confirmed',
+        ]);
+
+        $email = strtolower(trim($validated['email']));
+        $record = DB::table('password_reset_tokens')->where('email', $email)->first();
+
+        if (! $record || ! Hash::check((string) $validated['token'], (string) $record->token)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'This password reset link is invalid or has already been used.',
+            ], 422);
+        }
+
+        $createdAt = Carbon::parse($record->created_at);
+        if ($createdAt->lt(now()->subMinutes(60))) {
+            DB::table('password_reset_tokens')->where('email', $email)->delete();
+
+            return response()->json([
+                'success' => false,
+                'message' => 'This password reset link has expired. Please request a new one.',
+            ], 422);
+        }
+
+        $user = User::where('email', $email)
+            ->where('role', 'customer')
+            ->where('status', 'active')
+            ->first();
+
+        if (! $user) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No active customer account found for this email address.',
+            ], 422);
+        }
+
+        $user->update([
+            'password' => Hash::make($validated['password']),
+        ]);
+
+        $user->tokens()->delete();
+        DB::table('password_reset_tokens')->where('email', $email)->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Your password has been reset successfully. You can now sign in.',
         ]);
     }
 }
