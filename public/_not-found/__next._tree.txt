@@ -2,4 +2,4 @@
 :HL["/thyaga/_next/static/chunks/32-80_rb1yilt.css","style"]
 2:[["children",{"s":"__PAGE__","h":160}]]
 1:[["children",{"s":"/_not-found","h":96,"c":"$Q2"}]]
-0:{"b":"S2xyVi5kCaG7RsTIAbnjZ","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"AanIhI9LEr22-I5IpgGBH","t":{"t":{"s":"","h":80,"c":"$Q1"}}}

@@ -264,7 +264,7 @@
             }
             .waybill-sheet {
                 box-shadow: none !important;
-                padding: 20px 24px !important;
+                padding: 14mm 12mm !important;
                 margin: 0 !important;
                 max-width: 100% !important;
                 page-break-after: always;
@@ -274,7 +274,7 @@
             }
             @page {
                 size: A4 portrait;
-                margin: 12mm 10mm;
+                margin: 0;
             }
         }
     </style>

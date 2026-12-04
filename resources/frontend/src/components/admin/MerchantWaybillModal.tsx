@@ -524,7 +524,7 @@ export default function MerchantWaybillModal({
             max-width: 100% !important;
             min-height: 0 !important;
             margin: 0 !important;
-            padding: 8mm 10mm !important;
+            padding: 14mm 12mm !important;
             border: none !important;
             box-shadow: none !important;
             page-break-after: always !important;
@@ -537,7 +537,7 @@ export default function MerchantWaybillModal({
           }
           @page {
             size: A4 portrait;
-            margin: 10mm;
+            margin: 0;
           }
         }
       `}</style>
