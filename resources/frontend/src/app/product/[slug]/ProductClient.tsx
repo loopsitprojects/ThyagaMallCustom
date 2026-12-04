@@ -153,26 +153,26 @@ export default function ProductClient() {
   };
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-5 sm:space-y-8">
       {/* Breadcrumb Navigation */}
-      <div className="flex items-center gap-1.5 text-xs text-gray-500">
-        <Link href="/" className="hover:text-[#36135d]">Home</Link>
-        <ChevronRight className="w-3 h-3" />
+      <div className="flex items-center gap-1.5 text-xs text-gray-500 overflow-x-auto no-scrollbar whitespace-nowrap">
+        <Link href="/" className="hover:text-[#36135d] shrink-0">Home</Link>
+        <ChevronRight className="w-3 h-3 shrink-0" />
         {product.category && (
           <>
-            <Link href={`/shop?category=${product.category.slug}`} className="hover:text-[#36135d]">
+            <Link href={`/shop?category=${product.category.slug}`} className="hover:text-[#36135d] shrink-0">
               {product.category.name}
             </Link>
-            <ChevronRight className="w-3 h-3" />
+            <ChevronRight className="w-3 h-3 shrink-0" />
           </>
         )}
-        <span className="font-semibold text-gray-800 truncate max-w-xs">{product.name}</span>
+        <span className="font-semibold text-gray-800 truncate">{product.name}</span>
       </div>
 
       {/* Product Primary Section */}
-      <div className="bg-white rounded-2xl border border-gray-200/80 p-5 sm:p-8 shadow-xs grid grid-cols-1 md:grid-cols-12 gap-8">
+      <div className="bg-white rounded-2xl border border-gray-200/80 p-4 sm:p-8 shadow-xs grid grid-cols-1 md:grid-cols-12 gap-5 sm:gap-8">
         {/* Left: Gallery & Zoom Preview */}
-        <div className="md:col-span-6 flex flex-col gap-4">
+        <div className="md:col-span-6 flex flex-col gap-3 sm:gap-4">
           <ProductImageZoom
             src={getAssetUrl(activeImage || product.primary_image || 'https://placehold.co/600x600/f3f4f6/36135d?text=Thyaga+Mall')}
             alt={product.name}
@@ -194,7 +194,7 @@ export default function ProductClient() {
                 <button
                   key={img.id}
                   onClick={() => setActiveImage(img.image_url)}
-                  className={`relative w-16 h-16 rounded-lg border-2 overflow-hidden bg-gray-50 shrink-0 cursor-pointer ${
+                  className={`relative w-14 h-14 sm:w-16 sm:h-16 rounded-lg border-2 overflow-hidden bg-gray-50 shrink-0 cursor-pointer ${
                     activeImage === img.image_url ? 'border-[#36135d]' : 'border-gray-200 hover:border-gray-300'
                   }`}
                 >
@@ -221,9 +221,9 @@ export default function ProductClient() {
             </h1>
 
             {/* Ratings & Stock Status */}
-            <div className="flex items-center gap-4 text-xs mb-4 pb-4 border-b border-gray-100">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs mb-4 pb-3.5 border-b border-gray-100">
               {/* Jumps to the reviews tab */}
-              <button type="button" onClick={showReviews} className="flex items-center gap-1.5 hover:underline cursor-pointer">
+              <button type="button" onClick={showReviews} className="flex items-center gap-1.5 hover:underline cursor-pointer whitespace-nowrap">
                 {product.reviews_count > 0 ? (
                   <>
                     <StarRating value={Number(product.rating_avg)} />
@@ -234,11 +234,11 @@ export default function ProductClient() {
                   <span className="text-gray-500">No reviews yet · <span className="font-semibold text-[#6d28d9]">Write a review</span></span>
                 )}
               </button>
-              <span className="text-gray-300">|</span>
-              <div>
+              <span className="text-gray-300 hidden sm:inline">|</span>
+              <div className="whitespace-nowrap">
                 {product.stock_quantity > 0 ? (
                   <span className="text-emerald-700 font-bold flex items-center gap-1">
-                    <Check className="w-3.5 h-3.5" />
+                    <Check className="w-3.5 h-3.5 shrink-0" />
                     In Stock ({product.stock_quantity} available)
                   </span>
                 ) : (
@@ -294,7 +294,7 @@ export default function ProductClient() {
             {product.stock_quantity <= 0 && <RestockNotifyForm key={product.id} productSlug={product.slug} />}
 
             {/* Quantity Selector */}
-            <div className="flex items-center gap-4 mb-6">
+            <div className="flex items-center justify-between sm:justify-start gap-4 mb-4 sm:mb-6">
               <span className="text-xs font-bold text-gray-700 uppercase tracking-wider">Quantity:</span>
               <div className="flex items-center border border-gray-300 rounded-lg overflow-hidden bg-white">
                 <button
@@ -316,11 +316,11 @@ export default function ProductClient() {
             </div>
 
             {/* CTA Buttons */}
-            <div className="flex flex-col sm:flex-row items-center gap-3 mb-6">
+            <div className="grid grid-cols-[1fr_auto] sm:flex sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3 mb-5 sm:mb-6">
               <button
                 onClick={handleAddToCart}
                 disabled={product.stock_quantity <= 0}
-                className="flex-1 w-full bg-[#36135d] hover:bg-[#250b42] text-white py-3.5 px-4 rounded-xl font-bold text-xs uppercase tracking-wider transition flex items-center justify-center gap-2 shadow-md cursor-pointer disabled:opacity-50"
+                className="sm:flex-1 w-full bg-[#36135d] hover:bg-[#250b42] text-white py-3.5 px-4 rounded-xl font-bold text-xs uppercase tracking-wider transition flex items-center justify-center gap-2 shadow-md cursor-pointer disabled:opacity-50"
               >
                 {isAdded ? <Check className="w-4 h-4 text-emerald-400" /> : <ShoppingBag className="w-4 h-4" />}
                 <span>{isAdded ? 'Added to Cart!' : 'Add to Cart'}</span>
@@ -329,7 +329,7 @@ export default function ProductClient() {
               <button
                 onClick={handleBuyNow}
                 disabled={product.stock_quantity <= 0}
-                className="flex-1 w-full bg-[#a7144c] hover:bg-[#8c0f3f] text-white py-3.5 px-4 rounded-xl font-bold text-xs uppercase tracking-wider transition flex items-center justify-center gap-2 shadow-md cursor-pointer disabled:opacity-50"
+                className="col-span-2 sm:col-span-1 order-3 sm:order-2 sm:flex-1 w-full bg-[#a7144c] hover:bg-[#8c0f3f] text-white py-3.5 px-4 rounded-xl font-bold text-xs uppercase tracking-wider transition flex items-center justify-center gap-2 shadow-md cursor-pointer disabled:opacity-50"
               >
                 <Zap className="w-4 h-4" />
                 <span>Buy Now</span>
@@ -338,7 +338,7 @@ export default function ProductClient() {
               <button
                 type="button"
                 onClick={() => product && toggleWishlist(product)}
-                className={`p-3.5 rounded-xl border transition flex items-center justify-center cursor-pointer shrink-0 ${
+                className={`order-2 sm:order-3 px-4 py-3.5 rounded-xl border transition flex items-center justify-center cursor-pointer shrink-0 ${
                   product && isInWishlist(product.id)
                     ? 'border-rose-200 bg-rose-50 text-rose-600'
                     : 'border-gray-200 text-gray-500 hover:text-rose-600 hover:bg-rose-50/50'
@@ -374,10 +374,10 @@ export default function ProductClient() {
 
       {/* Tabs: Description, Specifications, Reviews */}
       <div id="product-tabs" className="bg-white rounded-2xl border border-gray-200/80 shadow-xs overflow-hidden">
-        <div className="flex border-b border-gray-200">
+        <div className="flex overflow-x-auto no-scrollbar border-b border-gray-200">
           <button
             onClick={() => setActiveTab('desc')}
-            className={`px-6 py-3.5 text-xs font-bold uppercase tracking-wider transition border-b-2 cursor-pointer ${
+            className={`whitespace-nowrap shrink-0 px-4 sm:px-6 py-3 sm:py-3.5 text-[11px] sm:text-xs font-bold uppercase tracking-wider transition border-b-2 cursor-pointer ${
               activeTab === 'desc'
                 ? 'border-[#36135d] text-[#36135d] bg-purple-50/50'
                 : 'border-transparent text-gray-500 hover:text-gray-900'
@@ -387,27 +387,29 @@ export default function ProductClient() {
           </button>
           <button
             onClick={() => setActiveTab('specs')}
-            className={`px-6 py-3.5 text-xs font-bold uppercase tracking-wider transition border-b-2 cursor-pointer ${
+            className={`whitespace-nowrap shrink-0 px-4 sm:px-6 py-3 sm:py-3.5 text-[11px] sm:text-xs font-bold uppercase tracking-wider transition border-b-2 cursor-pointer ${
               activeTab === 'specs'
                 ? 'border-[#36135d] text-[#36135d] bg-purple-50/50'
                 : 'border-transparent text-gray-500 hover:text-gray-900'
             }`}
           >
-            Product Details & Specs
+            <span className="sm:hidden">Details &amp; Specs</span>
+            <span className="hidden sm:inline">Product Details &amp; Specs</span>
           </button>
           <button
             onClick={() => setActiveTab('reviews')}
-            className={`px-6 py-3.5 text-xs font-bold uppercase tracking-wider transition border-b-2 cursor-pointer ${
+            className={`whitespace-nowrap shrink-0 px-4 sm:px-6 py-3 sm:py-3.5 text-[11px] sm:text-xs font-bold uppercase tracking-wider transition border-b-2 cursor-pointer ${
               activeTab === 'reviews'
                 ? 'border-[#36135d] text-[#36135d] bg-purple-50/50'
                 : 'border-transparent text-gray-500 hover:text-gray-900'
             }`}
           >
-            Customer Reviews ({product.reviews_count ?? 0})
+            <span className="sm:hidden">Reviews ({product.reviews_count ?? 0})</span>
+            <span className="hidden sm:inline">Customer Reviews ({product.reviews_count ?? 0})</span>
           </button>
         </div>
 
-        <div className="p-6 text-sm text-gray-700 leading-relaxed">
+        <div className="p-4 sm:p-6 text-sm text-gray-700 leading-relaxed break-words [&_table]:w-full [&_img]:max-w-full [&_img]:h-auto">
           {activeTab === 'desc' && (
             <div className="space-y-4">
               {product.short_description || product.description ? (

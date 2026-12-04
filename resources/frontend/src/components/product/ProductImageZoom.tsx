@@ -43,7 +43,7 @@ export default function ProductImageZoom({ src, alt, children }: ProductImageZoo
         className="absolute inset-0 transition-transform duration-200 ease-out will-change-transform"
         style={{ transform: isZoomed ? `scale(${ZOOM_SCALE})` : 'scale(1)', transformOrigin: origin }}
       >
-        <Image src={src} alt={alt} fill priority sizes="(min-width: 768px) 50vw, 100vw" className="object-contain p-6" />
+        <Image src={src} alt={alt} fill priority sizes="(min-width: 768px) 50vw, 100vw" className="object-contain p-3 sm:p-6" />
       </div>
 
       {children}
