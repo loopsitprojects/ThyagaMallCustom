@@ -180,24 +180,34 @@ class OrderDeliveryNoteTest extends TestCase
             'courier_name' => 'PromptXP',
             'tracking_number' => 'PX-998877',
             'delivery_notes' => 'Leave at reception desk',
+            'sender_name' => 'Thyaga Mall Flagship',
+            'sender_address' => '2A, Suleiman Terrace, Colombo 05',
+            'sender_phone' => '0710982629',
+            'label_size' => '4x6',
         ]);
 
         $response = $this->withToken($token)->get("/api/admin/orders/{$order->id}/delivery-note-print?{$query}");
 
         $response->assertOk()
-            ->assertSee('D E L I V E R Y &nbsp; N O T E', false)
+            ->assertSee('DELIVERY NOTE')
+            ->assertSee('THY-20261204-DN01')
             ->assertSee('DN-THY-20261204-DN01')
             ->assertSee('Nimali Silva')
             ->assertSee('42 Galle Road')
             ->assertSee('Colombo 03')
+            ->assertSee('0771234567')
             ->assertSee('05/12/2026')
             ->assertSee('PromptXP')
             ->assertSee('PX-998877')
             ->assertSee('Leave at reception desk')
             ->assertSee('Wireless Mouse')
             ->assertSee('0011TW/101')
-            ->assertSee('COLLECT ON DELIVERY')
+            ->assertSee('COLLECT CASH')
             ->assertSee('6,850.00')
-            ->assertSee('Received in Good Condition By');
+            ->assertSee('From (Store Return Address)')
+            ->assertSee('Thyaga Mall Flagship')
+            ->assertSee('2A, Suleiman Terrace, Colombo 05')
+            ->assertSee('0710982629')
+            ->assertSee('100mm 150mm');
     }
 }

@@ -6,8 +6,11 @@ import {
   ExternalLink,
   Hash,
   Loader2,
+  MapPin,
+  Phone,
   Printer,
   StickyNote,
+  Store,
   Truck,
   X,
 } from 'lucide-react';
@@ -21,18 +24,22 @@ interface DeliveryNoteModalProps {
 }
 
 /**
- * Generates and previews a printable Customer Delivery Note for a delivery order.
+ * Generates and previews a printable Parcel Delivery Sticker / Note for a delivery order.
  */
 export default function DeliveryNoteModal({ orderId, orderNumber, onClose }: DeliveryNoteModalProps) {
   const [note, setNote] = useState<DeliveryNote | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Quick pre-print overrides
+  // Quick pre-print fields
+  const [labelSize, setLabelSize] = useState<'a4' | '4x6'>('a4');
   const [dispatchDate, setDispatchDate] = useState('');
   const [courierName, setCourierName] = useState('');
   const [trackingNumber, setTrackingNumber] = useState('');
   const [deliveryNotes, setDeliveryNotes] = useState('');
+  const [senderName, setSenderName] = useState('');
+  const [senderAddress, setSenderAddress] = useState('');
+  const [senderPhone, setSenderPhone] = useState('');
   const [openingTab, setOpeningTab] = useState(false);
 
   useEffect(() => {
@@ -49,9 +56,12 @@ export default function DeliveryNoteModal({ orderId, orderNumber, onClose }: Del
         setCourierName(res.data.courier_name || '');
         setTrackingNumber(res.data.tracking_number || '');
         setDeliveryNotes(res.data.recipient.notes || '');
+        setSenderName(res.data.sender.name || 'Thyaga Mall');
+        setSenderAddress(res.data.sender.address || '');
+        setSenderPhone(res.data.sender.phone || res.data.sender.dispatch_contact || '');
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : 'Failed to load delivery note.');
+          setError(err instanceof Error ? err.message : 'Failed to load parcel delivery note.');
         }
       } finally {
         if (!cancelled) {
@@ -80,12 +90,16 @@ export default function DeliveryNoteModal({ orderId, orderNumber, onClose }: Del
         courier_name: courierName,
         tracking_number: trackingNumber,
         delivery_notes: deliveryNotes,
+        sender_name: senderName,
+        sender_address: senderAddress,
+        sender_phone: senderPhone,
+        label_size: labelSize,
       });
       const blobUrl = URL.createObjectURL(blob);
       window.open(blobUrl, '_blank', 'noopener,noreferrer');
       setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not open printable delivery note.');
+      setError(err instanceof Error ? err.message : 'Could not open printable parcel sticker.');
     } finally {
       setOpeningTab(false);
     }
@@ -102,18 +116,44 @@ export default function DeliveryNoteModal({ orderId, orderNumber, onClose }: Del
             </div>
             <div>
               <h2 className="text-sm sm:text-base font-black text-gray-900 flex items-center gap-2">
-                <span>Delivery Note Generator</span>
+                <span>Parcel Delivery Sticker</span>
                 <span className="text-xs bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-bold">
                   Order #{orderNumber}
                 </span>
               </h2>
               <p className="text-[11px] text-gray-500">
-                Dispatch slip &amp; proof of delivery note for customer shipment
+                Shipping label to stick on the parcel with order, recipient, COD, and store return details
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Label Format Switch */}
+            <div className="inline-flex rounded-lg border border-gray-200 bg-gray-50 p-0.5 text-[11px] font-bold">
+              <button
+                type="button"
+                onClick={() => setLabelSize('a4')}
+                className={`px-2.5 py-1 rounded-md transition cursor-pointer ${
+                  labelSize === 'a4'
+                    ? 'bg-white text-[#36135d] shadow-xs'
+                    : 'text-gray-600 hover:text-gray-900'
+                }`}
+              >
+                A4 Cut &amp; Stick
+              </button>
+              <button
+                type="button"
+                onClick={() => setLabelSize('4x6')}
+                className={`px-2.5 py-1 rounded-md transition cursor-pointer ${
+                  labelSize === '4x6'
+                    ? 'bg-white text-[#36135d] shadow-xs'
+                    : 'text-gray-600 hover:text-gray-900'
+                }`}
+              >
+                4&times;6 Label
+              </button>
+            </div>
+
             <button
               type="button"
               onClick={openPrintPage}
@@ -130,7 +170,7 @@ export default function DeliveryNoteModal({ orderId, orderNumber, onClose }: Del
               className="bg-[#36135d] hover:bg-[#4d1c83] text-white px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-sm disabled:opacity-40 cursor-pointer"
             >
               <Printer className="w-3.5 h-3.5" />
-              <span>Print Delivery Note</span>
+              <span>Print Sticker</span>
             </button>
             <button
               type="button"
@@ -145,285 +185,247 @@ export default function DeliveryNoteModal({ orderId, orderNumber, onClose }: Del
 
         {/* Pre-Print Quick Edit Toolbar */}
         {!isLoading && note && (
-          <div className="no-print bg-emerald-50/70 border-b border-emerald-100 px-5 py-2.5 grid grid-cols-1 sm:grid-cols-4 gap-2.5 text-[11px]">
-            <div>
-              <label className="font-bold text-gray-700 mb-0.5 flex items-center gap-1">
-                <Calendar className="w-3 h-3 text-emerald-700" />
-                <span>Dispatch Date</span>
-              </label>
-              <input
-                type="text"
-                value={dispatchDate}
-                onChange={(e) => setDispatchDate(e.target.value)}
-                placeholder="DD/MM/YYYY"
-                className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-xs font-semibold focus:outline-hidden focus:border-[#36135d]"
-              />
+          <div className="no-print bg-emerald-50/70 border-b border-emerald-100 px-5 py-3 space-y-2.5 text-[11px]">
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+              <div>
+                <label className="font-bold text-gray-700 mb-0.5 flex items-center gap-1">
+                  <Calendar className="w-3 h-3 text-emerald-700" />
+                  <span>Dispatch Date</span>
+                </label>
+                <input
+                  type="text"
+                  value={dispatchDate}
+                  onChange={(e) => setDispatchDate(e.target.value)}
+                  placeholder="DD/MM/YYYY"
+                  className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-xs font-semibold focus:outline-hidden focus:border-[#36135d]"
+                />
+              </div>
+
+              <div>
+                <label className="font-bold text-gray-700 mb-0.5 flex items-center gap-1">
+                  <Truck className="w-3 h-3 text-emerald-700" />
+                  <span>Courier / Rider</span>
+                </label>
+                <input
+                  type="text"
+                  value={courierName}
+                  onChange={(e) => setCourierName(e.target.value)}
+                  placeholder="e.g. PromptXP"
+                  className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-xs font-semibold focus:outline-hidden focus:border-[#36135d]"
+                />
+              </div>
+
+              <div>
+                <label className="font-bold text-gray-700 mb-0.5 flex items-center gap-1">
+                  <Hash className="w-3 h-3 text-emerald-700" />
+                  <span>Tracking #</span>
+                </label>
+                <input
+                  type="text"
+                  value={trackingNumber}
+                  onChange={(e) => setTrackingNumber(e.target.value)}
+                  placeholder="Optional tracking ID"
+                  className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-xs font-semibold focus:outline-hidden focus:border-[#36135d]"
+                />
+              </div>
+
+              <div>
+                <label className="font-bold text-gray-700 mb-0.5 flex items-center gap-1">
+                  <StickyNote className="w-3 h-3 text-emerald-700" />
+                  <span>Delivery Note</span>
+                </label>
+                <input
+                  type="text"
+                  value={deliveryNotes}
+                  onChange={(e) => setDeliveryNotes(e.target.value)}
+                  placeholder="Landmark / instructions"
+                  className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-xs font-semibold focus:outline-hidden focus:border-[#36135d]"
+                />
+              </div>
             </div>
 
-            <div>
-              <label className="font-bold text-gray-700 mb-0.5 flex items-center gap-1">
-                <Truck className="w-3 h-3 text-emerald-700" />
-                <span>Courier / Rider</span>
-              </label>
-              <input
-                type="text"
-                value={courierName}
-                onChange={(e) => setCourierName(e.target.value)}
-                placeholder="e.g. PromptXP / Rider Name"
-                className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-xs font-semibold focus:outline-hidden focus:border-[#36135d]"
-              />
-            </div>
-
-            <div>
-              <label className="font-bold text-gray-700 mb-0.5 flex items-center gap-1">
-                <Hash className="w-3 h-3 text-emerald-700" />
-                <span>Tracking #</span>
-              </label>
-              <input
-                type="text"
-                value={trackingNumber}
-                onChange={(e) => setTrackingNumber(e.target.value)}
-                placeholder="Optional tracking code"
-                className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-xs font-semibold focus:outline-hidden focus:border-[#36135d]"
-              />
-            </div>
-
-            <div>
-              <label className="font-bold text-gray-700 mb-0.5 flex items-center gap-1">
-                <StickyNote className="w-3 h-3 text-emerald-700" />
-                <span>Delivery Notes</span>
-              </label>
-              <input
-                type="text"
-                value={deliveryNotes}
-                onChange={(e) => setDeliveryNotes(e.target.value)}
-                placeholder="Special instructions"
-                className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-xs font-semibold focus:outline-hidden focus:border-[#36135d]"
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1 border-t border-emerald-200/60">
+              <div>
+                <label className="font-bold text-gray-700 mb-0.5 flex items-center gap-1">
+                  <Store className="w-3 h-3 text-emerald-700" />
+                  <span>From Store Name</span>
+                </label>
+                <input
+                  type="text"
+                  value={senderName}
+                  onChange={(e) => setSenderName(e.target.value)}
+                  className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-xs font-semibold focus:outline-hidden focus:border-[#36135d]"
+                />
+              </div>
+              <div>
+                <label className="font-bold text-gray-700 mb-0.5 flex items-center gap-1">
+                  <MapPin className="w-3 h-3 text-emerald-700" />
+                  <span>From Store Address</span>
+                </label>
+                <input
+                  type="text"
+                  value={senderAddress}
+                  onChange={(e) => setSenderAddress(e.target.value)}
+                  className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-xs font-semibold focus:outline-hidden focus:border-[#36135d]"
+                />
+              </div>
+              <div>
+                <label className="font-bold text-gray-700 mb-0.5 flex items-center gap-1">
+                  <Phone className="w-3 h-3 text-emerald-700" />
+                  <span>From Contact #</span>
+                </label>
+                <input
+                  type="text"
+                  value={senderPhone}
+                  onChange={(e) => setSenderPhone(e.target.value)}
+                  className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-xs font-semibold focus:outline-hidden focus:border-[#36135d]"
+                />
+              </div>
             </div>
           </div>
         )}
 
-        {/* Modal Body / Delivery Note Preview */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-gray-200/60 printable-delivery-note-content">
+        {/* Modal Body / Parcel Sticker Preview */}
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-gray-200/70 printable-delivery-note-content">
           {isLoading ? (
             <div className="p-16 flex flex-col items-center justify-center text-gray-400">
               <Loader2 className="w-8 h-8 animate-spin text-[#36135d] mb-2" />
-              <span className="text-xs font-semibold">Generating delivery note...</span>
+              <span className="text-xs font-semibold">Generating parcel delivery sticker...</span>
             </div>
           ) : error ? (
             <div className="bg-red-50 border border-red-200 text-red-700 p-4 rounded-xl text-xs font-semibold text-center">
               {error}
             </div>
           ) : note ? (
-            <div className="delivery-note-paper-sheet bg-white max-w-[780px] mx-auto p-7 sm:p-10 rounded-sm shadow-md border border-gray-300 text-black select-text">
-              {/* Header */}
-              <div className="flex items-center justify-between gap-4 mb-3">
-                <img
-                  src="/thyaga/logo.png"
-                  alt="Thyaga Mall"
-                  className="h-11 w-auto object-contain"
-                  onError={(e) => {
-                    (e.target as HTMLImageElement).src = '/logo.png';
-                  }}
-                />
-                <div className="text-right">
-                  <h1 className="font-serif text-lg sm:text-xl font-bold tracking-[0.28em] text-gray-900 uppercase">
-                    D E L I V E R Y &nbsp; N O T E
-                  </h1>
-                  <div className="font-mono text-xs font-bold text-gray-900 mt-1">
-                    {note.delivery_note_number}
-                  </div>
-                </div>
+            <div className="delivery-sticker-cut-frame max-w-[430px] mx-auto bg-white p-3.5 border border-dashed border-gray-400 rounded shadow-md text-black select-text">
+              <div className="cut-hint text-center text-[9px] font-bold tracking-widest uppercase text-gray-500 mb-2">
+                Parcel Delivery Sticker &bull; Cut &amp; Affix to Package
               </div>
 
-              <div className="border-b-2 border-black mb-4"></div>
-
-              {/* Meta Strip */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 border border-black px-3 py-2.5 mb-4 font-mono text-[11px]">
-                <div>
-                  <span className="block text-[9px] font-bold uppercase text-gray-500">Order Number</span>
-                  <span className="font-bold uppercase">{note.order_number}</span>
-                </div>
-                <div>
-                  <span className="block text-[9px] font-bold uppercase text-gray-500">Order Date</span>
-                  <span className="font-bold uppercase">{note.order_date}</span>
-                </div>
-                <div>
-                  <span className="block text-[9px] font-bold uppercase text-gray-500">Dispatch Date</span>
-                  <span className="font-bold uppercase">{dispatchDate || note.dispatch_date}</span>
-                </div>
-                <div>
-                  <span className="block text-[9px] font-bold uppercase text-gray-500">Total Items</span>
-                  <span className="font-bold uppercase">{note.total_quantity} PCS</span>
-                </div>
-              </div>
-
-              {/* Recipient & Dispatch Info */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4 text-xs">
-                <div className="border border-black p-3 space-y-1">
-                  <div className="font-mono text-[10px] font-bold uppercase tracking-wider border-b border-black pb-1 mb-2">
-                    Deliver To (Recipient)
+              <div className="border-2 border-black bg-white">
+                {/* Header */}
+                <div className="flex items-center justify-between gap-3 px-3 py-2 border-b-2 border-black">
+                  <img
+                    src="/thyaga/logo.png"
+                    alt="Thyaga Mall"
+                    className="h-7 w-auto object-contain"
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).src = '/logo.png';
+                    }}
+                  />
+                  <div className="text-right">
+                    <span className="inline-block bg-black text-white text-[9px] font-extrabold tracking-widest uppercase px-2 py-0.5">
+                      DELIVERY NOTE
+                    </span>
+                    <div className="font-mono text-[10px] font-bold mt-0.5">
+                      DATE: {dispatchDate || note.dispatch_date}
+                    </div>
                   </div>
-                  <div><strong>Name:</strong> {note.recipient.name}</div>
-                  <div><strong>Phone:</strong> {note.recipient.phone}</div>
-                  {note.recipient.email && <div><strong>Email:</strong> {note.recipient.email}</div>}
-                  <div><strong>Address:</strong> {note.recipient.address}</div>
+                </div>
+
+                {/* Order Number Banner */}
+                <div className="px-3 py-2 border-b-2 border-black bg-gray-50 flex items-center justify-between gap-2">
                   <div>
-                    <strong>City:</strong> {note.recipient.city}
-                    {note.recipient.postal_code ? ` (${note.recipient.postal_code})` : ''}
-                  </div>
-                </div>
-
-                <div className="border border-black p-3 space-y-1 flex flex-col justify-between">
-                  <div className="space-y-1">
-                    <div className="font-mono text-[10px] font-bold uppercase tracking-wider border-b border-black pb-1 mb-2">
-                      Dispatch &amp; Payment Info
+                    <div className="text-[9px] font-extrabold uppercase tracking-wider text-gray-600">
+                      Order Number
                     </div>
-                    <div><strong>Dispatched By:</strong> {note.sender.name}</div>
-                    <div><strong>Contact:</strong> {note.sender.dispatch_contact}</div>
+                    <div className="font-mono text-base font-black tracking-tight text-black">
+                      {note.order_number}
+                    </div>
+                  </div>
+                  <div className="text-right font-mono text-[10px] font-bold">
+                    <div>{note.delivery_note_number}</div>
                     <div>
-                      <strong>Payment:</strong>{' '}
-                      <span className="uppercase">
-                        {note.totals.payment_method} ({note.totals.payment_status})
-                      </span>
+                      {note.total_quantity} {note.total_quantity === 1 ? 'ITEM' : 'ITEMS'}
                     </div>
-                    {courierName.trim() && (
-                      <div><strong>Courier / Rider:</strong> {courierName}</div>
-                    )}
-                    {trackingNumber.trim() && (
-                      <div><strong>Tracking #:</strong> {trackingNumber}</div>
-                    )}
-                  </div>
-
-                  <div className="mt-2 px-2.5 py-1.5 border border-black bg-gray-50 font-mono text-[11px] font-bold uppercase flex items-center justify-between">
-                    {note.totals.is_paid ? (
-                      <>
-                        <span>Payment Status</span>
-                        <span>PAID IN FULL</span>
-                      </>
-                    ) : (
-                      <>
-                        <span>Collect on Delivery</span>
-                        <span>Rs. {Number(note.totals.amount_to_collect).toFixed(2)}</span>
-                      </>
-                    )}
                   </div>
                 </div>
-              </div>
 
-              {/* Items Table & Totals */}
-              <div className="border-2 border-black mb-5 font-mono text-xs">
-                <table className="w-full border-collapse">
-                  <thead>
-                    <tr className="border-b border-black font-bold uppercase">
-                      <th className="p-2 text-center border-r border-black w-[7%]">#</th>
-                      <th className="p-2 text-left border-r border-black w-[49%]">Item Description</th>
-                      <th className="p-2 text-center border-r border-black w-[10%]">Qty</th>
-                      <th className="p-2 text-right border-r border-black w-[17%]">Unit Price</th>
-                      <th className="p-2 text-right w-[17%]">Amount</th>
-                    </tr>
-                  </thead>
-                  <tbody>
+                {/* Optional Courier / Tracking Strip */}
+                {(courierName.trim() || trackingNumber.trim()) && (
+                  <div className="px-3 py-1.5 border-b border-black flex items-center justify-between font-mono text-[10px] font-bold uppercase">
+                    <span>{courierName.trim() ? `COURIER: ${courierName}` : 'DISPATCH PARCEL'}</span>
+                    {trackingNumber.trim() && <span>TRK: {trackingNumber}</span>}
+                  </div>
+                )}
+
+                {/* Deliver To (Customer Shipping Details & Mobile) */}
+                <div className="px-3 py-3 border-b-2 border-black">
+                  <div className="inline-block text-[9px] font-black uppercase tracking-widest border-b border-black pb-0.5 mb-1.5">
+                    Deliver To (Customer Shipping Details)
+                  </div>
+                  <div className="text-[15px] font-black leading-tight text-black mb-1">
+                    {note.recipient.name}
+                  </div>
+                  <div className="text-xs font-semibold leading-snug text-gray-900">
+                    {note.recipient.address}
+                  </div>
+                  <div className="text-xs font-extrabold uppercase mt-0.5">
+                    {note.recipient.city}
+                    {note.recipient.postal_code ? ` - ${note.recipient.postal_code}` : ''}
+                  </div>
+                  <div className="mt-2 inline-block border border-black bg-gray-50 px-2 py-0.5 font-mono text-xs font-black tracking-wide">
+                    TEL: {note.recipient.phone}
+                  </div>
+                  {deliveryNotes.trim() && (
+                    <div className="mt-2 pt-1.5 border-t border-dashed border-gray-400 text-[10.5px]">
+                      <strong>Note:</strong> {deliveryNotes}
+                    </div>
+                  )}
+                </div>
+
+                {/* COD / Prepaid Banner */}
+                <div
+                  className={`px-3 py-2 border-b-2 border-black font-mono text-xs font-black uppercase flex items-center justify-between ${
+                    note.totals.is_paid ? 'bg-gray-100 text-black' : 'bg-black text-white'
+                  }`}
+                >
+                  {note.totals.is_paid ? (
+                    <>
+                      <span>PREPAID ORDER</span>
+                      <span>DO NOT COLLECT CASH</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>COD &bull; COLLECT CASH</span>
+                      <span>RS. {Number(note.totals.amount_to_collect).toFixed(2)}</span>
+                    </>
+                  )}
+                </div>
+
+                {/* Compact Parcel Contents */}
+                <div className="px-3 py-2 border-b-2 border-black text-[11px]">
+                  <div className="flex justify-between text-[9px] font-extrabold uppercase tracking-wider text-gray-600 mb-1">
+                    <span>Parcel Contents</span>
+                    <span>Total: Rs. {Number(note.totals.total).toFixed(2)}</span>
+                  </div>
+                  <ul className="font-mono text-[10px] space-y-0.5">
                     {note.items.map((item, idx) => (
-                      <tr key={item.id || idx} className="border-b border-gray-300">
-                        <td className="p-2 text-center border-r border-black">{idx + 1}</td>
-                        <td className="p-2 border-r border-black font-semibold">
-                          <div>{item.product_name}</div>
-                          {item.sku && (
-                            <div className="text-[10px] text-gray-500 font-normal">
-                              SKU: {item.sku}
-                            </div>
-                          )}
-                        </td>
-                        <td className="p-2 text-center border-r border-black font-bold">{item.quantity}</td>
-                        <td className="p-2 text-right border-r border-black">
-                          {Number(item.unit_price).toFixed(2)}
-                        </td>
-                        <td className="p-2 text-right font-bold">
-                          {Number(item.total_price).toFixed(2)}
-                        </td>
-                      </tr>
+                      <li key={item.id || idx}>
+                        {item.quantity}x {item.product_name}
+                        {item.sku ? ` [${item.sku}]` : ''}
+                      </li>
                     ))}
-                  </tbody>
-                </table>
+                  </ul>
+                </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 border-t border-black text-[11px]">
-                  <div className="p-3 border-b sm:border-b-0 sm:border-r border-black flex flex-col justify-between gap-2">
-                    <div>
-                      <div className="font-bold uppercase mb-1">Delivery Notes / Instructions</div>
-                      <div className="text-gray-700 whitespace-pre-line">
-                        {deliveryNotes.trim() || 'Please verify package count and condition upon delivery.'}
-                      </div>
-                    </div>
-                    <div className="text-[10px] text-gray-500">
-                      For inquiries contact {note.sender.dispatch_contact}.
-                    </div>
+                {/* From: Store Address */}
+                <div className="px-3 py-2 border-b border-black bg-gray-50 text-[10.5px] leading-snug">
+                  <div className="inline-block text-[9px] font-black uppercase tracking-widest border-b border-black pb-0.5 mb-1">
+                    From (Store Return Address)
                   </div>
-
-                  <div className="p-3 space-y-1 font-bold uppercase">
-                    <div className="flex justify-between">
-                      <span>Subtotal</span>
-                      <span>Rs. {Number(note.totals.subtotal).toFixed(2)}</span>
-                    </div>
-                    {Number(note.totals.discount) > 0 && (
-                      <div className="flex justify-between">
-                        <span>
-                          Discount{note.totals.voucher_code ? ` (${note.totals.voucher_code})` : ''}
-                        </span>
-                        <span>- Rs. {Number(note.totals.discount).toFixed(2)}</span>
-                      </div>
-                    )}
-                    <div className="flex justify-between">
-                      <span>Delivery Charge</span>
-                      <span>
-                        {Number(note.totals.shipping_fee) > 0
-                          ? `Rs. ${Number(note.totals.shipping_fee).toFixed(2)}`
-                          : 'FREE'}
-                      </span>
-                    </div>
-                    <div className="flex justify-between border-t border-black pt-1 text-xs font-black">
-                      <span>Order Total</span>
-                      <span>Rs. {Number(note.totals.total).toFixed(2)}</span>
-                    </div>
-                    <div className="flex justify-between border-t border-dashed border-black pt-1 text-xs font-black">
-                      <span>Amount to Collect</span>
-                      <span>
-                        {note.totals.is_paid
-                          ? 'Rs. 0.00 (PAID)'
-                          : `Rs. ${Number(note.totals.amount_to_collect).toFixed(2)}`}
-                      </span>
-                    </div>
+                  <div className="font-extrabold uppercase">{senderName}</div>
+                  <div>{senderAddress}</div>
+                  <div>
+                    <strong>Contact:</strong> {senderPhone}
                   </div>
                 </div>
-              </div>
 
-              {/* Signatures */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4 font-mono text-[10px]">
-                <div className="border border-black p-2.5 min-h-[84px] flex flex-col justify-between">
-                  <div className="font-bold uppercase">Dispatched By (Thyaga Mall)</div>
-                  <div className="border-t border-black pt-1 text-[9px] text-gray-600">
-                    Signature &amp; Date
-                  </div>
+                {/* Receiver Ack Strip */}
+                <div className="px-3 py-1.5 flex justify-between items-center font-mono text-[9px] font-bold">
+                  <span>HANDLE WITH CARE</span>
+                  <span>RCV SIGN: __________________</span>
                 </div>
-                <div className="border border-black p-2.5 min-h-[84px] flex flex-col justify-between">
-                  <div className="font-bold uppercase">Courier / Delivery Rider</div>
-                  <div className="border-t border-black pt-1 text-[9px] text-gray-600">
-                    Name, Signature &amp; Date
-                  </div>
-                </div>
-                <div className="border border-black p-2.5 min-h-[84px] flex flex-col justify-between">
-                  <div className="font-bold uppercase">Received in Good Condition By</div>
-                  <div className="border-t border-black pt-1 text-[9px] text-gray-600">
-                    Customer Name, Signature &amp; Date
-                  </div>
-                </div>
-              </div>
-
-              {/* Footer */}
-              <div className="flex flex-wrap justify-between items-center border-t border-gray-300 pt-2 font-mono text-[10px] font-bold uppercase">
-                <div>{note.sender.address}</div>
-                <div>{note.sender.dispatch_contact}</div>
               </div>
             </div>
           ) : null}
@@ -465,17 +467,24 @@ export default function DeliveryNoteModal({ orderId, orderNumber, onClose }: Del
             background: #ffffff !important;
             overflow: visible !important;
           }
-          .delivery-note-paper-sheet {
-            max-width: 100% !important;
-            margin: 0 !important;
-            padding: 12mm 10mm !important;
-            border: none !important;
+          .delivery-sticker-cut-frame {
             box-shadow: none !important;
+            ${labelSize === '4x6'
+              ? `
+                max-width: 100% !important;
+                width: 100% !important;
+                padding: 0 !important;
+                border: none !important;
+              `
+              : `
+                width: 105mm !important;
+                max-width: 105mm !important;
+                margin: 8mm auto 0 !important;
+              `}
           }
-          @page {
-            size: A4 portrait;
-            margin: 10mm;
-          }
+          ${labelSize === '4x6'
+            ? `.cut-hint { display: none !important; } @page { size: 100mm 150mm; margin: 2.5mm; }`
+            : `@page { size: A4 portrait; margin: 10mm; }`}
         }
       `}</style>
     </div>

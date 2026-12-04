@@ -1256,6 +1256,10 @@ export const api = {
       courier_name?: string;
       tracking_number?: string;
       delivery_notes?: string;
+      sender_name?: string;
+      sender_address?: string;
+      sender_phone?: string;
+      label_size?: 'a4' | '4x6';
     }
   ): Promise<Blob> {
     const qs = new URLSearchParams();
@@ -1265,6 +1269,10 @@ export const api = {
     if (params?.delivery_notes !== undefined && params.delivery_notes !== '') {
       qs.set('delivery_notes', params.delivery_notes);
     }
+    if (params?.sender_name) qs.set('sender_name', params.sender_name);
+    if (params?.sender_address) qs.set('sender_address', params.sender_address);
+    if (params?.sender_phone) qs.set('sender_phone', params.sender_phone);
+    if (params?.label_size) qs.set('label_size', params.label_size);
     const query = qs.toString() ? `?${qs.toString()}` : '';
     const res = await fetch(`${API_BASE}/admin/orders/${id}/delivery-note-print${query}`, {
       headers: { Authorization: `Bearer ${token}`, Accept: 'text/html' },

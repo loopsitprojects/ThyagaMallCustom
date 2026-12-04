@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
 use App\Models\Order;
+use App\Services\StorePickupSettings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -133,6 +134,9 @@ class AdminOrderController extends Controller
             'courier_name',
             'tracking_number',
             'delivery_notes',
+            'sender_name',
+            'sender_address',
+            'sender_phone',
         ]));
 
         return response()->json([
@@ -157,16 +161,22 @@ class AdminOrderController extends Controller
             'courier_name',
             'tracking_number',
             'delivery_notes',
+            'sender_name',
+            'sender_address',
+            'sender_phone',
         ]));
+
+        $labelSize = $request->query('label_size') === '4x6' ? '4x6' : 'a4';
 
         return view('admin.delivery-note', [
             'deliveryNote' => $data,
+            'labelSize' => $labelSize,
             'logoUrl' => asset('logo.png'),
         ]);
     }
 
     /**
-     * Build the structured payload for a customer delivery note.
+     * Build the structured payload for a customer parcel delivery sticker / note.
      *
      * @param  array<string, mixed>  $overrides
      * @return array<string, mixed>
@@ -204,6 +214,22 @@ class AdminOrderController extends Controller
             ? trim((string) $overrides['delivery_notes'])
             : trim((string) ($order->notes ?? ''));
 
+        $storeSettings = app(StorePickupSettings::class)->get();
+        $defaultStoreName = trim((string) ($storeSettings['name'] ?? '')) ?: 'Thyaga Mall';
+        $defaultStoreAddress = trim(implode(', ', array_filter([
+            trim((string) ($storeSettings['address'] ?? '')),
+            trim((string) ($storeSettings['city'] ?? '')),
+        ])));
+        if ($defaultStoreAddress === '') {
+            $defaultStoreAddress = (string) config('thyaga.waybill.store_address', 'No. 2 Sulaiman Terrace, Colombo 5');
+        }
+        $defaultDispatchContact = (string) config('thyaga.waybill.dispatch_contact', 'JOY - 0710982629');
+        $defaultStorePhone = trim((string) ($storeSettings['phone'] ?? '')) ?: $defaultDispatchContact;
+
+        $senderName = trim((string) ($overrides['sender_name'] ?? '')) ?: $defaultStoreName;
+        $senderAddress = trim((string) ($overrides['sender_address'] ?? '')) ?: $defaultStoreAddress;
+        $senderPhone = trim((string) ($overrides['sender_phone'] ?? '')) ?: $defaultStorePhone;
+
         return [
             'delivery_note_number' => 'DN-'.$order->order_number,
             'order_id' => $order->id,
@@ -224,9 +250,10 @@ class AdminOrderController extends Controller
                 'notes' => $deliveryNotes,
             ],
             'sender' => [
-                'name' => 'Thyaga Mall',
-                'address' => (string) config('thyaga.waybill.store_address', 'No. 2 Sulaiman Terrace, Colombo 5'),
-                'dispatch_contact' => (string) config('thyaga.waybill.dispatch_contact', 'JOY - 0710982629'),
+                'name' => $senderName,
+                'address' => $senderAddress,
+                'phone' => $senderPhone,
+                'dispatch_contact' => $defaultDispatchContact,
             ],
             'items' => $items,
             'total_quantity' => $totalQuantity,

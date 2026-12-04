@@ -241,6 +241,7 @@ export interface DeliveryNote {
   sender: {
     name: string;
     address: string;
+    phone?: string;
     dispatch_contact: string;
   };
   items: DeliveryNoteItem[];
