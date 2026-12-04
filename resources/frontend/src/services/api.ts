@@ -30,6 +30,7 @@ import {
   OrderEmailRecipient,
   OrderNumberSettings,
   MerchantWaybill,
+  DeliveryNote,
   CourierTracking,
   AdminPermissionKey,
   RolePermissionsData,
@@ -1236,6 +1237,41 @@ export const api = {
     return fetcher(`/admin/orders/${id}/waybills`, {
       headers: { Authorization: `Bearer ${token}` },
     });
+  },
+
+  async getAdminOrderDeliveryNote(token: string, id: number): Promise<{
+    success: boolean;
+    data: DeliveryNote;
+  }> {
+    return fetcher(`/admin/orders/${id}/delivery-note`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  },
+
+  async getAdminDeliveryNotePrintPage(
+    token: string,
+    id: number,
+    params?: {
+      dispatch_date?: string;
+      courier_name?: string;
+      tracking_number?: string;
+      delivery_notes?: string;
+    }
+  ): Promise<Blob> {
+    const qs = new URLSearchParams();
+    if (params?.dispatch_date) qs.set('dispatch_date', params.dispatch_date);
+    if (params?.courier_name) qs.set('courier_name', params.courier_name);
+    if (params?.tracking_number) qs.set('tracking_number', params.tracking_number);
+    if (params?.delivery_notes !== undefined && params.delivery_notes !== '') {
+      qs.set('delivery_notes', params.delivery_notes);
+    }
+    const query = qs.toString() ? `?${qs.toString()}` : '';
+    const res = await fetch(`${API_BASE}/admin/orders/${id}/delivery-note-print${query}`, {
+      headers: { Authorization: `Bearer ${token}`, Accept: 'text/html' },
+      cache: 'no-store',
+    });
+    if (!res.ok) throw new ApiError('Could not open the printable delivery note.', null, res.status);
+    return new Blob([await res.text()], { type: 'text/html;charset=utf-8' });
   },
 
   async getAdminUsers(token: string, params: {

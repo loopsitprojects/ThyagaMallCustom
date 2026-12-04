@@ -19,6 +19,7 @@ import { api } from '@/services/api';
 import { Order } from '@/types';
 import OrderNumberModal from '@/components/admin/OrderNumberModal';
 import MerchantWaybillModal from '@/components/admin/MerchantWaybillModal';
+import DeliveryNoteModal from '@/components/admin/DeliveryNoteModal';
 
 const ORDER_STATUS_OPTIONS: Array<{
   value: Order['order_status'];
@@ -81,6 +82,7 @@ export default function AdminOrdersPage() {
   // Selected Order for Modal View
   const [activeOrder, setActiveOrder] = useState<Order | null>(null);
   const [waybillOrder, setWaybillOrder] = useState<{ id: number; order_number: string; merchantId?: number | null } | null>(null);
+  const [deliveryNoteOrder, setDeliveryNoteOrder] = useState<{ id: number; order_number: string } | null>(null);
   const [showOrderNumbers, setShowOrderNumbers] = useState(false);
   const [statusUpdating, setStatusUpdating] = useState(false);
   const [updatingOrderIds, setUpdatingOrderIds] = useState<Record<number, boolean>>({});
@@ -216,6 +218,7 @@ export default function AdminOrdersPage() {
 
   return (
     <div className="space-y-6">
+      <div className={`space-y-6 ${deliveryNoteOrder || waybillOrder ? 'print:hidden' : ''}`}>
       {/* Title */}
       <div className="bg-white rounded-2xl border border-gray-200/80 p-6 shadow-xs flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
@@ -379,6 +382,17 @@ export default function AdminOrdersPage() {
                             <FileText className="w-3.5 h-3.5" />
                             <span>Waybill</span>
                           </button>
+                          {ord.delivery_method !== 'pickup' && (
+                            <button
+                              type="button"
+                              onClick={() => setDeliveryNoteOrder({ id: ord.id, order_number: ord.order_number })}
+                              className="bg-emerald-50 hover:bg-emerald-700 hover:text-white text-emerald-700 px-2.5 py-1.5 rounded-lg font-bold text-xs transition cursor-pointer flex items-center gap-1 border border-emerald-200 whitespace-nowrap"
+                              title="Generate Customer Delivery Note"
+                            >
+                              <Truck className="w-3.5 h-3.5" />
+                              <span>Delivery Note</span>
+                            </button>
+                          )}
                           <button
                             onClick={() => setActiveOrder(ord)}
                             className="bg-gray-100 hover:bg-gray-800 hover:text-white text-gray-700 px-2.5 py-1.5 rounded-lg font-bold text-xs transition cursor-pointer flex items-center gap-1"
@@ -522,6 +536,28 @@ export default function AdminOrdersPage() {
                 </div>
               </div>
 
+              {/* Customer Delivery Note (delivery orders only) */}
+              {activeOrder.delivery_method !== 'pickup' && (
+                <div className="pt-3 border-t border-gray-100 flex items-center justify-between gap-3">
+                  <div>
+                    <h4 className="font-bold text-gray-900 uppercase text-[10px] tracking-wider">
+                      Customer Delivery Note
+                    </h4>
+                    <p className="text-[11px] text-gray-400">
+                      Printable dispatch slip with recipient address &amp; COD summary
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setDeliveryNoteOrder({ id: activeOrder.id, order_number: activeOrder.order_number })}
+                    className="shrink-0 bg-emerald-50 hover:bg-emerald-700 hover:text-white text-emerald-700 px-3 py-1.5 rounded-lg font-bold transition cursor-pointer flex items-center gap-1 border border-emerald-200"
+                  >
+                    <Truck className="w-3.5 h-3.5" />
+                    <span>Delivery Note</span>
+                  </button>
+                </div>
+              )}
+
               {/* One waybill per merchant */}
               <div className="pt-3 border-t border-gray-100 space-y-2">
                 <h4 className="font-bold text-gray-900 uppercase text-[10px] tracking-wider">
@@ -558,6 +594,7 @@ export default function AdminOrdersPage() {
           }}
         />
       )}
+      </div>
 
       {/* Merchant Waybill Modal */}
       {waybillOrder && (
@@ -566,6 +603,15 @@ export default function AdminOrdersPage() {
           orderNumber={waybillOrder.order_number}
           initialMerchantId={waybillOrder.merchantId}
           onClose={() => setWaybillOrder(null)}
+        />
+      )}
+
+      {/* Customer Delivery Note Modal */}
+      {deliveryNoteOrder && (
+        <DeliveryNoteModal
+          orderId={deliveryNoteOrder.id}
+          orderNumber={deliveryNoteOrder.order_number}
+          onClose={() => setDeliveryNoteOrder(null)}
         />
       )}
     </div>

@@ -208,6 +208,56 @@ export interface MerchantWaybill {
   delivery_label: string;
 }
 
+export interface DeliveryNoteItem {
+  id: number;
+  product_id: number;
+  product_name: string;
+  sku: string;
+  merchant_name: string;
+  quantity: number;
+  unit_price: number;
+  total_price: number;
+}
+
+export interface DeliveryNote {
+  delivery_note_number: string;
+  order_id: number;
+  order_number: string;
+  order_date: string;
+  dispatch_date: string;
+  order_status: string;
+  delivery_method: 'delivery' | 'pickup';
+  courier_name: string;
+  tracking_number: string;
+  recipient: {
+    name: string;
+    phone: string;
+    email: string | null;
+    address: string;
+    city: string;
+    postal_code: string | null;
+    notes: string;
+  };
+  sender: {
+    name: string;
+    address: string;
+    dispatch_contact: string;
+  };
+  items: DeliveryNoteItem[];
+  total_quantity: number;
+  totals: {
+    subtotal: number;
+    discount: number;
+    voucher_code: string | null;
+    shipping_fee: number;
+    total: number;
+    payment_method: string;
+    payment_status: string;
+    is_paid: boolean;
+    amount_to_collect: number;
+  };
+}
+
 /** Admin → Orders → Order numbers */
 export interface OrderNumberSettings {
   enabled: boolean;

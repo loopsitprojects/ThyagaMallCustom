@@ -115,6 +115,136 @@ class AdminOrderController extends Controller
     }
 
     /**
+     * Generate structured customer delivery note data for a delivery order.
+     */
+    public function deliveryNote(Request $request, int $id): JsonResponse
+    {
+        $order = Order::with(['items.product.merchant'])->findOrFail($id);
+
+        if (($order->delivery_method ?? 'delivery') === 'pickup') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Delivery notes are only generated for delivery orders (this order is Store Pickup).',
+            ], 422);
+        }
+
+        $data = $this->buildDeliveryNote($order, $request->only([
+            'dispatch_date',
+            'courier_name',
+            'tracking_number',
+            'delivery_notes',
+        ]));
+
+        return response()->json([
+            'success' => true,
+            'data' => $data,
+        ]);
+    }
+
+    /**
+     * Render the printable HTML customer delivery note view for a delivery order.
+     */
+    public function printDeliveryNote(Request $request, int $id)
+    {
+        $order = Order::with(['items.product.merchant'])->findOrFail($id);
+
+        if (($order->delivery_method ?? 'delivery') === 'pickup') {
+            abort(422, 'Delivery notes are only generated for delivery orders (this order is Store Pickup).');
+        }
+
+        $data = $this->buildDeliveryNote($order, $request->only([
+            'dispatch_date',
+            'courier_name',
+            'tracking_number',
+            'delivery_notes',
+        ]));
+
+        return view('admin.delivery-note', [
+            'deliveryNote' => $data,
+            'logoUrl' => asset('logo.png'),
+        ]);
+    }
+
+    /**
+     * Build the structured payload for a customer delivery note.
+     *
+     * @param  array<string, mixed>  $overrides
+     * @return array<string, mixed>
+     */
+    private function buildDeliveryNote(Order $order, array $overrides = []): array
+    {
+        $items = [];
+        $totalQuantity = 0;
+
+        foreach ($order->items as $item) {
+            $quantity = (int) $item->quantity;
+            $totalQuantity += $quantity;
+
+            $items[] = [
+                'id' => $item->id,
+                'product_id' => $item->product_id,
+                'product_name' => $item->product_name,
+                'sku' => $item->product?->sku ?? '',
+                'merchant_name' => $item->product?->merchant?->name ?? 'Thyaga Direct',
+                'quantity' => $quantity,
+                'unit_price' => round((float) $item->unit_price, 2),
+                'total_price' => round((float) $item->total_price, 2),
+            ];
+        }
+
+        $isPaid = strtolower((string) $order->payment_status) === 'paid';
+        $totalAmount = round((float) $order->total, 2);
+
+        $dispatchDate = trim((string) ($overrides['dispatch_date'] ?? ''));
+        if ($dispatchDate === '') {
+            $dispatchDate = now()->format('d/m/Y');
+        }
+
+        $deliveryNotes = array_key_exists('delivery_notes', $overrides)
+            ? trim((string) $overrides['delivery_notes'])
+            : trim((string) ($order->notes ?? ''));
+
+        return [
+            'delivery_note_number' => 'DN-'.$order->order_number,
+            'order_id' => $order->id,
+            'order_number' => $order->order_number,
+            'order_date' => $order->created_at ? $order->created_at->format('d/m/Y') : now()->format('d/m/Y'),
+            'dispatch_date' => $dispatchDate,
+            'order_status' => $order->order_status,
+            'delivery_method' => $order->delivery_method ?? 'delivery',
+            'courier_name' => trim((string) ($overrides['courier_name'] ?? '')),
+            'tracking_number' => trim((string) ($overrides['tracking_number'] ?? '')),
+            'recipient' => [
+                'name' => $order->customer_name,
+                'phone' => $order->customer_phone,
+                'email' => $order->customer_email,
+                'address' => $order->shipping_address,
+                'city' => $order->shipping_city,
+                'postal_code' => $order->shipping_postal_code,
+                'notes' => $deliveryNotes,
+            ],
+            'sender' => [
+                'name' => 'Thyaga Mall',
+                'address' => (string) config('thyaga.waybill.store_address', 'No. 2 Sulaiman Terrace, Colombo 5'),
+                'dispatch_contact' => (string) config('thyaga.waybill.dispatch_contact', 'JOY - 0710982629'),
+            ],
+            'items' => $items,
+            'total_quantity' => $totalQuantity,
+            'totals' => [
+                'subtotal' => round((float) $order->subtotal, 2),
+                'discount' => round((float) $order->discount, 2),
+                'voucher_code' => $order->voucher_code,
+                'shipping_fee' => round((float) $order->shipping_fee, 2),
+                'total' => $totalAmount,
+                'payment_method' => $order->payment_method,
+                'payment_status' => $order->payment_status,
+                'is_paid' => $isPaid,
+                'amount_to_collect' => $isPaid ? 0.0 : $totalAmount,
+            ],
+        ];
+    }
+
+    /**
      * Build structured waybills grouped by merchant for an order.
      *
      * @return array{order: array<string, mixed>, waybills: array<int, array<string, mixed>>}

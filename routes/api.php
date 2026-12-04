@@ -272,6 +272,8 @@ Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function ()
         Route::put('/orders/{id}/status', [AdminOrderController::class, 'updateStatus']);
         Route::get('/orders/{id}/waybills', [AdminOrderController::class, 'waybills']);
         Route::get('/orders/{id}/waybill-print/{merchantId?}', [AdminOrderController::class, 'printWaybill']);
+        Route::get('/orders/{id}/delivery-note', [AdminOrderController::class, 'deliveryNote']);
+        Route::get('/orders/{id}/delivery-note-print', [AdminOrderController::class, 'printDeliveryNote']);
     });
 
     // Customers Management (users table)
