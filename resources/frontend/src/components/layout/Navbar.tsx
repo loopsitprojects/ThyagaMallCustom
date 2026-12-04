@@ -21,8 +21,8 @@ export default function Navbar() {
 
   return (
     <nav className="bg-white border-b border-gray-200 relative z-30">
-      <div className="max-w-site mx-auto px-4 lg:px-6 flex items-center justify-between">
-        <div className="flex items-center gap-6">
+      <div className="max-w-site mx-auto px-3 sm:px-4 lg:px-6 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-6 min-w-0">
           {/* Solid Dark Purple "All Categories" button */}
           <div
             className="relative"
@@ -31,11 +31,11 @@ export default function Navbar() {
           >
             <button
               onClick={() => setIsMegaOpen(!isMegaOpen)}
-              className="bg-[#240d42] hover:bg-[#36135d] text-white px-5 py-2.5 rounded-t-lg font-bold text-xs tracking-wider flex items-center gap-3 transition cursor-pointer"
+              className="bg-[#240d42] hover:bg-[#36135d] text-white px-3 py-2 sm:px-4 lg:px-5 lg:py-2.5 rounded-t-lg font-bold text-[11px] sm:text-xs sm:tracking-wider flex items-center gap-1.5 sm:gap-2 lg:gap-3 whitespace-nowrap shrink-0 transition cursor-pointer"
             >
-              <Menu className="w-4 h-4" />
+              <Menu className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
               <span>All Categories</span>
-              <ChevronDown className="w-3.5 h-3.5 ml-1" />
+              <ChevronDown className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
             </button>
 
             {/* Flyout Category Menu with sub-category panel */}
@@ -156,17 +156,17 @@ export default function Navbar() {
         </div>
 
         {/* Right Nav CTA - Track Order shortcut on mobile + Flash Deals when active */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <Link
             href="/track-order"
-            className="lg:hidden text-[11px] font-bold text-[#36135d] bg-purple-50 hover:bg-purple-100 px-3 py-1.5 rounded-full transition"
+            className="lg:hidden text-[11px] font-bold text-[#36135d] bg-purple-50 hover:bg-purple-100 px-2.5 py-1.5 rounded-full whitespace-nowrap transition"
           >
             Track Order
           </Link>
           {isActive && (
             <Link
               href="/flash-deals"
-              className="flex items-center gap-1.5 text-xs font-black text-[#e11d48] hover:text-[#be123c] bg-red-50 hover:bg-red-100 px-3 py-1.5 rounded-full transition"
+              className="flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs font-black text-[#e11d48] hover:text-[#be123c] bg-red-50 hover:bg-red-100 px-2.5 sm:px-3 py-1.5 rounded-full whitespace-nowrap transition"
             >
               <span className="animate-pulse">⚡</span>
               <span>Flash Deals</span>
