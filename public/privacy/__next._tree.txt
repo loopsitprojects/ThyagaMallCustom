@@ -8,4 +8,4 @@
 :HL["/thyaga/_next/static/media/dd9dfc3601372168-s.p.43zbiuwnnoiok.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
 2:[["children",{"s":"__PAGE__","h":160}]]
 1:[["children",{"s":"privacy","h":96,"c":"$Q2"}]]
-0:{"b":"OxIY60n_REICLo4eW4KWz","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"yURLWhjfTQV_j7xKOlJe_","t":{"t":{"s":"","h":80,"c":"$Q1"}}}

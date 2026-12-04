@@ -238,7 +238,6 @@ function TrackOrderContent() {
   const initialQuery = linkedOrder || searchParams.get('tracking') || '';
 
   const [query, setQuery] = useState(initialQuery);
-  const [contact, setContact] = useState('');
   const [result, setResult] = useState<LookupResult | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -251,23 +250,22 @@ function TrackOrderContent() {
     setResult(null);
 
     const key = value === linkedOrder ? linkedKey || lastOrderKey(value) : lastOrderKey(value);
-    const contactValue = contact.trim();
     const isSignedIn = Boolean(localStorage.getItem('thyaga_customer_token'));
     const isThyOrder = isOrderNumber(value);
 
-    // Order numbers can have any prefix, so anything with proof of purchase is tried as an order first.
-    if (isThyOrder || key || contactValue || isSignedIn || value === linkedOrder) {
+    // Order numbers with proof of purchase (key / signed-in / random THY- number) are checked first.
+    if (isThyOrder || key || isSignedIn || value === linkedOrder) {
       try {
-        const res = await api.getOrder(value, { key, contact: contactValue || undefined });
+        const res = await api.getOrder(value, { key });
         setResult({ kind: 'order', order: res.data });
         setIsLoading(false);
         return;
       } catch (err) {
         const notFound = err instanceof ApiError && err.status === 404;
-        if (!notFound || isThyOrder || contactValue || value === linkedOrder) {
+        if (!notFound || isThyOrder || value === linkedOrder) {
           setError(
             notFound
-              ? 'We could not find this order. Check the order number, and enter the email or phone number you ordered with.'
+              ? 'We could not find a shipment or order with this tracking number.'
               : err instanceof Error ? err.message : 'Something went wrong. Please try again.'
           );
           setIsLoading(false);
@@ -283,7 +281,7 @@ function TrackOrderContent() {
       }
     } catch (err) {
       const message = err instanceof Error && err.message ? err.message : 'We could not find a delivery with this tracking number.';
-      setError(`${message} If this is an order number, also enter the email or phone number you ordered with.`);
+      setError(message);
     } finally {
       setIsLoading(false);
     }
@@ -309,23 +307,14 @@ function TrackOrderContent() {
           <input
             type="text"
             required
-            aria-label="Order number or courier tracking number"
-            placeholder="Order or tracking number"
+            aria-label="Tracking number"
+            placeholder="Tracking number"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             autoComplete="off"
             spellCheck={false}
             maxLength={40}
             className="flex-1 px-4 py-2.5 text-xs sm:text-sm border border-gray-300 rounded-xl focus:outline-hidden focus:border-[#36135d] uppercase tracking-wider placeholder:normal-case placeholder:tracking-normal"
-          />
-          <input
-            type="text"
-            aria-label="Email or phone number used for the order"
-            placeholder="Email or phone (for orders)"
-            value={contact}
-            onChange={(e) => setContact(e.target.value)}
-            maxLength={255}
-            className="flex-1 px-4 py-2.5 text-xs sm:text-sm border border-gray-300 rounded-xl focus:outline-hidden focus:border-[#36135d]"
           />
           <button
             type="submit"
