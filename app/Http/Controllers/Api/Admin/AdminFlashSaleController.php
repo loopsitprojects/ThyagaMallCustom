@@ -117,6 +117,51 @@ class AdminFlashSaleController extends Controller
         ]);
     }
 
+    /**
+     * Update flash deal pricing and stock allocations for an existing flash sale item.
+     */
+    public function updateItem(Request $request, int $flashSaleId, int $itemId): JsonResponse
+    {
+        $item = FlashSaleItem::where('flash_sale_id', $flashSaleId)
+            ->where('id', $itemId)
+            ->with('product')
+            ->firstOrFail();
+
+        $validated = $request->validate([
+            'flash_price' => 'required|numeric|min:1',
+            'quantity_limit' => 'required|integer|min:1',
+            'quantity_sold' => 'sometimes|integer|min:0|lte:quantity_limit',
+        ]);
+
+        $quantitySold = array_key_exists('quantity_sold', $validated)
+            ? (int) $validated['quantity_sold']
+            : min((int) $item->quantity_sold, (int) $validated['quantity_limit']);
+
+        $item->update([
+            'flash_price' => $validated['flash_price'],
+            'quantity_limit' => $validated['quantity_limit'],
+            'quantity_sold' => $quantitySold,
+        ]);
+
+        if ($request->user()) {
+            $productName = $item->product?->name ?? 'Product #'.$item->product_id;
+            ActivityLog::record(
+                'UPDATE_FLASH_SALE_ITEM',
+                "Updated Flash Deal '{$productName}' (Price: Rs. {$validated['flash_price']}, Limit: {$validated['quantity_limit']})",
+                'FlashSaleItem',
+                $item->id,
+                $request->user(),
+                $request
+            );
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Flash deal updated successfully',
+            'data' => $item->fresh()->load('product.images'),
+        ]);
+    }
+
     public function removeItem(int $flashSaleId, int $itemId): JsonResponse
     {
         $item = FlashSaleItem::where('flash_sale_id', $flashSaleId)->where('id', $itemId)->firstOrFail();

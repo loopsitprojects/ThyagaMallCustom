@@ -18,7 +18,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { api } from '@/services/api';
-import { FlashSale, Product } from '@/types';
+import { FlashSale, FlashSaleItem, Product } from '@/types';
 import { getAssetUrl } from '@/utils/assets';
 
 export default function AdminFlashSalesPage() {
@@ -40,6 +40,14 @@ export default function AdminFlashSalesPage() {
   const [editEndTime, setEditEndTime] = useState('');
   const [isSavingSchedule, setIsSavingSchedule] = useState(false);
   const [scheduleError, setScheduleError] = useState<string | null>(null);
+
+  // Edit Flash Sale Item Modal State
+  const [editingItem, setEditingItem] = useState<FlashSaleItem | null>(null);
+  const [editItemPrice, setEditItemPrice] = useState('');
+  const [editItemLimit, setEditItemLimit] = useState('');
+  const [editItemSold, setEditItemSold] = useState('');
+  const [isSavingItem, setIsSavingItem] = useState(false);
+  const [editItemError, setEditItemError] = useState<string | null>(null);
 
   const fetchFlashSales = async () => {
     const token = localStorage.getItem('thyaga_admin_token') || '';
@@ -198,6 +206,63 @@ export default function AdminFlashSalesPage() {
       alert(err instanceof Error ? err.message : 'Error adding flash item');
     } finally {
       setIsAdding(false);
+    }
+  };
+
+  const openEditItemModal = (item: FlashSaleItem) => {
+    setEditingItem(item);
+    setEditItemPrice(String(Number(item.flash_price)));
+    setEditItemLimit(String(item.quantity_limit ?? 1));
+    setEditItemSold(String(item.quantity_sold ?? 0));
+    setEditItemError(null);
+  };
+
+  const handleSaveItem = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeSale || !editingItem) return;
+    const token = localStorage.getItem('thyaga_admin_token') || '';
+    if (!token) return;
+
+    const parsedPrice = parseFloat(editItemPrice);
+    const parsedLimit = parseInt(editItemLimit, 10);
+    const parsedSold = parseInt(editItemSold, 10);
+
+    if (!Number.isFinite(parsedPrice) || parsedPrice < 1) {
+      setEditItemError('Please enter a valid Flash Price of at least Rs. 1.');
+      return;
+    }
+    if (!Number.isInteger(parsedLimit) || parsedLimit < 1) {
+      setEditItemError('Quantity limit must be at least 1.');
+      return;
+    }
+    if (!Number.isInteger(parsedSold) || parsedSold < 0) {
+      setEditItemError('Quantity sold cannot be negative.');
+      return;
+    }
+    if (parsedSold > parsedLimit) {
+      setEditItemError('Quantity sold cannot exceed quantity limit.');
+      return;
+    }
+
+    setIsSavingItem(true);
+    setEditItemError(null);
+    try {
+      const res = await api.updateAdminFlashSaleItem(token, activeSale.id, editingItem.id, {
+        flash_price: parsedPrice,
+        quantity_limit: parsedLimit,
+        quantity_sold: parsedSold,
+      });
+
+      if (res.success) {
+        setFeedback('Flash deal updated successfully!');
+        setEditingItem(null);
+        fetchFlashSales();
+        setTimeout(() => setFeedback(null), 3000);
+      }
+    } catch (err: unknown) {
+      setEditItemError(err instanceof Error ? err.message : 'Failed to update flash deal');
+    } finally {
+      setIsSavingItem(false);
     }
   };
 
@@ -589,13 +654,24 @@ export default function AdminFlashSalesPage() {
                         </div>
                       </td>
                       <td className="p-3 text-right">
-                        <button
-                          onClick={() => handleRemoveItem(item.id)}
-                          className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded transition cursor-pointer"
-                          title="Remove item from flash sale"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                        <div className="inline-flex items-center justify-end gap-1">
+                          <button
+                            type="button"
+                            onClick={() => openEditItemModal(item)}
+                            className="p-1.5 text-gray-400 hover:text-[#36135d] hover:bg-purple-50 rounded transition cursor-pointer"
+                            title="Edit flash deal"
+                          >
+                            <Edit3 className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveItem(item.id)}
+                            className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded transition cursor-pointer"
+                            title="Remove item from flash sale"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -605,6 +681,116 @@ export default function AdminFlashSalesPage() {
           )}
         </div>
       </div>
+
+      {/* Edit Flash Deal Item Modal */}
+      {editingItem && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
+          <div className="bg-white rounded-2xl max-w-md w-full border border-gray-200 shadow-2xl p-6 space-y-5">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-1.5 text-xs font-bold text-[#36135d] uppercase tracking-wider mb-1">
+                  <Edit3 className="w-4 h-4" />
+                  <span>Edit Flash Deal</span>
+                </div>
+                <h3 className="text-base font-black text-gray-900 line-clamp-1">
+                  {editingItem.product?.name}
+                </h3>
+                <p className="text-[11px] text-gray-500 mt-0.5">
+                  SKU: {editingItem.product?.sku || '—'} &bull; Regular Price: Rs.{' '}
+                  {Number(editingItem.product?.regular_price || 0).toLocaleString()}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingItem(null)}
+                className="p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition cursor-pointer shrink-0"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveItem} className="space-y-4 text-xs">
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="font-bold text-gray-700">Flash Deal Price (Rs.) *</label>
+                  {(() => {
+                    const reg = Number(editingItem.product?.regular_price || 0);
+                    const fl = parseFloat(editItemPrice);
+                    if (reg > 0 && Number.isFinite(fl) && fl > 0 && fl < reg) {
+                      const pct = Math.round(((reg - fl) / reg) * 100);
+                      return (
+                        <span className="bg-red-100 text-red-700 font-black px-2 py-0.5 rounded text-[10px]">
+                          -{pct}% OFF
+                        </span>
+                      );
+                    }
+                    return null;
+                  })()}
+                </div>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="1"
+                  required
+                  value={editItemPrice}
+                  onChange={(e) => setEditItemPrice(e.target.value)}
+                  className="w-full px-3.5 py-2.5 border border-gray-300 rounded-xl focus:outline-hidden focus:border-[#36135d]"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-gray-700 mb-1.5">Quantity Limit *</label>
+                  <input
+                    type="number"
+                    min="1"
+                    required
+                    value={editItemLimit}
+                    onChange={(e) => setEditItemLimit(e.target.value)}
+                    className="w-full px-3.5 py-2.5 border border-gray-300 rounded-xl focus:outline-hidden focus:border-[#36135d]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-gray-700 mb-1.5">Quantity Sold *</label>
+                  <input
+                    type="number"
+                    min="0"
+                    required
+                    value={editItemSold}
+                    onChange={(e) => setEditItemSold(e.target.value)}
+                    className="w-full px-3.5 py-2.5 border border-gray-300 rounded-xl focus:outline-hidden focus:border-[#36135d]"
+                  />
+                </div>
+              </div>
+
+              {editItemError && (
+                <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-xl flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{editItemError}</span>
+                </div>
+              )}
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-gray-100">
+                <button
+                  type="button"
+                  onClick={() => setEditingItem(null)}
+                  className="px-4 py-2 text-gray-600 hover:bg-gray-100 font-semibold rounded-lg transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSavingItem}
+                  className="px-5 py-2 bg-[#36135d] hover:bg-[#280c46] text-white font-bold rounded-lg transition shadow-xs flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                >
+                  {isSavingItem && <Loader2 className="w-4 h-4 animate-spin" />}
+                  <span>{isSavingItem ? 'Saving...' : 'Save Changes'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Schedule & Timing Edit Modal */}
       {isScheduleModalOpen && (

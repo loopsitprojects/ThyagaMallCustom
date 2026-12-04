@@ -4,6 +4,7 @@ import {
   Category,
   Product,
   FlashSale,
+  FlashSaleItem,
   Order,
   Admin,
   ManagedUser,
@@ -1177,6 +1178,26 @@ export const api = {
     return fetcher(`/admin/flash-sales/${flashSaleId}/items`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify(itemData),
+    });
+  },
+
+  async updateAdminFlashSaleItem(
+    token: string,
+    flashSaleId: number,
+    itemId: number,
+    itemData: {
+      flash_price: number;
+      quantity_limit: number;
+      quantity_sold?: number;
+    }
+  ): Promise<{ success: boolean; message: string; data: FlashSaleItem }> {
+    return fetcher(`/admin/flash-sales/${flashSaleId}/items/${itemId}`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'X-HTTP-Method-Override': 'PUT',
+      },
       body: JSON.stringify(itemData),
     });
   },

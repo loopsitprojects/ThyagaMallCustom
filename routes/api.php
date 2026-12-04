@@ -188,6 +188,7 @@ Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function ()
         Route::post('/flash-sales', [AdminFlashSaleController::class, 'store']);
         Route::match(['put', 'post'], '/flash-sales/{id}', [AdminFlashSaleController::class, 'update']);
         Route::post('/flash-sales/{id}/items', [AdminFlashSaleController::class, 'addItem']);
+        Route::put('/flash-sales/{id}/items/{itemId}', [AdminFlashSaleController::class, 'updateItem']);
         Route::match(['delete', 'post'], '/flash-sales/{id}/items/{itemId}', [AdminFlashSaleController::class, 'removeItem']);
     });
 
