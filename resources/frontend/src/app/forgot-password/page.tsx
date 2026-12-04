@@ -96,25 +96,17 @@ function ForgotPasswordContent() {
       headline="Recover access to your account"
       subtext="Resetting your password is quick and secure. Follow the link sent to your inbox to set a fresh password."
     >
-      <div className="mb-6">
-        <Link
-          href="/login"
-          className="inline-flex items-center gap-1.5 text-xs font-bold text-[#6d28d9] hover:text-[#36135d] transition mb-4"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Back to Sign In</span>
-        </Link>
-
-        <div className="flex items-center gap-2.5 mb-1.5">
-          <div className="w-9 h-9 rounded-xl bg-purple-50 text-[#36135d] flex items-center justify-center shrink-0">
+      <div className="mb-5">
+        <div className="flex items-center gap-3 mb-2">
+          <div className="w-9 h-9 rounded-xl bg-purple-50 border border-purple-100 text-[#36135d] flex items-center justify-center shrink-0">
             <KeyRound className="w-4 h-4" />
           </div>
-          <h1 className="text-xl sm:text-2xl font-black text-gray-900 tracking-tight font-poppins">
+          <h1 className="text-lg sm:text-2xl font-black text-gray-900 tracking-tight font-poppins leading-tight">
             {isResetMode ? 'Set a new password' : 'Forgot your password?'}
           </h1>
         </div>
 
-        <p className="text-xs sm:text-sm text-gray-500 mt-1">
+        <p className="text-xs sm:text-sm text-gray-500 leading-relaxed">
           {isResetMode
             ? 'Choose a strong password of at least 8 characters for your account.'
             : 'Enter the email address registered with your account and we will send you a password reset link.'}
@@ -240,6 +232,16 @@ function ForgotPasswordContent() {
                 </>
               )}
             </button>
+
+            <div className="pt-1 text-center">
+              <Link
+                href="/login"
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-[#6d28d9] hover:text-[#36135d] transition"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Back to Sign In</span>
+              </Link>
+            </div>
           </form>
         )
       ) : requestSuccess ? (
@@ -325,6 +327,16 @@ function ForgotPasswordContent() {
               </>
             )}
           </button>
+
+          <div className="pt-1 text-center">
+            <Link
+              href="/login"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-[#6d28d9] hover:text-[#36135d] transition"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Back to Sign In</span>
+            </Link>
+          </div>
         </form>
       )}
     </AuthShell>

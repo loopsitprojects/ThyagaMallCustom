@@ -1,5 +1,5 @@
 :HL["/thyaga/_next/static/chunks/3a4r2sb2jb48c.css","style"]
-:HL["/thyaga/_next/static/chunks/2oyixaxht0il2.css","style"]
+:HL["/thyaga/_next/static/chunks/0fg57nv99_-3d.css","style"]
 :HL["/thyaga/_next/static/media/07c7676b89ed2778-s.p.2bn3s6zvc0dyp.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
 :HL["/thyaga/_next/static/media/1cb49a9fe872cb43-s.p.2mm3nq9i83l-m.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
 :HL["/thyaga/_next/static/media/22a701959b157a82-s.p.2o7m9ogm38dql.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
@@ -9,4 +9,4 @@
 3:[["children",{"s":"__PAGE__","h":160}]]
 2:[["children",{"s":{"n":"slug","t":"d","k":"metro-1-8l-electric-kettle-mk5018","s":[]},"h":96,"c":"$Q3"}]]
 1:[["children",{"s":"product","h":96,"c":"$Q2"}]]
-0:{"b":"rQ_rW2P3RjKFcCOh6QX_v","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"7npS9KDIP2VzKDtK-1tBc","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
