@@ -28,16 +28,32 @@ class CustomerAuthController extends Controller
     public function register(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'name' => 'required|string|max:255',
+            'first_name' => 'required_without:name|string|max:120',
+            'last_name' => 'required_without:name|string|max:120',
+            'name' => 'nullable|string|max:255',
             'email' => 'required|email|max:255|unique:users,email',
-            'phone' => 'nullable|string|max:30',
+            'phone' => ['required', 'string', 'max:30', 'regex:/^[0-9+\-\s()]{9,20}$/'],
             'password' => 'required|string|min:8|confirmed',
+        ], [
+            'first_name.required_without' => 'First name is required.',
+            'last_name.required_without' => 'Last name is required.',
+            'phone.required' => 'Mobile number is required.',
+            'phone.regex' => 'Please enter a valid mobile number.',
         ]);
 
+        $fullName = trim(implode(' ', array_filter([
+            trim((string) ($validated['first_name'] ?? '')),
+            trim((string) ($validated['last_name'] ?? '')),
+        ])));
+
+        if ($fullName === '') {
+            $fullName = trim((string) ($validated['name'] ?? ''));
+        }
+
         $user = User::create([
-            'name' => trim($validated['name']),
+            'name' => $fullName,
             'email' => strtolower(trim($validated['email'])),
-            'phone' => isset($validated['phone']) ? trim($validated['phone']) : null,
+            'phone' => trim($validated['phone']),
             'password' => Hash::make($validated['password']),
             'role' => 'customer',
             'status' => 'active',

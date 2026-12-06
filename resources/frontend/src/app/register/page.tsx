@@ -25,7 +25,8 @@ function RegisterForm() {
 
   const { register, isAuthenticated } = useAuth();
 
-  const [name, setName] = useState('');
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
@@ -47,12 +48,26 @@ function RegisterForm() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!name.trim()) {
-      setError('Please provide your full name.');
+    if (!firstName.trim()) {
+      setError('Please provide your first name.');
+      return;
+    }
+    if (!lastName.trim()) {
+      setError('Please provide your last name.');
       return;
     }
     if (!email.trim()) {
       setError('Please provide a valid email address.');
+      return;
+    }
+    const trimmedPhone = phone.trim();
+    const phoneDigits = trimmedPhone.replace(/\D/g, '');
+    if (!trimmedPhone) {
+      setError('Please provide your mobile number.');
+      return;
+    }
+    if (phoneDigits.length < 9 || phoneDigits.length > 15 || !/^[0-9+\-\s()]+$/.test(trimmedPhone)) {
+      setError('Please enter a valid mobile number (e.g. 077 123 4567).');
       return;
     }
     if (!hasMinLength) {
@@ -72,10 +87,14 @@ function RegisterForm() {
     setIsLoading(true);
 
     try {
+      const cleanFirst = firstName.trim();
+      const cleanLast = lastName.trim();
       const res = await register({
-        name: name.trim(),
+        first_name: cleanFirst,
+        last_name: cleanLast,
+        name: `${cleanFirst} ${cleanLast}`,
         email: email.trim(),
-        phone: phone.trim() || undefined,
+        phone: trimmedPhone,
         password,
         password_confirmation: passwordConfirmation,
       });
@@ -125,26 +144,77 @@ function RegisterForm() {
       />
 
       <form onSubmit={handleSubmit} className="space-y-3.5">
-        {/* Name & Phone Row on larger viewports */}
+        {/* First Name & Last Name */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
             <label
-              htmlFor="register-name"
+              htmlFor="register-first-name"
               className="block text-xs font-semibold text-gray-700 mb-1.5"
             >
-              Full name <span className="text-rose-500">*</span>
+              First name <span className="text-rose-500">*</span>
             </label>
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
                 <User className="w-4 h-4" />
               </div>
               <input
-                id="register-name"
+                id="register-first-name"
                 type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Kasun Perera"
-                autoComplete="name"
+                value={firstName}
+                onChange={(e) => setFirstName(e.target.value)}
+                placeholder="Kasun"
+                autoComplete="given-name"
+                required
+                className="w-full pl-10 pr-3.5 py-2.5 bg-gray-50/80 border border-gray-200 rounded-xl text-xs sm:text-sm text-gray-900 placeholder:text-gray-400 focus:outline-hidden focus:bg-white focus:border-[#36135d] focus:ring-2 focus:ring-[#36135d]/15 transition"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label
+              htmlFor="register-last-name"
+              className="block text-xs font-semibold text-gray-700 mb-1.5"
+            >
+              Last name <span className="text-rose-500">*</span>
+            </label>
+            <div className="relative">
+              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
+                <User className="w-4 h-4" />
+              </div>
+              <input
+                id="register-last-name"
+                type="text"
+                value={lastName}
+                onChange={(e) => setLastName(e.target.value)}
+                placeholder="Perera"
+                autoComplete="family-name"
+                required
+                className="w-full pl-10 pr-3.5 py-2.5 bg-gray-50/80 border border-gray-200 rounded-xl text-xs sm:text-sm text-gray-900 placeholder:text-gray-400 focus:outline-hidden focus:bg-white focus:border-[#36135d] focus:ring-2 focus:ring-[#36135d]/15 transition"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Email & Mandatory Mobile Number */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label
+              htmlFor="register-email"
+              className="block text-xs font-semibold text-gray-700 mb-1.5"
+            >
+              Email address <span className="text-rose-500">*</span>
+            </label>
+            <div className="relative">
+              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
+                <Mail className="w-4 h-4" />
+              </div>
+              <input
+                id="register-email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="name@example.com"
+                autoComplete="email"
                 required
                 className="w-full pl-10 pr-3.5 py-2.5 bg-gray-50/80 border border-gray-200 rounded-xl text-xs sm:text-sm text-gray-900 placeholder:text-gray-400 focus:outline-hidden focus:bg-white focus:border-[#36135d] focus:ring-2 focus:ring-[#36135d]/15 transition"
               />
@@ -156,7 +226,7 @@ function RegisterForm() {
               htmlFor="register-phone"
               className="block text-xs font-semibold text-gray-700 mb-1.5"
             >
-              Mobile number <span className="text-gray-400 font-normal">(optional)</span>
+              Mobile number <span className="text-rose-500">*</span>
             </label>
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
@@ -169,34 +239,10 @@ function RegisterForm() {
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="077 123 4567"
                 autoComplete="tel"
+                required
                 className="w-full pl-10 pr-3.5 py-2.5 bg-gray-50/80 border border-gray-200 rounded-xl text-xs sm:text-sm text-gray-900 placeholder:text-gray-400 focus:outline-hidden focus:bg-white focus:border-[#36135d] focus:ring-2 focus:ring-[#36135d]/15 transition"
               />
             </div>
-          </div>
-        </div>
-
-        {/* Email */}
-        <div>
-          <label
-            htmlFor="register-email"
-            className="block text-xs font-semibold text-gray-700 mb-1.5"
-          >
-            Email address <span className="text-rose-500">*</span>
-          </label>
-          <div className="relative">
-            <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
-              <Mail className="w-4 h-4" />
-            </div>
-            <input
-              id="register-email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="name@example.com"
-              autoComplete="email"
-              required
-              className="w-full pl-10 pr-4 py-2.5 bg-gray-50/80 border border-gray-200 rounded-xl text-xs sm:text-sm text-gray-900 placeholder:text-gray-400 focus:outline-hidden focus:bg-white focus:border-[#36135d] focus:ring-2 focus:ring-[#36135d]/15 transition"
-            />
           </div>
         </div>
 

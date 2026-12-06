@@ -75,9 +75,11 @@ async function fetcher<T>(endpoint: string, options: RequestInit = {}): Promise<
 export const api = {
   // Customer Authentication APIs
   async customerRegister(data: {
-    name: string;
+    first_name: string;
+    last_name: string;
+    name?: string;
     email: string;
-    phone?: string;
+    phone: string;
     password: string;
     password_confirmation: string;
   }): Promise<CustomerAuthResponse> {

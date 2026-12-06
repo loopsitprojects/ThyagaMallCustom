@@ -16,9 +16,11 @@ interface AuthContextType {
     redirect?: string;
   }>;
   register: (data: {
-    name: string;
+    first_name: string;
+    last_name: string;
+    name?: string;
     email: string;
-    phone?: string;
+    phone: string;
     password: string;
     password_confirmation: string;
   }) => Promise<{ success: boolean; message?: string }>;
@@ -86,9 +88,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const register = async (data: {
-    name: string;
+    first_name: string;
+    last_name: string;
+    name?: string;
     email: string;
-    phone?: string;
+    phone: string;
     password: string;
     password_confirmation: string;
   }) => {
