@@ -9,6 +9,7 @@ use App\Models\Merchant;
 use App\Models\Order;
 use App\Models\OrderNotificationRecipient;
 use App\Models\Product;
+use App\Services\OrderNumberSettings;
 use App\Services\WebxpayService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -122,12 +123,17 @@ class OrderEmailNotificationTest extends TestCase
     public function test_order_email_shows_the_order_time_in_sri_lanka_time(): void
     {
         $this->travelTo(Carbon::parse('2026-10-29 07:46:00', 'UTC'));
-        $this->postJson('/api/orders', $this->checkoutPayload($this->product()))->assertCreated();
+        $product = $this->product();
+        $this->postJson('/api/orders', $this->checkoutPayload($product))->assertCreated();
 
         $order = Order::firstOrFail();
-
         (new OrderConfirmation($order))->assertSeeInHtml('October 29, 2026 1:16 PM');
-        $this->assertStringContainsString('THY-20261029-', $order->order_number);
+        $this->assertSame('THY-0001', $order->order_number);
+
+        app(OrderNumberSettings::class)->update(['enabled' => false]);
+        $this->postJson('/api/orders', $this->checkoutPayload($product))->assertCreated();
+        $randomOrder = Order::latest('id')->firstOrFail();
+        $this->assertStringContainsString('THY-20261029-', $randomOrder->order_number);
     }
 
     public function test_customer_still_gets_a_confirmation_when_no_recipients_are_configured(): void

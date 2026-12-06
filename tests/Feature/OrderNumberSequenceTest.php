@@ -52,12 +52,20 @@ class OrderNumberSequenceTest extends TestCase
         ]);
     }
 
-    public function test_orders_keep_random_numbers_without_a_key_until_the_sequence_is_on(): void
+    public function test_orders_use_simple_sequential_numbers_by_default_and_random_numbers_when_disabled(): void
     {
-        $order = $this->placeOrder()->assertCreated()->assertJsonPath('data.access_key', null)->json('data.order_number');
+        $first = $this->placeOrder()->assertCreated();
+        $this->assertSame('THY-0001', $first->json('data.order_number'));
+        $this->assertNotEmpty($first->json('data.access_key'));
 
-        $this->assertMatchesRegularExpression('/^THY-\d{8}-[A-Z0-9]{10}$/', $order);
-        $this->postJson('/api/orders/track', ['order_number' => $order])->assertOk();
+        $second = $this->placeOrder()->assertCreated();
+        $this->assertSame('THY-0002', $second->json('data.order_number'));
+
+        app(OrderNumberSettings::class)->update(['enabled' => false]);
+
+        $random = $this->placeOrder()->assertCreated()->assertJsonPath('data.access_key', null)->json('data.order_number');
+        $this->assertMatchesRegularExpression('/^THY-\d{8}-[A-Z0-9]{10}$/', $random);
+        $this->postJson('/api/orders/track', ['order_number' => $random])->assertOk();
     }
 
     public function test_admin_starts_the_sequence_and_orders_count_up_from_it(): void

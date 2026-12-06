@@ -97,7 +97,7 @@ export default function OrderNumberModal({ onClose, onSaved }: OrderNumberModalP
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label htmlFor="order-prefix" className="block font-semibold text-gray-700 mb-1">Prefix (optional)</label>
-                  <input id="order-prefix" type="text" maxLength={15} pattern="[A-Za-z0-9\-]*" title="Letters, numbers and dashes" placeholder="TM-" value={prefix} onChange={(e) => setPrefix(e.target.value)} className={`${inputClass} uppercase placeholder:normal-case`} />
+                  <input id="order-prefix" type="text" maxLength={15} pattern="[A-Za-z0-9\-]*" title="Letters, numbers and dashes" placeholder="THY-" value={prefix} onChange={(e) => setPrefix(e.target.value)} className={`${inputClass} uppercase placeholder:normal-case`} />
                 </div>
                 <div>
                   <label htmlFor="order-digits" className="block font-semibold text-gray-700 mb-1">Minimum digits</label>

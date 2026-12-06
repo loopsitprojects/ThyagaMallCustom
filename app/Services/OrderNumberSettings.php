@@ -15,7 +15,7 @@ class OrderNumberSettings
 {
     public const KEY = 'order_number_sequence';
 
-    private const DEFAULTS = ['enabled' => false, 'prefix' => '', 'digits' => 1, 'next_number' => 1];
+    private const DEFAULTS = ['enabled' => true, 'prefix' => 'THY-', 'digits' => 4, 'next_number' => 1];
 
     /**
      * @return array{enabled: bool, prefix: string, digits: int, next_number: int}
