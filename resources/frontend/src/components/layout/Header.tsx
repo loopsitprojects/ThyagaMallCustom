@@ -8,7 +8,6 @@ import { Search, ShoppingBag, Heart, User, ChevronDown, Package, LogOut } from '
 import { useCart } from '@/context/CartContext';
 import { useWishlist } from '@/context/WishlistContext';
 import { useAuth } from '@/context/AuthContext';
-import { useCategories } from '@/hooks/useCategories';
 import { getAssetUrl } from '@/utils/assets';
 
 export default function Header() {
@@ -17,15 +16,13 @@ export default function Header() {
   const { wishlistCount } = useWishlist();
   const { user, isAuthenticated, logout } = useAuth();
   const [searchTerm, setSearchTerm] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('');
-  const { categories } = useCategories();
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     const query = new URLSearchParams();
     if (searchTerm.trim()) query.append('search', searchTerm.trim());
-    if (selectedCategory) query.append('category', selectedCategory);
-    router.push(`/shop?${query.toString()}`);
+    const qs = query.toString();
+    router.push(qs ? `/shop?${qs}` : '/shop');
   };
 
   return (
@@ -43,33 +40,11 @@ export default function Header() {
           />
         </Link>
 
-        {/* Central Search Bar with Category Dropdown & Purple Button */}
+        {/* Central Search Bar */}
         <form
           onSubmit={handleSearch}
           className="flex-1 max-w-2xl relative hidden sm:flex items-center rounded-lg border border-gray-300 focus-within:border-[#36135d] focus-within:ring-1 focus-within:ring-[#36135d] bg-white transition p-0.5"
         >
-          {/* Category Dropdown */}
-          <div className="relative border-r border-gray-200 bg-transparent shrink-0 flex items-center">
-            <select
-              value={selectedCategory}
-              onChange={(e) => setSelectedCategory(e.target.value)}
-              className="appearance-none bg-transparent pl-3 pr-7 py-2 text-xs font-semibold text-gray-600 focus:outline-hidden cursor-pointer"
-            >
-              <option value="">All Categories</option>
-              {categories.map((cat) => (
-                <React.Fragment key={cat.id}>
-                  <option value={cat.slug}>{cat.name}</option>
-                  {cat.children?.map((sub) => (
-                    <option key={sub.id} value={sub.slug}>
-                      {'\u00A0\u00A0\u00A0'}{sub.name}
-                    </option>
-                  ))}
-                </React.Fragment>
-              ))}
-            </select>
-            <ChevronDown className="w-3.5 h-3.5 text-gray-400 absolute right-2 pointer-events-none" />
-          </div>
-
           {/* Search Input */}
           <input
             type="text"
