@@ -14,9 +14,11 @@ import {
   Eye,
   FileText,
   Printer,
+  Send,
+  Mail,
 } from 'lucide-react';
 import { api } from '@/services/api';
-import { Order } from '@/types';
+import { Order, OrderMerchantDispatch } from '@/types';
 import OrderNumberModal from '@/components/admin/OrderNumberModal';
 import MerchantWaybillModal from '@/components/admin/MerchantWaybillModal';
 import DeliveryNoteModal from '@/components/admin/DeliveryNoteModal';
@@ -59,16 +61,79 @@ const ORDER_STATUS_OPTIONS: Array<{
   },
 ];
 
-/** Same grouping as the waybills: one entry per merchant, items without one together. */
-function groupItemsByMerchant(order: Order | null) {
-  const groups = new Map<number | null, { id: number | null; name: string; items: string[] }>();
+interface MerchantGroupItem {
+  productName: string;
+  quantity: number;
+  sku: string | null;
+  unitCost: number | null;
+  lineCostTotal: number | null;
+}
+
+interface MerchantOrderGroup {
+  key: string;
+  id: number | null;
+  name: string;
+  code: string | null;
+  email: string;
+  items: MerchantGroupItem[];
+  itemSummary: string[];
+  totalUnits: number;
+  costTotal: number;
+  hasAllCosts: boolean;
+  dispatch: OrderMerchantDispatch | null;
+}
+
+/** Same grouping as the waybills: one entry per merchant, items without one together, with cost totals. */
+function groupItemsByMerchant(order: Order | null): MerchantOrderGroup[] {
+  const groups = new Map<string, MerchantOrderGroup>();
+  const dispatches = order?.merchant_dispatches ?? [];
+
   order?.items?.forEach((item) => {
     const merchant = item.product?.merchant;
     const id = merchant?.id ?? null;
-    const group = groups.get(id) ?? { id, name: merchant?.name ?? 'Thyaga In-House / Direct', items: [] };
-    group.items.push(`${item.product_name} ×${item.quantity}`);
-    groups.set(id, group);
+    const key = id !== null ? String(id) : 'direct';
+
+    const rawCost = item.product?.cost_price;
+    const unitCost = rawCost !== undefined && rawCost !== null && rawCost !== '' ? Number(rawCost) : null;
+    const validUnitCost = unitCost !== null && !Number.isNaN(unitCost) ? unitCost : null;
+    const lineCostTotal = validUnitCost !== null ? validUnitCost * item.quantity : null;
+
+    let group = groups.get(key);
+    if (!group) {
+      const dispatch = dispatches.find((d) => (d.merchant_id ?? null) === id) ?? null;
+      group = {
+        key,
+        id,
+        name: merchant?.name ?? 'Thyaga In-House / Direct',
+        code: merchant?.code ?? null,
+        email: merchant?.email ?? '',
+        items: [],
+        itemSummary: [],
+        totalUnits: 0,
+        costTotal: 0,
+        hasAllCosts: true,
+        dispatch,
+      };
+      groups.set(key, group);
+    }
+
+    group.items.push({
+      productName: item.product_name,
+      quantity: item.quantity,
+      sku: item.product?.sku ?? null,
+      unitCost: validUnitCost,
+      lineCostTotal,
+    });
+    group.itemSummary.push(`${item.product_name} ×${item.quantity}`);
+    group.totalUnits += item.quantity;
+
+    if (lineCostTotal === null) {
+      group.hasAllCosts = false;
+    } else {
+      group.costTotal += lineCostTotal;
+    }
   });
+
   return Array.from(groups.values());
 }
 
@@ -86,10 +151,81 @@ export default function AdminOrdersPage() {
   const [showOrderNumbers, setShowOrderNumbers] = useState(false);
   const [statusUpdating, setStatusUpdating] = useState(false);
   const [updatingOrderIds, setUpdatingOrderIds] = useState<Record<number, boolean>>({});
+  const [selectedMerchantKeys, setSelectedMerchantKeys] = useState<string[]>([]);
+  const [merchantEmails, setMerchantEmails] = useState<Record<string, string>>({});
+  const [sendingMerchants, setSendingMerchants] = useState(false);
+  const [dispatchFeedback, setDispatchFeedback] = useState<string | null>(null);
+  const [dispatchError, setDispatchError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const merchantGroups = groupItemsByMerchant(activeOrder);
+
+  const openOrderModal = (ord: Order) => {
+    setActiveOrder(ord);
+    setDispatchFeedback(null);
+    setDispatchError(null);
+    const groups = groupItemsByMerchant(ord);
+    setSelectedMerchantKeys(groups.filter((g) => !g.dispatch).map((g) => g.key));
+    const initialEmails: Record<string, string> = {};
+    groups.forEach((g) => {
+      initialEmails[g.key] = g.dispatch?.recipient_email || g.email || '';
+    });
+    setMerchantEmails(initialEmails);
+  };
+
+  const toggleMerchantSelection = (key: string) => {
+    setDispatchError(null);
+    setSelectedMerchantKeys((prev) =>
+      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
+    );
+  };
+
+  const handleSendToMerchants = async () => {
+    if (!activeOrder || selectedMerchantKeys.length === 0) return;
+    const token = localStorage.getItem('thyaga_admin_token') || '';
+    if (!token) return;
+
+    const missingEmailGroup = merchantGroups.find(
+      (g) => selectedMerchantKeys.includes(g.key) && !(merchantEmails[g.key] || g.email || '').trim()
+    );
+    if (missingEmailGroup) {
+      setDispatchError(`Please enter a valid email address for ${missingEmailGroup.name}.`);
+      return;
+    }
+
+    const emailsPayload: Record<string, string> = {};
+    selectedMerchantKeys.forEach((key) => {
+      const val = (merchantEmails[key] || '').trim();
+      if (val) emailsPayload[key] = val;
+    });
+
+    setSendingMerchants(true);
+    setDispatchError(null);
+    setDispatchFeedback(null);
+    try {
+      const res = await api.sendAdminOrderToMerchants(token, activeOrder.id, {
+        merchant_keys: selectedMerchantKeys,
+        emails: emailsPayload,
+      });
+
+      if (res.success) {
+        const updatedDispatches = res.data.merchant_dispatches;
+        setActiveOrder((prev) => (prev ? { ...prev, merchant_dispatches: updatedDispatches } : prev));
+        setOrders((prev) =>
+          prev.map((o) => (o.id === activeOrder.id ? { ...o, merchant_dispatches: updatedDispatches } : o))
+        );
+        setSelectedMerchantKeys([]);
+        setDispatchFeedback(res.message);
+        showFeedbackMessage(res.message);
+      }
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Failed to send order to selected merchants.';
+      setDispatchError(message);
+    } finally {
+      setSendingMerchants(false);
+    }
+  };
 
   const fetchOrders = async (page = 1, searchTerm = search) => {
     const token = localStorage.getItem('thyaga_admin_token') || '';
@@ -394,11 +530,31 @@ export default function AdminOrdersPage() {
                             </button>
                           )}
                           <button
-                            onClick={() => setActiveOrder(ord)}
+                            onClick={() => openOrderModal(ord)}
                             className="bg-gray-100 hover:bg-gray-800 hover:text-white text-gray-700 px-2.5 py-1.5 rounded-lg font-bold text-xs transition cursor-pointer flex items-center gap-1"
                           >
                             <Eye className="w-3.5 h-3.5" />
                             <span>Manage</span>
+                            {(() => {
+                              const rowGroups = groupItemsByMerchant(ord);
+                              if (rowGroups.length === 0) return null;
+                              const sentCount = rowGroups.filter((g) => Boolean(g.dispatch)).length;
+                              const allSent = sentCount === rowGroups.length;
+                              return (
+                                <span
+                                  className={`ml-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold leading-none ${
+                                    allSent
+                                      ? 'bg-emerald-100 text-emerald-700'
+                                      : sentCount > 0
+                                      ? 'bg-amber-100 text-amber-700'
+                                      : 'bg-gray-200 text-gray-600'
+                                  }`}
+                                  title={`${sentCount} of ${rowGroups.length} merchant(s) notified`}
+                                >
+                                  {sentCount}/{rowGroups.length}
+                                </span>
+                              );
+                            })()}
                           </button>
                         </div>
                       </td>
@@ -558,27 +714,182 @@ export default function AdminOrdersPage() {
                 </div>
               )}
 
-              {/* One waybill per merchant */}
-              <div className="pt-3 border-t border-gray-100 space-y-2">
-                <h4 className="font-bold text-gray-900 uppercase text-[10px] tracking-wider">
-                  Waybills by Merchant ({merchantGroups.length})
-                </h4>
-                {merchantGroups.map((group) => (
-                  <div key={group.id ?? 'direct'} className="flex items-center justify-between gap-3 p-2 border border-gray-100 rounded-lg">
-                    <div className="min-w-0">
-                      <div className="font-bold text-gray-800 truncate">{group.name}</div>
-                      <div className="text-gray-400 truncate" title={group.items.join(', ')}>{group.items.join(', ')}</div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setWaybillOrder({ id: activeOrder.id, order_number: activeOrder.order_number, merchantId: group.id })}
-                      className="shrink-0 bg-purple-50 hover:bg-[#36135d] hover:text-white text-[#36135d] px-2.5 py-1.5 rounded-lg font-bold transition cursor-pointer flex items-center gap-1 border border-purple-200"
-                    >
-                      <FileText className="w-3.5 h-3.5" />
-                      <span>Waybill</span>
-                    </button>
+              {/* Separated by merchant: tick to send cost-price purchase order, or print waybill */}
+              <div className="pt-3 border-t border-gray-100 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h4 className="font-bold text-gray-900 uppercase text-[10px] tracking-wider">
+                      Merchant-Wise Separation & Dispatch ({merchantGroups.length})
+                    </h4>
+                    <p className="text-[11px] text-gray-500">
+                      Tick merchants below to email separated items & cost prices.
+                    </p>
                   </div>
-                ))}
+                  {selectedMerchantKeys.length > 0 && (
+                    <span className="shrink-0 text-[10px] font-bold bg-purple-100 text-[#36135d] px-2 py-0.5 rounded-full">
+                      {selectedMerchantKeys.length} ticked
+                    </span>
+                  )}
+                </div>
+
+                {merchantGroups.map((group) => {
+                  const isTicked = selectedMerchantKeys.includes(group.key);
+                  const currentEmail = merchantEmails[group.key] ?? '';
+                  return (
+                    <div
+                      key={group.key}
+                      className={`p-3 rounded-xl border transition space-y-2.5 ${
+                        isTicked
+                          ? 'border-[#36135d]/40 bg-purple-50/40'
+                          : 'border-gray-200 bg-white'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <label className="flex items-start gap-2.5 cursor-pointer min-w-0 flex-1">
+                          <input
+                            type="checkbox"
+                            checked={isTicked}
+                            onChange={() => toggleMerchantSelection(group.key)}
+                            aria-label={`Select ${group.name} to send order`}
+                            className="mt-0.5 w-4 h-4 rounded border-gray-300 text-[#36135d] focus:ring-[#36135d] cursor-pointer shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <div className="flex items-center flex-wrap gap-1.5">
+                              <span className="font-bold text-gray-900 text-xs">{group.name}</span>
+                              {group.code && (
+                                <span className="text-[10px] font-semibold text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded">
+                                  {group.code}
+                                </span>
+                              )}
+                              {group.dispatch ? (
+                                <span
+                                  className="inline-flex items-center gap-1 text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-1.5 py-0.5 rounded-full"
+                                  title={`Sent to ${group.dispatch.recipient_email}`}
+                                >
+                                  <CheckCircle2 className="w-3 h-3" />
+                                  Sent · {new Date(group.dispatch.sent_at).toLocaleDateString()}
+                                </span>
+                              ) : (
+                                <span className="text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 px-1.5 py-0.5 rounded-full">
+                                  Not Sent
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </label>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setWaybillOrder({
+                              id: activeOrder.id,
+                              order_number: activeOrder.order_number,
+                              merchantId: group.id,
+                            })
+                          }
+                          className="shrink-0 bg-purple-50 hover:bg-[#36135d] hover:text-white text-[#36135d] px-2.5 py-1.5 rounded-lg font-bold transition cursor-pointer flex items-center gap-1 border border-purple-200 text-[11px]"
+                        >
+                          <FileText className="w-3.5 h-3.5" />
+                          <span>Waybill</span>
+                        </button>
+                      </div>
+
+                      {/* Item & Cost Price Breakdown */}
+                      <div className="bg-white rounded-lg border border-gray-100 divide-y divide-gray-100">
+                        {group.items.map((item, idx) => (
+                          <div key={idx} className="px-2.5 py-1.5 flex items-center justify-between gap-2 text-[11px]">
+                            <div className="min-w-0">
+                              <span className="font-semibold text-gray-800">{item.productName}</span>
+                              {item.sku && (
+                                <span className="ml-1.5 text-[10px] text-gray-400">({item.sku})</span>
+                              )}
+                              <span className="ml-1.5 font-bold text-[#36135d]">×{item.quantity}</span>
+                            </div>
+                            <div className="shrink-0 text-right font-mono text-[11px]">
+                              {item.lineCostTotal !== null && item.unitCost !== null ? (
+                                <span className="text-gray-700 font-semibold">
+                                  Rs. {item.unitCost.toLocaleString('en-LK', { minimumFractionDigits: 2 })} ={' '}
+                                  <span className="text-[#36135d] font-bold">
+                                    Rs. {item.lineCostTotal.toLocaleString('en-LK', { minimumFractionDigits: 2 })}
+                                  </span>
+                                </span>
+                              ) : (
+                                <span className="text-amber-600 font-sans font-semibold">Cost N/A</span>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                        <div className="px-2.5 py-1.5 bg-gray-50 flex items-center justify-between text-[11px] font-bold">
+                          <span className="text-gray-600">
+                            {group.totalUnits} {group.totalUnits === 1 ? 'unit' : 'units'}
+                            {!group.hasAllCosts && (
+                              <span className="ml-1.5 font-normal text-amber-600">(some costs missing)</span>
+                            )}
+                          </span>
+                          <span className="text-[#36135d]">
+                            Cost Subtotal: Rs. {group.costTotal.toLocaleString('en-LK', { minimumFractionDigits: 2 })}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Merchant Email Input */}
+                      <div className="flex items-center gap-2">
+                        <div className="relative flex-1">
+                          <Mail className="w-3.5 h-3.5 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                          <input
+                            type="email"
+                            value={currentEmail}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setDispatchError(null);
+                              setMerchantEmails((prev) => ({ ...prev, [group.key]: val }));
+                            }}
+                            placeholder="Enter merchant email..."
+                            className="w-full pl-8 pr-2.5 py-1.5 text-[11px] bg-white border border-gray-200 rounded-lg focus:outline-none focus:border-[#36135d]"
+                          />
+                        </div>
+                        {group.dispatch && (
+                          <span className="text-[10px] text-gray-500 shrink-0 max-w-[140px] truncate" title={`Last sent to ${group.dispatch.recipient_email}`}>
+                            To: {group.dispatch.recipient_email}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+
+                {dispatchError && (
+                  <div className="text-[11px] font-semibold text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+                    {dispatchError}
+                  </div>
+                )}
+                {dispatchFeedback && (
+                  <div className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">
+                    {dispatchFeedback}
+                  </div>
+                )}
+
+                <div className="flex justify-end pt-1">
+                  <button
+                    type="button"
+                    disabled={selectedMerchantKeys.length === 0 || sendingMerchants}
+                    onClick={handleSendToMerchants}
+                    className="bg-[#36135d] hover:bg-[#4c1c82] disabled:bg-gray-200 disabled:text-gray-400 text-white px-4 py-2 rounded-lg font-bold text-xs transition cursor-pointer disabled:cursor-not-allowed flex items-center gap-1.5 shadow-sm"
+                  >
+                    {sendingMerchants ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Send className="w-3.5 h-3.5" />
+                    )}
+                    <span>
+                      {sendingMerchants
+                        ? 'Sending...'
+                        : selectedMerchantKeys.length > 0
+                        ? `Send to Ticked Merchant${selectedMerchantKeys.length > 1 ? `s (${selectedMerchantKeys.length})` : ''}`
+                        : 'Tick Merchants to Send'}
+                    </span>
+                  </button>
+                </div>
               </div>
             </div>
           </div>

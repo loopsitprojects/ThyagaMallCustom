@@ -6,6 +6,7 @@ import {
   FlashSale,
   FlashSaleItem,
   Order,
+  OrderMerchantDispatch,
   Admin,
   ManagedUser,
   Merchant,
@@ -1329,6 +1330,27 @@ export const api = {
   }> {
     return fetcher(`/admin/orders/${id}/waybills`, {
       headers: { Authorization: `Bearer ${token}` },
+    });
+  },
+
+  async sendAdminOrderToMerchants(
+    token: string,
+    id: number,
+    payload: {
+      merchant_keys: string[];
+      emails?: Record<string, string>;
+    }
+  ): Promise<{
+    success: boolean;
+    message: string;
+    data: {
+      merchant_dispatches: OrderMerchantDispatch[];
+    };
+  }> {
+    return fetcher(`/admin/orders/${id}/send-to-merchants`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify(payload),
     });
   },
 

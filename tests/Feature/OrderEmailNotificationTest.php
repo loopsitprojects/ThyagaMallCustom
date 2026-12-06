@@ -115,7 +115,10 @@ class OrderEmailNotificationTest extends TestCase
         $mail->assertSeeInHtml('Rs.4,940.00');
         $mail->assertSeeInHtml('Free shipping');
         $mail->assertSeeInHtml('Cash on Delivery');
-        $mail->assertSeeInHtml('Wireless SOS Alarm &mdash; Living Styles (Cost: Rs.3,800.00)', false);
+        $mail->assertSeeInHtml('Merchant-wise Order Separation (Cost Prices)');
+        $mail->assertSeeInHtml('Living Styles');
+        $mail->assertSeeInHtml('Merchant Cost Subtotal (1 unit):');
+        $mail->assertSeeInHtml('Rs.3,800.00');
         $mail->assertSeeInHtml('334 T B Jayah Mawatha');
         $mail->assertHasReplyTo('rameez@example.com');
     }

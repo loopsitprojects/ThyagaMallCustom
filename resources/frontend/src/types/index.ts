@@ -268,6 +268,18 @@ export interface OrderNumberSettings {
   next_number: number;
 }
 
+export interface OrderMerchantDispatch {
+  id: number;
+  order_id: number;
+  merchant_id: number | null;
+  merchant_name: string;
+  recipient_email: string;
+  sent_by_admin_id: number | null;
+  sent_at: string;
+  items_count: number;
+  cost_total: number | string;
+}
+
 export interface Order {
   id: number;
   order_number: string;
@@ -291,6 +303,7 @@ export interface Order {
   notes?: string | null;
   created_at: string;
   items?: OrderItem[];
+  merchant_dispatches?: OrderMerchantDispatch[];
 }
 
 export interface CourierTrackingEvent {

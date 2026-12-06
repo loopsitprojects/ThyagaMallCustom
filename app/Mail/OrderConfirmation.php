@@ -32,6 +32,7 @@ class OrderConfirmation extends Mailable
             view: 'emails.order',
             with: [
                 'isStoreCopy' => false,
+                'merchantGroups' => [],
                 'heading' => 'Thank you for your order!',
                 'intro' => "Hi {$this->order->customer_name}, we've received your order and are getting it ready. Here are the details:",
                 'paymentMethodLabel' => NewOrderPlaced::PAYMENT_METHOD_LABELS[$this->order->payment_method] ?? ucfirst($this->order->payment_method),

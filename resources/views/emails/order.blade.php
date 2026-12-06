@@ -1,6 +1,6 @@
 @php
     $money = fn ($amount) => 'Rs.'.number_format((float) $amount, 2);
-    $merchantLines = $isStoreCopy ? $order->items->filter(fn ($item) => $item->product?->merchant || $item->product?->cost_price !== null) : collect();
+    $merchantGroupsList = $isStoreCopy ? ($merchantGroups ?? \App\Services\OrderMerchantSeparator::separate($order)) : [];
     $imageUrl = fn (string $image) => str_starts_with($image, '/') ? rtrim((string) config('app.frontend_url'), '/').$image : $image;
     $isPickup = $order->delivery_method === 'pickup';
 @endphp
@@ -96,14 +96,57 @@
                             </tr>
                         </table>
 
-                        @if ($merchantLines->isNotEmpty())
+                        @if ($isStoreCopy && ! empty($merchantGroupsList))
                             <div style="border-top:1px solid #e7e5ea;padding:16px 0;">
-                                <h3 style="margin:0 0 8px;font-size:14px;font-weight:700;">Merchant info</h3>
-                                <ul style="margin:0;padding-left:20px;font-size:13px;line-height:1.7;">
-                                    @foreach ($merchantLines as $item)
-                                        <li>{{ $item->product_name }} &mdash; {{ $item->product->merchant?->name ?? 'No merchant' }}{{ $item->product->cost_price !== null ? ' (Cost: '.$money($item->product->cost_price).')' : '' }}</li>
-                                    @endforeach
-                                </ul>
+                                <h3 style="margin:0 0 10px;font-size:14px;font-weight:800;color:#36135d;">
+                                    Merchant-wise Order Separation (Cost Prices)
+                                </h3>
+                                @foreach ($merchantGroupsList as $group)
+                                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:12px;border:1px solid #e2deea;border-radius:8px;overflow:hidden;border-collapse:collapse;font-size:12px;">
+                                        <tr style="background:#f5f2fa;">
+                                            <td colspan="4" style="padding:10px 12px;border-bottom:1px solid #e2deea;">
+                                                <strong style="color:#36135d;font-size:13px;">{{ $group['merchant_name'] }}</strong>
+                                                <span style="color:#6b7280;"> ({{ $group['merchant_code'] }})</span>
+                                                @if (! empty($group['merchant_email']) || ! empty($group['merchant_phone']))
+                                                    <br><span style="font-size:11px;color:#6b7280;">
+                                                        {{ collect([$group['merchant_email'], $group['merchant_phone']])->filter()->implode(' • ') }}
+                                                    </span>
+                                                @endif
+                                            </td>
+                                        </tr>
+                                        <tr style="background:#faf9fc;color:#4b5563;font-size:11px;">
+                                            <th align="left" style="padding:7px 12px;border-bottom:1px solid #e7e5ea;">Item</th>
+                                            <th align="center" style="padding:7px 6px;border-bottom:1px solid #e7e5ea;">Qty</th>
+                                            <th align="right" style="padding:7px 8px;border-bottom:1px solid #e7e5ea;white-space:nowrap;">Unit Cost</th>
+                                            <th align="right" style="padding:7px 12px;border-bottom:1px solid #e7e5ea;white-space:nowrap;">Cost Total</th>
+                                        </tr>
+                                        @foreach ($group['items'] as $mItem)
+                                            <tr>
+                                                <td style="padding:8px 12px;border-bottom:1px solid #f0eef5;">
+                                                    {{ $mItem['product_name'] }}
+                                                    @if ($mItem['sku'] !== '')
+                                                        <span style="color:#6b7280;font-size:11px;">(#{{ ltrim($mItem['sku'], '#') }})</span>
+                                                    @endif
+                                                </td>
+                                                <td align="center" style="padding:8px 6px;border-bottom:1px solid #f0eef5;white-space:nowrap;">&times;{{ $mItem['quantity'] }}</td>
+                                                <td align="right" style="padding:8px 8px;border-bottom:1px solid #f0eef5;white-space:nowrap;">
+                                                    {{ $mItem['unit_cost'] !== null ? $money($mItem['unit_cost']) : '—' }}
+                                                </td>
+                                                <td align="right" style="padding:8px 12px;border-bottom:1px solid #f0eef5;font-weight:700;white-space:nowrap;">
+                                                    {{ $mItem['line_cost_total'] !== null ? $money($mItem['line_cost_total']) : '—' }}
+                                                </td>
+                                            </tr>
+                                        @endforeach
+                                        <tr style="background:#faf9fc;">
+                                            <td colspan="3" align="right" style="padding:8px 10px;font-weight:700;color:#374151;">
+                                                Merchant Cost Subtotal ({{ $group['item_count'] }} {{ $group['item_count'] === 1 ? 'unit' : 'units' }}):
+                                            </td>
+                                            <td align="right" style="padding:8px 12px;font-weight:800;color:#36135d;white-space:nowrap;">
+                                                {{ $money($group['cost_subtotal']) }}
+                                            </td>
+                                        </tr>
+                                    </table>
+                                @endforeach
                             </div>
                         @endif
 

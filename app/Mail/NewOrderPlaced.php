@@ -3,6 +3,7 @@
 namespace App\Mail;
 
 use App\Models\Order;
+use App\Services\OrderMerchantSeparator;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Address;
 use Illuminate\Mail\Mailables\Content;
@@ -43,6 +44,7 @@ class NewOrderPlaced extends Mailable
             view: 'emails.order',
             with: [
                 'isStoreCopy' => true,
+                'merchantGroups' => OrderMerchantSeparator::separate($this->order),
                 'heading' => "New order: #{$this->order->order_number}",
                 'intro' => "You've received a new order from {$this->order->customer_name}:",
                 'paymentMethodLabel' => self::PAYMENT_METHOD_LABELS[$this->order->payment_method] ?? ucfirst($this->order->payment_method),

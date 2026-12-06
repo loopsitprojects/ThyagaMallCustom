@@ -3,17 +3,22 @@
 namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Mail\MerchantOrderDispatch;
 use App\Models\ActivityLog;
 use App\Models\Order;
+use App\Models\OrderMerchantDispatch;
+use App\Services\OrderMerchantSeparator;
 use App\Services\StorePickupSettings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Validation\ValidationException;
 
 class AdminOrderController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $query = Order::with(['items.product.merchant'])->latest();
+        $query = Order::with(['items.product.merchant', 'merchantDispatches'])->latest();
 
         if ($status = $request->query('status')) {
             $query->where('order_status', $status);
@@ -44,7 +49,7 @@ class AdminOrderController extends Controller
 
     public function show(int $id): JsonResponse
     {
-        $order = Order::with(['items.product.images', 'items.product.merchant'])->findOrFail($id);
+        $order = Order::with(['items.product.images', 'items.product.merchant', 'merchantDispatches'])->findOrFail($id);
 
         return response()->json([
             'success' => true,
@@ -91,6 +96,109 @@ class AdminOrderController extends Controller
         return response()->json([
             'success' => true,
             'data' => $data,
+        ]);
+    }
+
+    /**
+     * Email separated merchant order breakdowns (with cost prices) to the selected merchants.
+     */
+    public function sendToMerchants(Request $request, int $id): JsonResponse
+    {
+        $validated = $request->validate([
+            'merchant_keys' => 'required|array|min:1',
+            'merchant_keys.*' => 'required|string|max:40',
+            'emails' => 'sometimes|array',
+            'emails.*' => 'nullable|email|max:255',
+        ]);
+
+        $order = Order::with(['items.product.merchant', 'merchantDispatches'])->findOrFail($id);
+        $groups = collect(OrderMerchantSeparator::separate($order))
+            ->keyBy(fn (array $group): string => $group['merchant_id'] === null ? 'direct' : (string) $group['merchant_id']);
+
+        $emailOverrides = $validated['emails'] ?? [];
+        $targets = [];
+
+        foreach (array_unique($validated['merchant_keys']) as $key) {
+            $normalizedKey = $key === '0' ? 'direct' : (string) $key;
+            $group = $groups->get($normalizedKey);
+
+            if (! $group) {
+                throw ValidationException::withMessages([
+                    'merchant_keys' => ['One or more selected merchants do not have items on this order.'],
+                ]);
+            }
+
+            $email = trim((string) ($emailOverrides[$normalizedKey] ?? $group['merchant_email'] ?? ''));
+            if ($email === '' || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                throw ValidationException::withMessages([
+                    'emails' => ["Please enter a valid email address for {$group['merchant_name']} before sending."],
+                ]);
+            }
+
+            $targets[$normalizedKey] = [
+                'group' => $group,
+                'email' => strtolower($email),
+            ];
+        }
+
+        $admin = $request->user();
+        $sentNames = [];
+
+        foreach ($targets as $target) {
+            $group = $target['group'];
+            $recipientEmail = $target['email'];
+
+            Mail::to($recipientEmail)->send(new MerchantOrderDispatch($order, $group));
+
+            $merchantId = $group['merchant_id'];
+            $attributes = [
+                'merchant_name' => $group['merchant_name'],
+                'recipient_email' => $recipientEmail,
+                'sent_by_admin_id' => $admin?->id,
+                'sent_at' => now(),
+                'items_count' => $group['item_count'],
+                'cost_total' => $group['cost_subtotal'],
+            ];
+
+            if ($merchantId === null) {
+                $existing = OrderMerchantDispatch::where('order_id', $order->id)
+                    ->whereNull('merchant_id')
+                    ->first();
+                if ($existing) {
+                    $existing->update($attributes);
+                } else {
+                    OrderMerchantDispatch::create(array_merge([
+                        'order_id' => $order->id,
+                        'merchant_id' => null,
+                    ], $attributes));
+                }
+            } else {
+                OrderMerchantDispatch::updateOrCreate([
+                    'order_id' => $order->id,
+                    'merchant_id' => $merchantId,
+                ], $attributes);
+            }
+
+            $sentNames[] = $group['merchant_name'];
+        }
+
+        $order->load('merchantDispatches');
+
+        ActivityLog::record(
+            'SEND_ORDER_TO_MERCHANT',
+            "Sent separated Order #{$order->order_number} (cost prices) to: ".implode(', ', $sentNames),
+            'Order',
+            $order->id,
+            $admin,
+            $request
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Sent merchant order breakdown to: '.implode(', ', $sentNames),
+            'data' => [
+                'merchant_dispatches' => $order->merchantDispatches,
+            ],
         ]);
     }
 
