@@ -30,7 +30,13 @@ import {
   MapPin,
 } from 'lucide-react';
 import { ThyagaVoucherDetails, ThyagaRedemption, StorePickup } from '@/types';
-import { type DeliveryMethod } from '@/utils/shipping';
+import {
+  COLOMBO_1_TO_15_ZONES,
+  STANDARD_SHIPPING_FEE,
+  calculateShippingFee,
+  isColombo1To15,
+  type DeliveryMethod,
+} from '@/utils/shipping';
 
 // The verified Thyāga voucher hold for this browser tab, so a page refresh keeps the discount.
 const VOUCHER_HOLD_STORAGE_KEY = 'thyaga_voucher_hold';
@@ -62,7 +68,6 @@ export default function CheckoutPage() {
   const {
     items,
     subtotal,
-    shippingFee,
     appliedVoucher,
     voucherDiscount,
     applyVoucherCode,
@@ -71,6 +76,7 @@ export default function CheckoutPage() {
   } = useCart();
 
   const [deliveryMethod, setDeliveryMethod] = useState<DeliveryMethod>('delivery');
+  const [deliveryZoneType, setDeliveryZoneType] = useState<'colombo_1_15' | 'other'>('colombo_1_15');
   // The pickup store set in Admin → Store Pickup; null hides the option.
   const [storePickup, setStorePickup] = useState<StorePickup | null>(null);
   const isPickup = deliveryMethod === 'pickup' && storePickup !== null;
@@ -86,19 +92,32 @@ export default function CheckoutPage() {
       cancelled = true;
     };
   }, []);
-  // Store pickup has no delivery charge (the server applies the same rule).
-  const orderShippingFee = isPickup ? 0 : shippingFee;
 
   const [formData, setFormData] = useState({
     customer_name: '',
     customer_email: '',
     customer_phone: '',
     shipping_address: '',
-    shipping_city: 'Colombo',
-    shipping_postal_code: '',
+    shipping_city: 'Colombo 05',
+    shipping_postal_code: '00500',
     payment_method: 'cod',
     notes: '',
   });
+
+  // Delivery fee (Colombo 1–15 is free from Rs. 2,999; outside Colombo 1–15 or under Rs. 2,999 is Rs. 350; pickup is free).
+  const homeDeliveryFee = calculateShippingFee({
+    subtotal,
+    deliveryMethod: 'delivery',
+    shippingCity: formData.shipping_city,
+    shippingPostalCode: formData.shipping_postal_code,
+  });
+  const orderShippingFee = calculateShippingFee({
+    subtotal,
+    deliveryMethod: isPickup ? 'pickup' : 'delivery',
+    shippingCity: formData.shipping_city,
+    shippingPostalCode: formData.shipping_postal_code,
+  });
+  const qualifiesColomboFree = isColombo1To15(formData.shipping_city, formData.shipping_postal_code);
 
   useEffect(() => {
     if (user) {
@@ -552,7 +571,10 @@ export default function CheckoutPage() {
                     value: 'delivery',
                     icon: Truck,
                     title: 'Home Delivery',
-                    detail: shippingFee === 0 ? 'Free islandwide delivery' : `Islandwide courier · Rs. ${shippingFee.toLocaleString()}`,
+                    detail:
+                      homeDeliveryFee === 0
+                        ? 'Free delivery (Colombo 1–15)'
+                        : `Islandwide courier · Rs. ${homeDeliveryFee.toLocaleString()}`,
                   },
                   {
                     value: 'pickup',
@@ -623,29 +645,122 @@ export default function CheckoutPage() {
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-3">
               <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">City / Region *</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Colombo, Kandy, Galle"
-                  value={formData.shipping_city}
-                  onChange={(e) => setFormData({ ...formData, shipping_city: e.target.value })}
-                  className="w-full px-3 py-2 text-xs border border-gray-300 rounded-lg focus:outline-hidden focus:border-[#36135d]"
-                />
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                  <label className="block text-xs font-semibold text-gray-700">Delivery Area *</label>
+                  <span className="text-[11px] font-semibold text-emerald-700">
+                    Free over Rs. 2,999 in Colombo 1–15
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDeliveryZoneType('colombo_1_15');
+                      const matched = COLOMBO_1_TO_15_ZONES.find(
+                        (z) => z.city.toLowerCase() === formData.shipping_city.trim().toLowerCase()
+                      );
+                      const zone = matched ?? COLOMBO_1_TO_15_ZONES[4];
+                      setFormData({
+                        ...formData,
+                        shipping_city: zone.city,
+                        shipping_postal_code: zone.postalCode,
+                      });
+                    }}
+                    className={`px-3 py-2 rounded-lg border text-xs font-bold transition cursor-pointer ${
+                      deliveryZoneType === 'colombo_1_15'
+                        ? 'border-[#36135d] bg-purple-50 text-[#36135d]'
+                        : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300'
+                    }`}
+                  >
+                    Colombo 01 – 15
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDeliveryZoneType('other');
+                      const isPresetColombo = COLOMBO_1_TO_15_ZONES.some(
+                        (z) => z.city.toLowerCase() === formData.shipping_city.trim().toLowerCase()
+                      );
+                      setFormData({
+                        ...formData,
+                        shipping_city: isPresetColombo ? '' : formData.shipping_city,
+                        shipping_postal_code: isPresetColombo ? '' : formData.shipping_postal_code,
+                      });
+                    }}
+                    className={`px-3 py-2 rounded-lg border text-xs font-bold transition cursor-pointer ${
+                      deliveryZoneType === 'other'
+                        ? 'border-[#36135d] bg-purple-50 text-[#36135d]'
+                        : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300'
+                    }`}
+                  >
+                    Outside Colombo 1–15
+                  </button>
+                </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">Postal Code (Optional)</label>
-                <input
-                  type="text"
-                  placeholder="e.g. 00500"
-                  value={formData.shipping_postal_code}
-                  onChange={(e) => setFormData({ ...formData, shipping_postal_code: e.target.value })}
-                  className="w-full px-3 py-2 text-xs border border-gray-300 rounded-lg focus:outline-hidden focus:border-[#36135d]"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  {deliveryZoneType === 'colombo_1_15' ? (
+                    <>
+                      <label className="block text-xs font-semibold text-gray-700 mb-1">Colombo Zone (01–15) *</label>
+                      <select
+                        required
+                        value={
+                          COLOMBO_1_TO_15_ZONES.find(
+                            (z) => z.city.toLowerCase() === formData.shipping_city.trim().toLowerCase()
+                          )?.city || 'Colombo 05'
+                        }
+                        onChange={(e) => {
+                          const selected = COLOMBO_1_TO_15_ZONES.find((z) => z.city === e.target.value);
+                          setFormData({
+                            ...formData,
+                            shipping_city: e.target.value,
+                            shipping_postal_code: selected?.postalCode ?? formData.shipping_postal_code,
+                          });
+                        }}
+                        className="w-full px-3 py-2 text-xs border border-gray-300 rounded-lg focus:outline-hidden focus:border-[#36135d] bg-white"
+                      >
+                        {COLOMBO_1_TO_15_ZONES.map((zone) => (
+                          <option key={zone.postalCode} value={zone.city}>
+                            {zone.city} — {zone.area} ({zone.postalCode})
+                          </option>
+                        ))}
+                      </select>
+                    </>
+                  ) : (
+                    <>
+                      <label className="block text-xs font-semibold text-gray-700 mb-1">City / Region *</label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="e.g. Nugegoda, Kandy, Galle"
+                        value={formData.shipping_city}
+                        onChange={(e) => setFormData({ ...formData, shipping_city: e.target.value })}
+                        className="w-full px-3 py-2 text-xs border border-gray-300 rounded-lg focus:outline-hidden focus:border-[#36135d]"
+                      />
+                    </>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">Postal Code (Optional)</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. 00500"
+                    value={formData.shipping_postal_code}
+                    onChange={(e) => setFormData({ ...formData, shipping_postal_code: e.target.value })}
+                    className="w-full px-3 py-2 text-xs border border-gray-300 rounded-lg focus:outline-hidden focus:border-[#36135d]"
+                  />
+                </div>
               </div>
+
+              {!qualifiesColomboFree && subtotal >= 2999 && (
+                <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                  Free shipping on orders over Rs. 2,999 applies only within <strong>Colombo 1–15</strong>. Standard islandwide courier fee of <strong>Rs. {STANDARD_SHIPPING_FEE}</strong> applies for other areas.
+                </p>
+              )}
             </div>
             </>
             )}

@@ -3,7 +3,6 @@
 import React from 'react';
 import { useFlashSale } from '@/context/FlashSaleContext';
 import HeroBanner from '@/components/home/HeroBanner';
-import QuickCategoryIcons from '@/components/home/QuickCategoryIcons';
 import FlashSaleSection from '@/components/home/FlashSaleSection';
 import TrendingSection from '@/components/home/TrendingSection';
 import CategoryTiles from '@/components/home/CategoryTiles';
@@ -24,11 +23,6 @@ export default function HomePage() {
 
       {/* Delivery, authenticity, returns, payment & support promises, right under the banner */}
       <AppDownloadAndTrust />
-
-      {/* 2. Quick category shortcuts (homepage categories from Admin → Categories) */}
-      <Reveal>
-        <QuickCategoryIcons />
-      </Reveal>
 
       {/* 3. ⚡ Flash Deals Section with Real-Time Countdown & Sold Bars (Strictly hidden when turned off in Admin) */}
       {isActive && flashSale && (

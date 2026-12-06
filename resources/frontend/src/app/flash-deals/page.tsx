@@ -163,7 +163,7 @@ export default function FlashDealsPage() {
           <span className="w-7 h-7 sm:w-auto sm:h-auto rounded-lg bg-emerald-50 sm:bg-transparent flex items-center justify-center shrink-0">
             <Truck className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-600" />
           </span>
-          <span className="font-medium">Free Shipping Over Rs. 2,999</span>
+          <span className="font-medium">Free Shipping Over Rs. 2,999 (Colombo 1–15)</span>
         </div>
         <div className="flex items-center gap-2 text-gray-700">
           <span className="w-7 h-7 sm:w-auto sm:h-auto rounded-lg bg-blue-50 sm:bg-transparent flex items-center justify-center shrink-0">

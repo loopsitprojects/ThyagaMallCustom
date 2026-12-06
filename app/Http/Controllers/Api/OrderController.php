@@ -12,6 +12,7 @@ use App\Models\ThyagaVoucherHold;
 use App\Models\User;
 use App\Models\Voucher;
 use App\Services\OrderNumberSettings;
+use App\Services\ShippingCalculator;
 use App\Services\StorePickupSettings;
 use App\Services\ThyagaVoucherService;
 use App\Services\WebxpayService;
@@ -99,8 +100,13 @@ class OrderController extends Controller
                 $product->decrement('stock_quantity', $item['quantity']);
             }
 
-            // Shipping fee: none for store pickup, otherwise FREE if order over Rs. 2,999
-            $shippingFee = ($isPickup || $subtotal >= 2999) ? 0.00 : 350.00;
+            // Shipping fee: free for store pickup or orders of Rs. 2,999+ within Colombo 1–15
+            $shippingFee = ShippingCalculator::calculate(
+                $subtotal,
+                $isPickup,
+                $validated['shipping_city'] ?? null,
+                $validated['shipping_postal_code'] ?? null,
+            );
 
             // Calculate voucher discount (Thyāga API or local DB)
             $discount = 0.00;

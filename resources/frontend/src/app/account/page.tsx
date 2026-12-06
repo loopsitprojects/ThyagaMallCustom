@@ -188,7 +188,7 @@ export default function AccountPage() {
               Thyaga Perks &amp; Rewards
             </h3>
             <p className="text-xs text-gray-600 leading-relaxed mb-4">
-              Enjoy free islandwide delivery on orders over Rs. 2,999 and exclusive redeemable vouchers across all catalog categories.
+              Enjoy free delivery within Colombo 1–15 on orders over Rs. 2,999 and exclusive redeemable vouchers across all catalog categories.
             </p>
             {hasFlashDeals ? (
               <Link

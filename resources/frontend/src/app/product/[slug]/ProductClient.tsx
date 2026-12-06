@@ -356,7 +356,7 @@ export default function ProductClient() {
             <div className="p-2 bg-gray-50 rounded-lg">
               <Truck className="w-4 h-4 text-emerald-600 mx-auto mb-1" />
               <span className="text-[10px] font-bold text-gray-700 block">Free Shipping</span>
-              <span className="text-[9px] text-gray-400">Over Rs. 2,999</span>
+              <span className="text-[9px] text-gray-400">Colombo 1–15 &gt; Rs. 2,999</span>
             </div>
             <div className="p-2 bg-gray-50 rounded-lg">
               <ShieldCheck className="w-4 h-4 text-blue-600 mx-auto mb-1" />

@@ -42,7 +42,7 @@ class WebxpayCallbackTest extends TestCase
         ]);
         $this->postJson('/api/orders', [
             'customer_name' => 'Nimali Silva', 'customer_email' => 'nimali@example.com', 'customer_phone' => '0771234567',
-            'shipping_address' => '12 Galle Road', 'shipping_city' => 'Colombo',
+            'shipping_address' => '12 Galle Road', 'shipping_city' => 'Colombo 03', 'shipping_postal_code' => '00300',
             'items' => [['product_id' => $product->id, 'quantity' => 1]], 'payment_method' => 'webxpay',
         ])->assertCreated();
 

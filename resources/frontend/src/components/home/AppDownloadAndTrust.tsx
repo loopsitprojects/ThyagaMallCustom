@@ -12,7 +12,7 @@ import {
 const TRUST_BADGES = [
   {
     icon: Truck,
-    title: 'Free Islandwide Shipping',
+    title: 'Free Colombo 1–15 Shipping',
     subtitle: 'Orders over Rs. 2,999',
   },
   {

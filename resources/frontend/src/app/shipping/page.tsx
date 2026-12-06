@@ -30,11 +30,11 @@ export default function ShippingPage() {
         <div className="grid sm:grid-cols-2 gap-3">
           <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
             <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">Free delivery</p>
-            <p className="mt-1 text-gray-800">On orders of {rupees(FREE_SHIPPING_THRESHOLD)} or more</p>
+            <p className="mt-1 text-gray-800">On orders of {rupees(FREE_SHIPPING_THRESHOLD)} or more within Colombo 1–15</p>
           </div>
           <div className="rounded-xl border border-gray-200 bg-gray-50 p-4">
             <p className="text-xs font-bold uppercase tracking-wider text-gray-500">Standard delivery</p>
-            <p className="mt-1 text-gray-800">{rupees(STANDARD_SHIPPING_FEE)} on orders below {rupees(FREE_SHIPPING_THRESHOLD)}</p>
+            <p className="mt-1 text-gray-800">{rupees(STANDARD_SHIPPING_FEE)} on orders below {rupees(FREE_SHIPPING_THRESHOLD)} or outside Colombo 1–15</p>
           </div>
         </div>
         <p>The exact delivery charge for your order is always shown at checkout before you pay.</p>

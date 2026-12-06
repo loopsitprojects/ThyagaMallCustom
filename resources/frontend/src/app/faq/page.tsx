@@ -30,7 +30,7 @@ const FAQ_LIST: FAQItem[] = [
     icon: Truck,
     question: 'How much does delivery cost?',
     answer:
-      'Delivery charges are calculated at checkout based on your location. Delivery within the Colombo region is Rs. 400, while outstation delivery is Rs. 500. Orders above Rs. 2,999 qualify for free delivery within the Colombo region.',
+      'Delivery charges are calculated at checkout. Standard islandwide delivery is Rs. 350. Orders of Rs. 2,999 or more within Colombo 1–15 qualify for free delivery.',
   },
   {
     id: 'islandwide-delivery',

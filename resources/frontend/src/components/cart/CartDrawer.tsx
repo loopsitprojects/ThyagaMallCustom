@@ -56,12 +56,12 @@ export default function CartDrawer() {
               <Truck className="w-4 h-4 text-[#a7144c]" />
               {freeShippingRemaining > 0 ? (
                 <span>
-                  Add <strong className="text-[#a7144c]">Rs. {freeShippingRemaining.toLocaleString()}</strong> more to get <strong>FREE SHIPPING!</strong>
+                  Add <strong className="text-[#a7144c]">Rs. {freeShippingRemaining.toLocaleString()}</strong> more for <strong>FREE delivery (Colombo 1–15)!</strong>
                 </span>
               ) : (
                 <span className="text-emerald-700 font-bold flex items-center gap-1">
                   <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                  Congratulations! You unlocked FREE SHIPPING!
+                  Unlocked FREE delivery in Colombo 1–15!
                 </span>
               )}
             </div>
@@ -190,7 +190,7 @@ export default function CartDrawer() {
                 <div className="flex justify-between">
                   <span>Shipping Fee</span>
                   {shippingFee === 0 ? (
-                    <span className="font-bold text-emerald-600 uppercase">FREE</span>
+                    <span className="font-bold text-emerald-600 uppercase">Free (Colombo 1–15)</span>
                   ) : (
                     <span className="font-semibold text-gray-800">
                       Rs. {shippingFee.toLocaleString('en-US', { minimumFractionDigits: 2 })}

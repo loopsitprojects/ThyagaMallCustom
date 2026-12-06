@@ -8,4 +8,4 @@
 :HL["/thyaga/_next/static/css/ab8164a49564611f.css","style"]
 2:[["children",{"s":"__PAGE__","h":160}]]
 1:[["children",{"s":"wishlist","h":96,"c":"$Q2"}]]
-0:{"b":"lLakiTg12TXebNCQAvV5R","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"FJ2WyRh5WfIIQjpTsnPUc","t":{"t":{"s":"","h":80,"c":"$Q1"}}}

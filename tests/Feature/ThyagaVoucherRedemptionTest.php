@@ -77,7 +77,7 @@ class ThyagaVoucherRedemptionTest extends TestCase
     {
         return [
             'customer_name' => 'Nimali Silva', 'customer_email' => 'nimali@example.com', 'customer_phone' => '0771234567',
-            'shipping_address' => '12 Galle Road', 'shipping_city' => 'Colombo',
+            'shipping_address' => '12 Galle Road', 'shipping_city' => 'Colombo 03', 'shipping_postal_code' => '00300',
             'items' => [['product_id' => $product->id, 'quantity' => 1]],
             'voucher_code' => '09297673ZW',
             'voucher_redemption_id' => $redemptionId,
