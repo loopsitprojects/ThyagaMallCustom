@@ -116,20 +116,16 @@ export default function ProductCard({ product, flashPrice }: ProductCardProps) {
               {product.name}
             </h3>
 
-            {/* Rating from approved customer reviews (fixed height keeps cards aligned) */}
-            <div className="flex items-center gap-1.5 mb-2.5 h-4">
-              {product.reviews_count > 0 ? (
-                <>
-                  <div className="flex items-center text-amber-500">
-                    <Star className="w-3.5 h-3.5 fill-current" />
-                    <span className="text-xs font-bold text-gray-800 ml-1">{Number(product.rating_avg).toFixed(1)}</span>
-                  </div>
-                  <span className="text-[11px] text-gray-400">({product.reviews_count})</span>
-                </>
-              ) : (
-                <span className="text-[11px] text-gray-400">No reviews yet</span>
-              )}
-            </div>
+            {/* Rating from approved customer reviews */}
+            {product.reviews_count > 0 && (
+              <div className="flex items-center gap-1.5 mb-2.5 h-4">
+                <div className="flex items-center text-amber-500">
+                  <Star className="w-3.5 h-3.5 fill-current" />
+                  <span className="text-xs font-bold text-gray-800 ml-1">{Number(product.rating_avg).toFixed(1)}</span>
+                </div>
+                <span className="text-[11px] text-gray-400">({product.reviews_count})</span>
+              </div>
+            )}
           </div>
 
           {/* Pricing & Add to Cart */}

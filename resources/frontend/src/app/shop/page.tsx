@@ -4,7 +4,7 @@ import Link from 'next/link';
 import React, { useEffect, useMemo, useState, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { api } from '@/services/api';
-import { Category, Product } from '@/types';
+import { Brand, Category, Product } from '@/types';
 import { useCategories } from '@/hooks/useCategories';
 import ProductCard from '@/components/product/ProductCard';
 import { Filter, SlidersHorizontal, ChevronLeft, ChevronRight, Loader2, Sparkles, Check } from 'lucide-react';
@@ -14,6 +14,7 @@ function ShopContent() {
   const router = useRouter();
 
   const currentCategory = searchParams.get('category') || '';
+  const currentBrand = searchParams.get('brand') || '';
   const currentSearch = searchParams.get('search') || '';
   const currentSort = searchParams.get('sort') || 'newest';
   const currentPage = Math.max(1, parseInt(searchParams.get('page') || '1', 10) || 1);
@@ -21,6 +22,7 @@ function ShopContent() {
   const currentMaxPrice = searchParams.get('max_price') || '';
 
   const [products, setProducts] = useState<Product[]>([]);
+  const [brands, setBrands] = useState<Brand[]>([]);
   const { categories } = useCategories();
   // Parents followed by their sub-categories (any depth), for the indented filter list.
   const flatCategories = useMemo(() => {
@@ -35,6 +37,7 @@ function ShopContent() {
     return rows;
   }, [categories]);
   const activeCategory = flatCategories.find((row) => row.category.slug === currentCategory)?.category;
+  const activeBrand = brands.find((b) => b.slug === currentBrand);
   const [pagination, setPagination] = useState({ current_page: 1, last_page: 1, total: 0 });
   const [isLoading, setIsLoading] = useState(true);
 
@@ -48,11 +51,24 @@ function ShopContent() {
   }, [currentMinPrice, currentMaxPrice]);
 
   useEffect(() => {
+    api.getBrands()
+      .then((res) => {
+        if (res.success && Array.isArray(res.data)) {
+          setBrands(res.data);
+        }
+      })
+      .catch(() => {
+        // Ignore transient brand list failure
+      });
+  }, []);
+
+  useEffect(() => {
     async function fetchCatalog() {
       setIsLoading(true);
       try {
         const res = await api.getProducts({
           category: currentCategory || undefined,
+          brand: currentBrand || undefined,
           search: currentSearch || undefined,
           sort: currentSort,
           page: currentPage,
@@ -73,7 +89,7 @@ function ShopContent() {
     }
 
     fetchCatalog();
-  }, [currentCategory, currentSearch, currentSort, currentPage, currentMinPrice, currentMaxPrice]);
+  }, [currentCategory, currentBrand, currentSearch, currentSort, currentPage, currentMinPrice, currentMaxPrice]);
 
   const updateFilters = (newParams: Record<string, string>) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -111,12 +127,20 @@ function ShopContent() {
             <Link href="/" className="hover:text-[#36135d]">Home</Link>
             <ChevronRight className="w-3 h-3" />
             <span className="font-semibold text-gray-800">
-              {currentCategory ? `Category: ${activeCategory?.name || currentCategory}` : currentSearch ? `Search: "${currentSearch}"` : 'All Products'}
+              {currentCategory
+                ? `Category: ${activeCategory?.name || currentCategory}`
+                : currentBrand
+                ? `Brand: ${activeBrand?.name || currentBrand}`
+                : currentSearch
+                ? `Search: "${currentSearch}"`
+                : 'All Products'}
             </span>
           </div>
           <h1 className="text-xl font-black text-gray-900">
             {currentCategory
               ? activeCategory?.name || currentCategory
+              : currentBrand
+              ? activeBrand?.name || currentBrand
               : currentSearch
               ? `Results for "${currentSearch}"`
               : 'Thyaga Mall Catalog'}
@@ -137,7 +161,7 @@ function ShopContent() {
                 <SlidersHorizontal className="w-4 h-4 text-[#36135d]" />
                 <span>Filters</span>
               </div>
-              {(currentCategory || minPrice || maxPrice || currentSearch) && (
+              {(currentCategory || currentBrand || minPrice || maxPrice || currentSearch) && (
                 <button
                   onClick={clearAllFilters}
                   className="text-xs font-bold text-red-600 hover:underline cursor-pointer"
@@ -179,6 +203,47 @@ function ShopContent() {
                 ))}
               </div>
             </div>
+
+            {/* Brand Filter */}
+            {brands.length > 0 && (
+              <div className="mb-5 pt-4 border-t border-gray-100">
+                <h4 className="text-xs font-bold text-gray-900 uppercase tracking-wider mb-2">
+                  Brands
+                </h4>
+                <div className="space-y-1 max-h-52 overflow-y-auto pr-1">
+                  <button
+                    type="button"
+                    onClick={() => updateFilters({ brand: '' })}
+                    className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer flex justify-between items-center ${
+                      !currentBrand ? 'bg-purple-50 text-[#36135d] font-bold' : 'text-gray-600 hover:bg-gray-50'
+                    }`}
+                  >
+                    <span>All Brands</span>
+                  </button>
+
+                  {brands.map((brand) => {
+                    const isSelected = currentBrand === brand.slug;
+                    return (
+                      <button
+                        key={brand.id}
+                        type="button"
+                        onClick={() => updateFilters({ brand: isSelected ? '' : brand.slug })}
+                        className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs transition cursor-pointer flex justify-between items-center ${
+                          isSelected
+                            ? 'bg-purple-50 text-[#36135d] font-bold'
+                            : 'font-medium text-gray-700 hover:bg-gray-50'
+                        }`}
+                      >
+                        <span className="truncate">{brand.name}</span>
+                        <span className="text-[10px] text-gray-400 shrink-0 ml-2">
+                          {brand.products_count || ''}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             {/* Price Filter */}
             <div className="pt-4 border-t border-gray-100">

@@ -800,6 +800,7 @@ export const api = {
     voucher_owner_name?: string;
     voucher_amount?: number;
     payment_method: string;
+    transfer_reference?: string;
     notes?: string;
   }): Promise<{
     success: boolean;
@@ -824,6 +825,20 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(orderData),
     });
+  },
+
+  async getBankTransferDetails(): Promise<{
+    success: boolean;
+    data: {
+      bank_name: string;
+      account_name: string;
+      account_number: string;
+      branch: string;
+      whatsapp: string;
+      email: string;
+    };
+  }> {
+    return fetcher('/payment/bank-details');
   },
 
   async getOrder(orderNumber: string, proof: { key?: string; contact?: string } = {}): Promise<{ success: boolean; data: Order }> {

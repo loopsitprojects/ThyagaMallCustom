@@ -80,7 +80,11 @@ export default function Footer() {
               />
             </div>
 
-            <p className="text-[15px] font-bold text-white tracking-wide pt-0.5">
+            <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-purple-200/95">
+              Mall by Thyaga
+            </p>
+
+            <p className="text-[15px] font-bold text-white tracking-wide">
               Shop More. Live Better.
             </p>
 
@@ -296,20 +300,8 @@ export default function Footer() {
               <div className="bg-white rounded-lg px-2 py-1.5 flex items-center justify-center h-9 shadow-sm hover:shadow-md transition-all hover:-translate-y-0.5 group" title="Mastercard">
                 <img src={getAssetUrl('/payments/mastercard.svg')} alt="Mastercard" className="max-h-6 max-w-full object-contain group-hover:scale-105 transition-transform" />
               </div>
-              <div className="bg-white rounded-lg px-2 py-1.5 flex items-center justify-center h-9 shadow-sm hover:shadow-md transition-all hover:-translate-y-0.5 group" title="American Express">
-                <img src={getAssetUrl('/payments/amex.svg')} alt="AMEX" className="max-h-5 max-w-full object-contain group-hover:scale-105 transition-transform" />
-              </div>
-              <div className="bg-white rounded-lg px-2 py-1.5 flex items-center justify-center h-9 shadow-sm hover:shadow-md transition-all hover:-translate-y-0.5 group" title="Koko Buy Now Pay Later">
-                <img src={getAssetUrl('/payments/koko.png')} alt="Koko" className="max-h-5 max-w-full object-contain group-hover:scale-105 transition-transform" />
-              </div>
-              <div className="bg-white rounded-lg px-2 py-1.5 flex items-center justify-center h-9 shadow-sm hover:shadow-md transition-all hover:-translate-y-0.5 group" title="FriMi Digital Banking">
-                <img src={getAssetUrl('/payments/frimi.png')} alt="FriMi" className="max-h-5 max-w-full object-contain group-hover:scale-105 transition-transform" />
-              </div>
-              <div className="bg-white rounded-lg px-2 py-1.5 flex items-center justify-center h-9 shadow-sm hover:shadow-md transition-all hover:-translate-y-0.5 group" title="Dialog Genie">
-                <img src={getAssetUrl('/payments/genie.svg')} alt="Genie" className="max-h-5 max-w-full object-contain group-hover:scale-105 transition-transform" />
-              </div>
-              <div className="bg-white rounded-lg px-2 py-1.5 flex items-center justify-center h-9 shadow-sm hover:shadow-md transition-all hover:-translate-y-0.5 group" title="Bank Transfer">
-                <img src={getAssetUrl('/payments/bank-transfer.svg')} alt="Bank Transfer" className="max-h-6 max-w-full object-contain group-hover:scale-105 transition-transform" />
+              <div className="bg-white rounded-lg px-2 py-1.5 flex items-center justify-center h-9 shadow-sm hover:shadow-md transition-all hover:-translate-y-0.5 group" title="Cash / Bank Transfer">
+                <img src={getAssetUrl('/payments/bank-transfer.svg')} alt="Cash / Bank Transfer" className="max-h-6 max-w-full object-contain group-hover:scale-105 transition-transform" />
               </div>
               <div className="bg-white rounded-lg px-2 py-1.5 flex items-center justify-center h-9 shadow-sm hover:shadow-md transition-all hover:-translate-y-0.5 group" title="Cash on Delivery (COD)">
                 <img src={getAssetUrl('/payments/cod.svg')} alt="Cash on Delivery" className="max-h-6 max-w-full object-contain group-hover:scale-105 transition-transform" />

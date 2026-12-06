@@ -119,6 +119,7 @@ Route::get('/home-sections/{section}', [HomeSectionController::class, 'show'])->
 Route::get('/hero-banner', [HeroSlideController::class, 'banner']);
 Route::get('/onboarding-ad', [OnboardingAdController::class, 'show']);
 Route::get('/store-pickup', [StorePickupController::class, 'show']);
+Route::get('/payment/bank-details', [OrderController::class, 'bankTransferDetails']);
 
 Route::post('/vouchers/apply', [VoucherController::class, 'apply'])->middleware('throttle:20,1');
 

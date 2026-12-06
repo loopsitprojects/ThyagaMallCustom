@@ -17,6 +17,7 @@ class NewOrderPlaced extends Mailable
         'cod' => 'Cash on Delivery',
         'card' => 'Pay Online - Cards & Mobile Wallets',
         'webxpay' => 'Pay Online - Cards & Mobile Wallets',
+        'cash_transfer' => 'Cash / Bank Transfer (Mention Product)',
         'voucher' => 'Thyāga Voucher',
         'voucher_cod' => 'Thyāga Voucher + Cash on Delivery',
     ];

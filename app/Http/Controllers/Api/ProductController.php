@@ -12,7 +12,7 @@ class ProductController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $query = Product::where('is_active', true)->with(['category', 'images']);
+        $query = Product::where('is_active', true)->with(['category', 'brand', 'images']);
 
         // Search query
         if ($search = $request->query('search')) {
@@ -28,6 +28,20 @@ class ProductController extends Controller
             $category = Category::where('slug', $categorySlug)->first();
             if ($category) {
                 $query->whereIn('category_id', $category->selfAndDescendantIds());
+            }
+        }
+
+        // Brand filter (single slug or comma-separated slugs)
+        if ($brandParam = $request->query('brand')) {
+            $brandSlugs = array_values(array_filter(array_map('trim', explode(',', (string) $brandParam))));
+            if (count($brandSlugs) === 1) {
+                $query->whereHas('brand', function ($bq) use ($brandSlugs) {
+                    $bq->where('slug', $brandSlugs[0]);
+                });
+            } elseif (count($brandSlugs) > 1) {
+                $query->whereHas('brand', function ($bq) use ($brandSlugs) {
+                    $bq->whereIn('slug', $brandSlugs);
+                });
             }
         }
 

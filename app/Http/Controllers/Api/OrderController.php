@@ -43,9 +43,20 @@ class OrderController extends Controller
             'voucher_owner_name' => 'nullable|string',
             // Ignored: the voucher amount is taken from the server-side hold record.
             'voucher_amount' => 'nullable|numeric|min:0',
-            'payment_method' => 'required|string|in:cod,card,webxpay,voucher,voucher_cod',
+            'payment_method' => 'required|string|in:cod,card,webxpay,voucher,voucher_cod,cash_transfer,bank_transfer',
+            'transfer_reference' => 'nullable|string|max:160',
             'notes' => 'nullable|string',
         ]);
+
+        if (($validated['payment_method'] ?? '') === 'bank_transfer') {
+            $validated['payment_method'] = 'cash_transfer';
+        }
+
+        if (! empty($validated['transfer_reference'])) {
+            $refNote = 'Cash Transfer Ref: '.trim((string) $validated['transfer_reference']);
+            $existingNotes = trim((string) ($validated['notes'] ?? ''));
+            $validated['notes'] = $existingNotes !== '' ? $existingNotes."\n".$refNote : $refNote;
+        }
 
         $isPickup = ($validated['delivery_method'] ?? 'delivery') === 'pickup';
 
@@ -264,6 +275,26 @@ class OrderController extends Controller
         return response()->json([
             'success' => true,
             'data' => new PublicOrderResource($order),
+        ]);
+    }
+
+    /**
+     * Return public Cash / Bank Transfer instructions configured for checkout.
+     */
+    public function bankTransferDetails(): JsonResponse
+    {
+        $details = config('thyaga.bank_transfer', []);
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'bank_name' => (string) ($details['bank_name'] ?? ''),
+                'account_name' => (string) ($details['account_name'] ?? ''),
+                'account_number' => (string) ($details['account_number'] ?? ''),
+                'branch' => (string) ($details['branch'] ?? ''),
+                'whatsapp' => (string) ($details['whatsapp'] ?? '+94 70 685 0414'),
+                'email' => (string) ($details['email'] ?? 'mall@thyaga.lk'),
+            ],
         ]);
     }
 }

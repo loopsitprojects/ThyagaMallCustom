@@ -38,6 +38,22 @@ export default function OrderSuccessClient() {
   const [copied, setCopied] = useState(false);
   const [order, setOrder] = useState<Order | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [bankDetails, setBankDetails] = useState<{
+    bank_name: string;
+    account_name: string;
+    account_number: string;
+    branch: string;
+    whatsapp: string;
+    email: string;
+  } | null>(null);
+
+  useEffect(() => {
+    api.getBankTransferDetails()
+      .then((res) => {
+        if (res.success && res.data) setBankDetails(res.data);
+      })
+      .catch(() => {});
+  }, []);
 
   // Clear shopping cart on arrival at order success page
   useEffect(() => {
@@ -221,6 +237,11 @@ export default function OrderSuccessClient() {
               <Gift className="w-4 h-4 text-purple-600" />
               <span>Payment Status: FULLY REDEEMED via Thyāga Voucher</span>
             </>
+          ) : paymentMethodUpper === 'CASH_TRANSFER' || paymentMethodUpper === 'BANK_TRANSFER' ? (
+            <>
+              <Clock className="w-4 h-4 text-amber-600" />
+              <span>Payment Method: Cash / Bank Transfer (Pending Verification)</span>
+            </>
           ) : (
             <>
               <Package className="w-4 h-4 text-amber-600" />
@@ -228,6 +249,36 @@ export default function OrderSuccessClient() {
             </>
           )}
         </div>
+
+        {(paymentMethodUpper === 'CASH_TRANSFER' || paymentMethodUpper === 'BANK_TRANSFER') && !isPaid && (
+          <div className="max-w-lg mx-auto mb-6 bg-amber-50/80 border border-amber-200 rounded-2xl p-4 text-left text-xs text-amber-950 space-y-2">
+            <div className="font-bold text-amber-900">Complete Your Cash / Bank Transfer</div>
+            <p className="leading-relaxed text-amber-900">
+              Please transfer{' '}
+              <strong>
+                Rs. {Number(order?.total || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+              </strong>{' '}
+              mentioning{' '}
+              <strong>
+                {order?.items?.map((i) => i.product_name).join(', ') || `Order #${orderNumber}`}
+              </strong>{' '}
+              as the reference, then send your receipt via WhatsApp (<strong>{bankDetails?.whatsapp || '+94 70 685 0414'}</strong>) or email (<strong>{bankDetails?.email || 'mall@thyaga.lk'}</strong>) so we can purchase &amp; fulfill your order.
+            </p>
+            {(bankDetails?.bank_name || bankDetails?.account_number) && (
+              <div className="bg-white/80 border border-amber-200 rounded-xl p-2.5 space-y-0.5 text-[11px]">
+                {bankDetails.bank_name && (
+                  <div><strong>Bank:</strong> {bankDetails.bank_name}{bankDetails.branch ? ` (${bankDetails.branch})` : ''}</div>
+                )}
+                {bankDetails.account_name && (
+                  <div><strong>Account Name:</strong> {bankDetails.account_name}</div>
+                )}
+                {bankDetails.account_number && (
+                  <div><strong>Account Number:</strong> <span className="font-mono font-bold">{bankDetails.account_number}</span></div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Order Reference Number Pill (hidden for store pickup orders) */}
         {orderNumber && !isPickup && (

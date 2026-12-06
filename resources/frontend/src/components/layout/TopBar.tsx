@@ -6,17 +6,7 @@ import Link from 'next/link';
 export default function TopBar() {
   return (
     <div className="hidden md:block bg-[#3a195a] text-white text-[11px] h-9 border-b border-[#4d2575]/40 select-none">
-      <div className="max-w-site mx-auto h-full px-4 flex items-center justify-between">
-        {/* Left: Brand title */}
-        <div className="flex items-center">
-          <Link
-            href="/"
-            className="font-bold text-white text-xs sm:text-[13px] tracking-tight hover:opacity-90 transition-opacity"
-          >
-            Mall by Thyaga
-          </Link>
-        </div>
-
+      <div className="max-w-site mx-auto h-full px-4 flex items-center justify-end">
         {/* Right: Social icons + Links */}
         <div className="flex items-center h-full">
           {/* Social Icons */}

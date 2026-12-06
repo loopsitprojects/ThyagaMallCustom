@@ -299,6 +299,7 @@ class AdminReportController extends Controller
             'cod' => 'Cash on Delivery',
             'webxpay' => 'Online Card / Wallet',
             'card' => 'Card Payment',
+            'cash_transfer' => 'Cash / Bank Transfer',
             'voucher' => 'Thyāga Voucher',
             'voucher_cod' => 'Voucher + COD',
         ];

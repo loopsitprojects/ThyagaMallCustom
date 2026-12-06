@@ -46,4 +46,18 @@ return [
         'default_delivery_date' => env('WAYBILL_DELIVERY_DATE', 'Within 24 hours'),
         'default_delivery_address' => env('WAYBILL_DELIVERY_ADDRESS', 'THYAGA OFFICE'),
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Cash / Bank Transfer Payment Details
+    |--------------------------------------------------------------------------
+    */
+    'bank_transfer' => [
+        'bank_name' => env('BANK_TRANSFER_BANK_NAME', ''),
+        'account_name' => env('BANK_TRANSFER_ACCOUNT_NAME', ''),
+        'account_number' => env('BANK_TRANSFER_ACCOUNT_NUMBER', ''),
+        'branch' => env('BANK_TRANSFER_BRANCH', ''),
+        'whatsapp' => env('BANK_TRANSFER_WHATSAPP', '+94 70 685 0414'),
+        'email' => env('BANK_TRANSFER_EMAIL', 'mall@thyaga.lk'),
+    ],
 ];

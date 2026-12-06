@@ -231,7 +231,7 @@ export default function ProductClient() {
                     <span className="text-gray-400">({product.reviews_count} review{product.reviews_count === 1 ? '' : 's'})</span>
                   </>
                 ) : (
-                  <span className="text-gray-500">No reviews yet · <span className="font-semibold text-[#6d28d9]">Write a review</span></span>
+                  <span className="font-semibold text-[#6d28d9]">Write a review</span>
                 )}
               </button>
               <span className="text-gray-300 hidden sm:inline">|</span>

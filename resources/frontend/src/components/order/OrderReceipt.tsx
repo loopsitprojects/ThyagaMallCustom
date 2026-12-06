@@ -6,6 +6,7 @@ const PAYMENT_METHOD_LABELS: Record<string, string> = {
   cod: 'Cash on Delivery',
   card: 'Online Payment (Card / Mobile Wallet)',
   webxpay: 'Online Payment (Card / Mobile Wallet)',
+  cash_transfer: 'Cash / Bank Transfer',
   voucher: 'Thyāga Voucher',
   voucher_cod: 'Thyāga Voucher + Cash on Delivery',
 };
