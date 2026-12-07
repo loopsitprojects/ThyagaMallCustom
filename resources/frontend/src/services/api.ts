@@ -1263,6 +1263,26 @@ export const api = {
     });
   },
 
+  async bulkUpdateAdminOrderStatus(
+    token: string,
+    orderIds: number[],
+    orderStatus: Order['order_status']
+  ): Promise<{
+    success: boolean;
+    message: string;
+    data: {
+      updated_count: number;
+      order_ids: number[];
+      order_status: Order['order_status'];
+    };
+  }> {
+    return fetcher('/admin/orders/bulk-status', {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ order_ids: orderIds, order_status: orderStatus }),
+    });
+  },
+
   async getAdminOrderNumbers(token: string): Promise<{ success: boolean; data: OrderNumberSettings }> {
     return fetcher('/admin/order-numbers', {
       headers: { Authorization: `Bearer ${token}` },

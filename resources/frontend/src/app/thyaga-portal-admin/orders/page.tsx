@@ -151,6 +151,9 @@ export default function AdminOrdersPage() {
   const [showOrderNumbers, setShowOrderNumbers] = useState(false);
   const [statusUpdating, setStatusUpdating] = useState(false);
   const [updatingOrderIds, setUpdatingOrderIds] = useState<Record<number, boolean>>({});
+  const [selectedOrderIds, setSelectedOrderIds] = useState<number[]>([]);
+  const [bulkStatus, setBulkStatus] = useState<Order['order_status']>('processing');
+  const [bulkUpdating, setBulkUpdating] = useState(false);
   const [selectedMerchantKeys, setSelectedMerchantKeys] = useState<string[]>([]);
   const [merchantEmails, setMerchantEmails] = useState<Record<string, string>>({});
   const [sendingMerchants, setSendingMerchants] = useState(false);
@@ -242,6 +245,7 @@ export default function AdminOrdersPage() {
       if (res.success) {
         setOrders(res.data);
         setPagination(res.pagination);
+        setSelectedOrderIds([]);
       }
     } catch {
       // error handling
@@ -352,6 +356,51 @@ export default function AdminOrdersPage() {
     }
   };
 
+  const allPageSelected = orders.length > 0 && orders.every((o) => selectedOrderIds.includes(o.id));
+
+  const toggleSelectAllOnPage = () => {
+    setSelectedOrderIds(allPageSelected ? [] : orders.map((o) => o.id));
+  };
+
+  const toggleOrderSelection = (orderId: number) => {
+    setSelectedOrderIds((prev) =>
+      prev.includes(orderId) ? prev.filter((id) => id !== orderId) : [...prev, orderId]
+    );
+  };
+
+  const handleBulkStatusApply = async () => {
+    if (selectedOrderIds.length === 0 || bulkUpdating) return;
+    const token = localStorage.getItem('thyaga_admin_token') || '';
+    if (!token) return;
+
+    setBulkUpdating(true);
+    setErrorMsg(null);
+    try {
+      const res = await api.bulkUpdateAdminOrderStatus(token, selectedOrderIds, bulkStatus);
+      if (res.success) {
+        const updatedSet = new Set(res.data.order_ids);
+        const confirmedStatus = res.data.order_status;
+        setOrders((prev) =>
+          prev.map((o) => (updatedSet.has(o.id) ? { ...o, order_status: confirmedStatus } : o))
+        );
+        if (activeOrder && updatedSet.has(activeOrder.id)) {
+          setActiveOrder((prev) => (prev ? { ...prev, order_status: confirmedStatus } : null));
+        }
+        setSelectedOrderIds([]);
+        showFeedbackMessage(res.message);
+        if (selectedStatus && selectedStatus !== confirmedStatus) {
+          fetchOrders(pagination.current_page);
+        }
+      } else {
+        setErrorMsg('Could not apply bulk status update. Please try again.');
+      }
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : 'Could not apply bulk status update. Please try again.');
+    } finally {
+      setBulkUpdating(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className={`space-y-6 ${deliveryNoteOrder || waybillOrder ? 'print:hidden' : ''}`}>
@@ -425,6 +474,56 @@ export default function AdminOrdersPage() {
         </div>
       </div>
 
+      {/* Bulk Selection Action Bar */}
+      {selectedOrderIds.length > 0 && (
+        <div className="bg-purple-50 border border-purple-200 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-xs">
+          <div className="flex items-center gap-3 text-xs">
+            <span className="inline-flex items-center gap-1.5 font-bold text-[#36135d]">
+              <CheckCircle2 className="w-4 h-4" />
+              <span>
+                {selectedOrderIds.length} order{selectedOrderIds.length === 1 ? '' : 's'} selected
+              </span>
+            </span>
+            <button
+              type="button"
+              onClick={() => setSelectedOrderIds([])}
+              disabled={bulkUpdating}
+              className="text-gray-500 hover:text-gray-800 underline font-medium cursor-pointer disabled:opacity-50"
+            >
+              Clear selection
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <label htmlFor="bulk-order-status" className="text-xs font-semibold text-gray-700">
+              Set status to:
+            </label>
+            <select
+              id="bulk-order-status"
+              value={bulkStatus}
+              onChange={(e) => setBulkStatus(e.target.value as Order['order_status'])}
+              disabled={bulkUpdating}
+              className="bg-white border border-purple-200 text-xs font-semibold text-gray-800 rounded-lg px-3 py-1.5 focus:outline-hidden focus:border-[#36135d]"
+            >
+              {ORDER_STATUS_OPTIONS.map((st) => (
+                <option key={st.value} value={st.value}>
+                  {st.label}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={handleBulkStatusApply}
+              disabled={bulkUpdating}
+              className="bg-[#36135d] hover:bg-[#4c1c82] disabled:opacity-60 text-white px-4 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer disabled:cursor-not-allowed flex items-center gap-1.5 shadow-xs"
+            >
+              {bulkUpdating && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              <span>{bulkUpdating ? 'Applying...' : 'Apply Status'}</span>
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Orders Table */}
       <div className="bg-white rounded-2xl border border-gray-200/80 shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
@@ -441,6 +540,16 @@ export default function AdminOrdersPage() {
             <table className="w-full text-left text-xs">
               <thead className="bg-gray-50 text-gray-500 font-bold uppercase text-[10px] border-b border-gray-100">
                 <tr>
+                  <th className="p-3 w-10 text-center">
+                    <input
+                      type="checkbox"
+                      checked={allPageSelected}
+                      onChange={toggleSelectAllOnPage}
+                      aria-label="Select all orders on this page"
+                      title="Select all on this page"
+                      className="w-4 h-4 rounded border-gray-300 text-[#36135d] accent-[#36135d] cursor-pointer"
+                    />
+                  </th>
                   <th className="p-3">Order Number</th>
                   <th className="p-3">Customer</th>
                   <th className="p-3">Destination</th>
@@ -458,8 +567,24 @@ export default function AdminOrdersPage() {
               <tbody className="divide-y divide-gray-100">
                 {orders.map((ord) => {
                   const isRowUpdating = Boolean(updatingOrderIds[ord.id]);
+                  const isSelected = selectedOrderIds.includes(ord.id);
                   return (
-                    <tr key={ord.id} className="hover:bg-gray-50/50 transition">
+                    <tr
+                      key={ord.id}
+                      className={`transition ${
+                        isSelected ? 'bg-purple-50/50 hover:bg-purple-50/70' : 'hover:bg-gray-50/50'
+                      }`}
+                    >
+                      <td className="p-3 text-center">
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          disabled={bulkUpdating}
+                          onChange={() => toggleOrderSelection(ord.id)}
+                          aria-label={`Select order ${ord.order_number}`}
+                          className="w-4 h-4 rounded border-gray-300 text-[#36135d] accent-[#36135d] cursor-pointer disabled:opacity-50"
+                        />
+                      </td>
                       <td className="p-3 font-bold text-[#36135d] whitespace-nowrap">{ord.order_number}</td>
                       <td className="p-3">
                         <div className="font-semibold text-gray-900">{ord.customer_name}</div>

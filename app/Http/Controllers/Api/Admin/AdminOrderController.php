@@ -11,6 +11,7 @@ use App\Services\OrderMerchantSeparator;
 use App\Services\StorePickupSettings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
 
@@ -82,6 +83,56 @@ class AdminOrderController extends Controller
             'success' => true,
             'message' => "Order #{$order->order_number} status updated to {$order->order_status}",
             'data' => $order,
+        ]);
+    }
+
+    /**
+     * Bulk update the fulfillment status of multiple orders in one action.
+     */
+    public function bulkUpdateStatus(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'order_ids' => 'required|array|min:1',
+            'order_ids.*' => 'required|integer|distinct|exists:orders,id',
+            'order_status' => 'required|in:pending,processing,shipped,delivered,cancelled',
+        ]);
+
+        $orderIds = array_values(array_unique(array_map('intval', $validated['order_ids'])));
+        $newStatus = $validated['order_status'];
+
+        $orders = DB::transaction(function () use ($orderIds, $newStatus) {
+            $lockedOrders = Order::whereIn('id', $orderIds)->lockForUpdate()->get();
+
+            foreach ($lockedOrders as $order) {
+                $order->update(['order_status' => $newStatus]);
+            }
+
+            return $lockedOrders;
+        });
+
+        $orderNumbers = $orders->pluck('order_number')->take(10)->implode(', ');
+        $extraCount = max(0, $orders->count() - 10);
+        $summarySuffix = $orderNumbers !== ''
+            ? ' ('.$orderNumbers.($extraCount > 0 ? " +{$extraCount} more" : '').')'
+            : '';
+
+        ActivityLog::record(
+            'UPDATE_ORDER',
+            "Bulk updated {$orders->count()} order(s) fulfillment status to ".strtoupper($newStatus).$summarySuffix,
+            'Order',
+            $orders->first()?->id,
+            $request->user(),
+            $request
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => "Updated {$orders->count()} order".($orders->count() === 1 ? '' : 's')." to {$newStatus}",
+            'data' => [
+                'updated_count' => $orders->count(),
+                'order_ids' => $orders->pluck('id')->values()->all(),
+                'order_status' => $newStatus,
+            ],
         ]);
     }
 

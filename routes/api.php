@@ -273,6 +273,7 @@ Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function ()
     // Orders Management
     Route::middleware('admin.permission:orders')->group(function () {
         Route::get('/orders', [AdminOrderController::class, 'index']);
+        Route::put('/orders/bulk-status', [AdminOrderController::class, 'bulkUpdateStatus']);
         Route::get('/order-numbers', [AdminOrderNumberController::class, 'show']);
         Route::put('/order-numbers', [AdminOrderNumberController::class, 'update']);
         Route::get('/orders/{id}', [AdminOrderController::class, 'show']);
