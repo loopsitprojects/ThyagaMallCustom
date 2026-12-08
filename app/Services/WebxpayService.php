@@ -262,31 +262,53 @@ class WebxpayService
         // WebXpay signs by encrypting the payment string with its private key.
         // Handle single-block or multi-block RSA output when payment exceeds 117 bytes.
         $keyDetails = openssl_pkey_get_details($key);
-        $blockSize = (int) (($keyDetails['bits'] ?? 1024) / 8);
+        $keyBits = $keyDetails['bits'] ?? null;
+        $blockSize = (int) (($keyBits ?: 1024) / 8);
         $decrypted = '';
+        $decryptOk = false;
 
         if ($blockSize > 0 && strlen($signature) > $blockSize && strlen($signature) % $blockSize === 0) {
             $allBlocksOk = true;
             foreach (str_split($signature, $blockSize) as $chunk) {
                 $chunkOut = '';
-                if (! @openssl_public_decrypt($chunk, $chunkOut, $key)) {
+                if (! @openssl_public_decrypt($chunk, $chunkOut, $key, OPENSSL_PKCS1_PADDING)) {
                     $allBlocksOk = false;
                     break;
                 }
                 $decrypted .= $chunkOut;
             }
+            $decryptOk = $allBlocksOk;
             if ($allBlocksOk && hash_equals($paymentData, $decrypted)) {
                 return true;
             }
-        } elseif (@openssl_public_decrypt($signature, $decrypted, $key) && hash_equals($paymentData, $decrypted)) {
-            return true;
+        } else {
+            $decryptOk = @openssl_public_decrypt($signature, $decrypted, $key, OPENSSL_PKCS1_PADDING);
+            if ($decryptOk && hash_equals($paymentData, $decrypted)) {
+                return true;
+            }
         }
+
+        $opensslError = openssl_error_string() ?: null;
 
         if (@openssl_verify($paymentData, $signature, $key, OPENSSL_ALGO_SHA256) === 1) {
             return true;
         }
 
-        return @openssl_verify($paymentData, $signature, $key, OPENSSL_ALGO_SHA1) === 1;
+        if (@openssl_verify($paymentData, $signature, $key, OPENSSL_ALGO_SHA1) === 1) {
+            return true;
+        }
+
+        $body = preg_replace('/\s+|-----BEGIN PUBLIC KEY-----|-----END PUBLIC KEY-----/', '', $this->publicKey) ?? '';
+        Log::error('WebXpay signature cryptographic check failed', [
+            'key_bits' => $keyBits,
+            'key_sha256_12' => substr(hash('sha256', $body), 0, 12),
+            'decrypt_ok' => $decryptOk,
+            'decrypted_len' => strlen($decrypted),
+            'matches_trimmed' => $decryptOk && hash_equals(trim($paymentData), trim($decrypted)),
+            'openssl_err' => $opensslError,
+        ]);
+
+        return false;
     }
 
     /**
@@ -295,11 +317,7 @@ class WebxpayService
     protected function formatPublicKey(string $key): string
     {
         $key = trim(str_replace(['\\n', "\r\n", "\r"], "\n", $key));
-        if (str_contains($key, '-----BEGIN PUBLIC KEY-----')) {
-            return $key;
-        }
-
-        $cleanBase64 = preg_replace('/\s+/', '', $key) ?? $key;
+        $cleanBase64 = preg_replace('/\s+|-----BEGIN PUBLIC KEY-----|-----END PUBLIC KEY-----/', '', $key) ?? $key;
 
         return "-----BEGIN PUBLIC KEY-----\n".wordwrap($cleanBase64, 64, "\n", true)."\n-----END PUBLIC KEY-----";
     }
