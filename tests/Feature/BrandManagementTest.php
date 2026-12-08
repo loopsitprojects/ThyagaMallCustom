@@ -239,4 +239,37 @@ class BrandManagementTest extends TestCase
             ->assertJsonPath('data.0.slug', 'a-act-1')
             ->assertJsonPath('data.1.slug', 'b-act-2');
     }
+
+    public function test_public_brands_endpoint_can_list_only_brands_with_active_products(): void
+    {
+        $category = Category::create(['name' => 'Electronics', 'slug' => 'electronics', 'is_active' => true]);
+        $stocked = Brand::create(['name' => 'Stocked', 'slug' => 'stocked', 'is_active' => true]);
+        $hiddenOnly = Brand::create(['name' => 'Hidden Only', 'slug' => 'hidden-only', 'is_active' => true]);
+        Brand::create(['name' => 'Empty', 'slug' => 'empty', 'is_active' => true]);
+
+        Product::create([
+            'category_id' => $category->id,
+            'brand_id' => $stocked->id,
+            'name' => 'Visible Product',
+            'slug' => 'visible-product',
+            'regular_price' => 1000,
+            'is_active' => true,
+        ]);
+        Product::create([
+            'category_id' => $category->id,
+            'brand_id' => $hiddenOnly->id,
+            'name' => 'Hidden Product',
+            'slug' => 'hidden-product',
+            'regular_price' => 1000,
+            'is_active' => false,
+        ]);
+
+        $this->getJson('/api/brands?has_products=1')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.slug', 'stocked')
+            ->assertJsonPath('data.0.products_count', 1);
+
+        $this->getJson('/api/brands')->assertJsonCount(3, 'data');
+    }
 }

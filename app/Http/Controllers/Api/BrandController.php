@@ -11,7 +11,8 @@ use Illuminate\Http\Request;
 class BrandController extends Controller
 {
     /**
-     * List active brands for storefront (optionally scoped to a category slug and its subcategories).
+     * List active brands for storefront (optionally scoped to a category slug and its subcategories,
+     * or limited to brands that have at least one active product with `has_products=1`).
      */
     public function index(Request $request): JsonResponse
     {
@@ -36,9 +37,12 @@ class BrandController extends Controller
             }
         }]);
 
-        if ($categoryIds !== null) {
+        if ($categoryIds !== null || $request->boolean('has_products')) {
             $query->whereHas('products', function ($q) use ($categoryIds) {
-                $q->where('is_active', true)->whereIn('category_id', $categoryIds);
+                $q->where('is_active', true);
+                if ($categoryIds !== null) {
+                    $q->whereIn('category_id', $categoryIds);
+                }
             });
         }
 

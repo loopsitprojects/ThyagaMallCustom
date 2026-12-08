@@ -163,9 +163,10 @@ export const api = {
     });
   },
   // Brands
-  async getBrands(params?: { featured?: boolean; category?: string }): Promise<{ success: boolean; data: Brand[] }> {
+  async getBrands(params?: { featured?: boolean; category?: string; hasProducts?: boolean }): Promise<{ success: boolean; data: Brand[] }> {
     const query = new URLSearchParams();
     if (params?.featured) query.set('featured', '1');
+    if (params?.hasProducts) query.set('has_products', '1');
     if (params?.category) query.set('category', params.category);
     const qs = query.toString();
     return fetcher(`/brands${qs ? `?${qs}` : ''}`);
