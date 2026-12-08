@@ -190,7 +190,16 @@ class WebxpayService
             $transactionId = $parsed['transaction_id'] ?? null;
 
             if (! $signatureValid) {
-                Log::warning('WebXpay callback rejected: invalid or missing signature', ['order_number' => $orderNumber]);
+                Log::warning('WebXpay callback rejected: invalid or missing signature', [
+                    'mode' => $this->mode,
+                    'order_number' => $orderNumber,
+                    'decoded_status_code' => $parsed['status_code'] ?? null,
+                    'has_payment' => $paymentData !== '',
+                    'payment_len' => strlen($paymentData),
+                    'has_signature' => $signature !== false && $signature !== '',
+                    'signature_len' => is_string($signature) ? strlen($signature) : 0,
+                    'has_public_key' => ! empty($this->publicKey),
+                ]);
             } elseif ($parsed['status'] === 'success' || in_array((string) $parsed['status_code'], ['0', '00'], true)) {
                 $status = 'success';
                 $message = $parsed['message'] ?: 'Payment approved';
@@ -244,25 +253,48 @@ class WebxpayService
         }
 
         // WebXpay signs by encrypting the payment string with its private key.
+        // Handle single-block or multi-block RSA output when payment exceeds 117 bytes.
+        $keyDetails = openssl_pkey_get_details($key);
+        $blockSize = (int) (($keyDetails['bits'] ?? 1024) / 8);
         $decrypted = '';
-        if (@openssl_public_decrypt($signature, $decrypted, $key) && hash_equals($paymentData, $decrypted)) {
+
+        if ($blockSize > 0 && strlen($signature) > $blockSize && strlen($signature) % $blockSize === 0) {
+            $allBlocksOk = true;
+            foreach (str_split($signature, $blockSize) as $chunk) {
+                $chunkOut = '';
+                if (! @openssl_public_decrypt($chunk, $chunkOut, $key)) {
+                    $allBlocksOk = false;
+                    break;
+                }
+                $decrypted .= $chunkOut;
+            }
+            if ($allBlocksOk && hash_equals($paymentData, $decrypted)) {
+                return true;
+            }
+        } elseif (@openssl_public_decrypt($signature, $decrypted, $key) && hash_equals($paymentData, $decrypted)) {
             return true;
         }
 
-        return @openssl_verify($paymentData, $signature, $key, OPENSSL_ALGO_SHA256) === 1;
+        if (@openssl_verify($paymentData, $signature, $key, OPENSSL_ALGO_SHA256) === 1) {
+            return true;
+        }
+
+        return @openssl_verify($paymentData, $signature, $key, OPENSSL_ALGO_SHA1) === 1;
     }
 
     /**
-     * Helper to format RSA Public Key if stored without headers
+     * Helper to format RSA Public Key if stored without headers or with escaped newlines.
      */
     protected function formatPublicKey(string $key): string
     {
-        $key = trim($key);
+        $key = trim(str_replace(['\\n', "\r\n", "\r"], "\n", $key));
         if (str_contains($key, '-----BEGIN PUBLIC KEY-----')) {
             return $key;
         }
 
-        return "-----BEGIN PUBLIC KEY-----\n".wordwrap($key, 64, "\n", true)."\n-----END PUBLIC KEY-----";
+        $cleanBase64 = preg_replace('/\s+/', '', $key) ?? $key;
+
+        return "-----BEGIN PUBLIC KEY-----\n".wordwrap($cleanBase64, 64, "\n", true)."\n-----END PUBLIC KEY-----";
     }
 
     /**

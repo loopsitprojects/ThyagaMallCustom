@@ -130,4 +130,16 @@ class WebxpayCallbackTest extends TestCase
         $this->assertSame(0, Order::count());
         $this->assertSame(10, $product->fresh()->stock_quantity);
     }
+
+    public function test_public_key_with_escaped_newlines_still_verifies_signed_callback(): void
+    {
+        $pem = openssl_pkey_get_details($this->privateKey)['key'];
+        $escapedPem = str_replace("\n", '\n', trim($pem));
+        config(['webxpay.public_key' => $escapedPem]);
+
+        $order = $this->cardOrder();
+        $this->signedCallback("{$order->order_number}|T372016I24523| 2026-12-08 15:00:00|00| Approved|40");
+
+        $this->assertSame('paid', $order->fresh()->payment_status);
+    }
 }
