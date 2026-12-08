@@ -5,8 +5,8 @@
 :HL["/thyaga/_next/static/media/e4af272ccee01ff0-s.p.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
 :HL["/thyaga/_next/static/media/eafabf029ad39a43-s.p.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
 :HL["/thyaga/_next/static/css/bf9a7ce4f3a538bc.css","style"]
-:HL["/thyaga/_next/static/css/ce2f471bb9ab7c1b.css","style"]
+:HL["/thyaga/_next/static/css/bc07eb99fe644fff.css","style"]
 3:[["children",{"s":"__PAGE__","h":160}]]
 2:[["children",{"s":{"n":"slug","t":"d","k":"fuji-43-inch-tv-full-hd-android-smart-led-43fuf-uas1420","s":[]},"h":96,"c":"$Q3"}]]
 1:[["children",{"s":"product","h":96,"c":"$Q2"}]]
-0:{"b":"x9pnxJQqhjsO4MZgoQCwD","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"pKHzCE0hF86s8UpOuIvRq","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
