@@ -134,6 +134,7 @@ export default function PaymentStatusView({ variant }: PaymentStatusViewProps) {
   }, [orderNumber]);
 
   const isFailed = variant === 'unsuccessful';
+  const isPickup = order?.delivery_method === 'pickup';
   const copy = VARIANT_COPY[variant];
   const isPaid = !isFailed && (variant === 'success' || order?.payment_status === 'paid');
 
@@ -349,9 +350,9 @@ export default function PaymentStatusView({ variant }: PaymentStatusViewProps) {
                     <span>Print Receipt</span>
                   </button>
                 )}
-                {orderNumber && (
+                {orderNumber && !isPickup && (
                   <Link
-                    href={`/track-order?order=${encodeURIComponent(orderNumber)}`}
+                    href={`/track-order?order_number=${encodeURIComponent(orderNumber)}`}
                     className="bg-white hover:bg-gray-50 text-gray-800 border border-gray-200 px-4 py-2.5 rounded-xl font-bold text-xs transition flex items-center gap-2"
                   >
                     <Truck className="w-4 h-4" />
