@@ -38,6 +38,9 @@ const DEFAULT_WORDMARK = 'font-black tracking-tight text-gray-800 text-sm upperc
 /** Fewer than this many brands look sparse in a marquee, so show a static row instead. */
 const MIN_FOR_MARQUEE = 5;
 
+/** Seconds each brand takes to scroll past, so the speed stays the same however many brands there are. */
+const SECONDS_PER_BRAND = 4.5;
+
 function BrandTile({ brand, hidden }: { brand: Brand; hidden?: boolean }) {
   const wordmark = WORDMARKS[brand.slug];
 
@@ -125,7 +128,10 @@ export default function TopBrands() {
       ) : useMarquee ? (
         /* Infinite brand marquee — pauses on hover */
         <div className="marquee-wrap relative overflow-hidden py-1 mask-[linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]">
-          <div className="marquee-track flex w-max gap-2.5 sm:gap-3">
+          <div
+            className="marquee-track flex w-max gap-2.5 sm:gap-3"
+            style={{ '--marquee-duration': `${brands.length * SECONDS_PER_BRAND}s` } as React.CSSProperties}
+          >
             {[...brands, ...brands].map((b, i) => (
               <BrandTile key={`${b.id}-${i}`} brand={b} hidden={i >= brands.length} />
             ))}
