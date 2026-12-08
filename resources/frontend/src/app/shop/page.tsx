@@ -15,6 +15,10 @@ function ShopContent() {
 
   const currentCategory = searchParams.get('category') || '';
   const currentBrand = searchParams.get('brand') || '';
+  const selectedBrands = useMemo(
+    () => currentBrand.split(',').map((s) => s.trim()).filter(Boolean),
+    [currentBrand]
+  );
   const currentSearch = searchParams.get('search') || '';
   const currentSort = searchParams.get('sort') || 'newest';
   const currentPage = Math.max(1, parseInt(searchParams.get('page') || '1', 10) || 1);
@@ -37,7 +41,7 @@ function ShopContent() {
     return rows;
   }, [categories]);
   const activeCategory = flatCategories.find((row) => row.category.slug === currentCategory)?.category;
-  const activeBrand = brands.find((b) => b.slug === currentBrand);
+  const activeBrands = brands.filter((b) => selectedBrands.includes(b.slug));
   const [pagination, setPagination] = useState({ current_page: 1, last_page: 1, total: 0 });
   const [isLoading, setIsLoading] = useState(true);
 
@@ -51,16 +55,27 @@ function ShopContent() {
   }, [currentMinPrice, currentMaxPrice]);
 
   useEffect(() => {
-    api.getBrands()
+    let cancelled = false;
+    api.getBrands({ category: currentCategory || undefined })
       .then((res) => {
-        if (res.success && Array.isArray(res.data)) {
+        if (!cancelled && res.success && Array.isArray(res.data)) {
           setBrands(res.data);
         }
       })
       .catch(() => {
         // Ignore transient brand list failure
       });
-  }, []);
+    return () => {
+      cancelled = true;
+    };
+  }, [currentCategory]);
+
+  const toggleBrand = (slug: string) => {
+    const next = selectedBrands.includes(slug)
+      ? selectedBrands.filter((s) => s !== slug)
+      : [...selectedBrands, slug];
+    updateFilters({ brand: next.join(',') });
+  };
 
   useEffect(() => {
     async function fetchCatalog() {
@@ -129,8 +144,8 @@ function ShopContent() {
             <span className="font-semibold text-gray-800">
               {currentCategory
                 ? `Category: ${activeCategory?.name || currentCategory}`
-                : currentBrand
-                ? `Brand: ${activeBrand?.name || currentBrand}`
+                : selectedBrands.length > 0
+                ? `Brand: ${activeBrands.map((b) => b.name).join(', ') || selectedBrands.join(', ')}`
                 : currentSearch
                 ? `Search: "${currentSearch}"`
                 : 'All Products'}
@@ -139,8 +154,8 @@ function ShopContent() {
           <h1 className="text-xl font-black text-gray-900">
             {currentCategory
               ? activeCategory?.name || currentCategory
-              : currentBrand
-              ? activeBrand?.name || currentBrand
+              : selectedBrands.length > 0
+              ? activeBrands.map((b) => b.name).join(', ') || selectedBrands.join(', ')
               : currentSearch
               ? `Results for "${currentSearch}"`
               : 'Thyaga Mall Catalog'}
@@ -178,7 +193,7 @@ function ShopContent() {
               </h4>
               <div className="space-y-1 max-h-60 overflow-y-auto pr-1">
                 <button
-                  onClick={() => updateFilters({ category: '' })}
+                  onClick={() => updateFilters({ category: '', brand: '' })}
                   className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer flex justify-between items-center ${
                     !currentCategory ? 'bg-purple-50 text-[#36135d] font-bold' : 'text-gray-600 hover:bg-gray-50'
                   }`}
@@ -189,7 +204,7 @@ function ShopContent() {
                 {flatCategories.map(({ category: cat, depth }) => (
                   <button
                     key={cat.id}
-                    onClick={() => updateFilters({ category: cat.slug })}
+                    onClick={() => updateFilters({ category: cat.slug, brand: '' })}
                     style={{ paddingLeft: `${0.625 + depth * 0.875}rem` }}
                     className={`w-full text-left pr-2.5 py-1.5 rounded-lg text-xs transition cursor-pointer flex justify-between items-center ${
                       currentCategory === cat.slug ? 'bg-purple-50 text-[#36135d] font-bold' : depth === 0 ? 'font-semibold text-gray-700 hover:bg-gray-50' : 'font-medium text-gray-500 hover:bg-gray-50'
@@ -204,46 +219,55 @@ function ShopContent() {
               </div>
             </div>
 
-            {/* Brand Filter */}
-            {brands.length > 0 && (
-              <div className="mb-5 pt-4 border-t border-gray-100">
-                <h4 className="text-xs font-bold text-gray-900 uppercase tracking-wider mb-2">
+            {/* Brand Filter (scoped to active category when viewing a category page) */}
+            <div className="mb-5 pt-4 border-t border-gray-100">
+              <div className="flex items-center justify-between mb-2">
+                <h4 className="text-xs font-bold text-gray-900 uppercase tracking-wider">
                   Brands
                 </h4>
-                <div className="space-y-1 max-h-52 overflow-y-auto pr-1">
+                {selectedBrands.length > 0 && (
                   <button
                     type="button"
                     onClick={() => updateFilters({ brand: '' })}
-                    className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer flex justify-between items-center ${
-                      !currentBrand ? 'bg-purple-50 text-[#36135d] font-bold' : 'text-gray-600 hover:bg-gray-50'
-                    }`}
+                    className="text-[11px] font-bold text-[#36135d] hover:underline cursor-pointer"
                   >
-                    <span>All Brands</span>
+                    Clear ({selectedBrands.length})
                   </button>
-
+                )}
+              </div>
+              {brands.length === 0 ? (
+                <p className="text-[11px] text-gray-400 px-1">No brands assigned in this view.</p>
+              ) : (
+                <div className="space-y-1 max-h-52 overflow-y-auto pr-1">
                   {brands.map((brand) => {
-                    const isSelected = currentBrand === brand.slug;
+                    const isSelected = selectedBrands.includes(brand.slug);
                     return (
-                      <button
+                      <label
                         key={brand.id}
-                        type="button"
-                        onClick={() => updateFilters({ brand: isSelected ? '' : brand.slug })}
-                        className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs transition cursor-pointer flex justify-between items-center ${
+                        className={`w-full px-2.5 py-1.5 rounded-lg text-xs transition cursor-pointer flex justify-between items-center gap-2 ${
                           isSelected
                             ? 'bg-purple-50 text-[#36135d] font-bold'
                             : 'font-medium text-gray-700 hover:bg-gray-50'
                         }`}
                       >
-                        <span className="truncate">{brand.name}</span>
-                        <span className="text-[10px] text-gray-400 shrink-0 ml-2">
-                          {brand.products_count || ''}
+                        <span className="flex items-center gap-2 min-w-0">
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            onChange={() => toggleBrand(brand.slug)}
+                            className="w-3.5 h-3.5 rounded border-gray-300 text-[#36135d] accent-[#36135d] cursor-pointer shrink-0"
+                          />
+                          <span className="truncate">{brand.name}</span>
                         </span>
-                      </button>
+                        <span className="text-[10px] text-gray-400 shrink-0">
+                          {brand.products_count ?? 0}
+                        </span>
+                      </label>
                     );
                   })}
                 </div>
-              </div>
-            )}
+              )}
+            </div>
 
             {/* Price Filter */}
             <div className="pt-4 border-t border-gray-100">

@@ -4,19 +4,43 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Brand;
+use App\Models\Category;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class BrandController extends Controller
 {
     /**
-     * List active brands for storefront (homepage marquee / brand list).
+     * List active brands for storefront (optionally scoped to a category slug and its subcategories).
      */
     public function index(Request $request): JsonResponse
     {
-        $query = Brand::active()->withCount(['products' => function ($q) {
+        $categorySlug = trim((string) $request->query('category', ''));
+        $categoryIds = null;
+
+        if ($categorySlug !== '') {
+            $category = Category::where('slug', $categorySlug)->first();
+            if (! $category) {
+                return response()->json([
+                    'success' => true,
+                    'data' => [],
+                ]);
+            }
+            $categoryIds = $category->selfAndDescendantIds();
+        }
+
+        $query = Brand::active()->withCount(['products' => function ($q) use ($categoryIds) {
             $q->where('is_active', true);
+            if ($categoryIds !== null) {
+                $q->whereIn('category_id', $categoryIds);
+            }
         }]);
+
+        if ($categoryIds !== null) {
+            $query->whereHas('products', function ($q) use ($categoryIds) {
+                $q->where('is_active', true)->whereIn('category_id', $categoryIds);
+            });
+        }
 
         if ($request->boolean('featured')) {
             $query->featured();

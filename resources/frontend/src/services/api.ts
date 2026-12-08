@@ -163,9 +163,12 @@ export const api = {
     });
   },
   // Brands
-  async getBrands(params?: { featured?: boolean }): Promise<{ success: boolean; data: Brand[] }> {
-    const qs = params?.featured ? '?featured=1' : '';
-    return fetcher(`/brands${qs}`);
+  async getBrands(params?: { featured?: boolean; category?: string }): Promise<{ success: boolean; data: Brand[] }> {
+    const query = new URLSearchParams();
+    if (params?.featured) query.set('featured', '1');
+    if (params?.category) query.set('category', params.category);
+    const qs = query.toString();
+    return fetcher(`/brands${qs ? `?${qs}` : ''}`);
   },
 
   async getBrand(slug: string): Promise<{ success: boolean; data: { brand: Brand; products: { data: Product[] } } }> {
