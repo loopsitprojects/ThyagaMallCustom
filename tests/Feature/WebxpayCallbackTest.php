@@ -142,4 +142,37 @@ class WebxpayCallbackTest extends TestCase
 
         $this->assertSame('paid', $order->fresh()->payment_status);
     }
+
+    public function test_rsa_pss_signed_callback_is_verified_and_tampered_is_rejected(): void
+    {
+        $order = $this->cardOrder();
+        $payment = "{$order->order_number}|T372016I24524| 2026-12-08 16:00:00|00| Approved|40";
+
+        // Encode EMSA-PSS (SHA-256) matching 2048-bit key size, then sign raw with private key
+        $emLen = 256;
+        $salt = random_bytes(32);
+        $h = hash('sha256', str_repeat("\x00", 8).hash('sha256', $payment, true).$salt, true);
+        $db = str_repeat("\x00", $emLen - 32 - 32 - 2)."\x01".$salt;
+        $dbMask = '';
+        for ($c = 0; strlen($dbMask) < strlen($db); $c++) {
+            $dbMask .= hash('sha256', $h.pack('N', $c), true);
+        }
+        $maskedDb = $db ^ substr($dbMask, 0, strlen($db));
+        $maskedDb[0] = chr(ord($maskedDb[0]) & 0x7F);
+        $em = $maskedDb.$h."\xBC";
+
+        openssl_private_encrypt($em, $signature, $this->privateKey, OPENSSL_NO_PADDING);
+
+        $this->post('/api/payment/webxpay/callback', [
+            'payment' => base64_encode($payment),
+            'signature' => base64_encode('tampered'.substr($signature, 8)),
+        ])->assertRedirect();
+        $this->assertSame('pending', $order->fresh()->payment_status);
+
+        $this->post('/api/payment/webxpay/callback', [
+            'payment' => base64_encode($payment),
+            'signature' => base64_encode($signature),
+        ])->assertRedirect();
+        $this->assertSame('paid', $order->fresh()->payment_status);
+    }
 }

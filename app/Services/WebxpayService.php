@@ -302,6 +302,15 @@ class WebxpayService
         $noPadOk = strlen($signature) === $blockSize
             && @openssl_public_decrypt($signature, $rawNoPad, $key, OPENSSL_NO_PADDING);
 
+        if ($noPadOk && $keyBits) {
+            foreach (['sha256', 'sha1'] as $algo) {
+                if ($this->verifyRsaPss($paymentData, $rawNoPad, (int) $keyBits, $algo)
+                    || $this->verifyRsaPss(base64_encode($paymentData), $rawNoPad, (int) $keyBits, $algo)) {
+                    return true;
+                }
+            }
+        }
+
         $body = preg_replace('/\s+|-----BEGIN PUBLIC KEY-----|-----END PUBLIC KEY-----/', '', $this->publicKey) ?? '';
         Log::error('WebXpay signature cryptographic check failed', [
             'key_bits' => $keyBits,
@@ -318,6 +327,49 @@ class WebxpayService
         ]);
 
         return false;
+    }
+
+    /**
+     * Verify an EMSA-PSS encoded message recovered via OPENSSL_NO_PADDING (RFC 8017).
+     */
+    protected function verifyRsaPss(string $message, string $em, int $modBits, string $algo): bool
+    {
+        $emBits = $modBits - 1;
+        $emLen = (int) ceil($emBits / 8);
+        $hLen = strlen(hash($algo, '', true));
+
+        if (strlen($em) !== $emLen || $emLen < $hLen + 2 || ord($em[$emLen - 1]) !== 0xBC) {
+            return false;
+        }
+
+        $topUnusedBits = (8 * $emLen) - $emBits;
+        $topMask = 0xFF >> $topUnusedBits;
+        if ((ord($em[0]) & (~$topMask & 0xFF)) !== 0) {
+            return false;
+        }
+
+        $dbLen = $emLen - $hLen - 1;
+        $maskedDb = substr($em, 0, $dbLen);
+        $h = substr($em, $dbLen, $hLen);
+
+        $dbMask = '';
+        for ($counter = 0; strlen($dbMask) < $dbLen; $counter++) {
+            $dbMask .= hash($algo, $h.pack('N', $counter), true);
+        }
+
+        $db = $maskedDb ^ substr($dbMask, 0, $dbLen);
+        $db[0] = chr(ord($db[0]) & $topMask);
+
+        $zeroCount = strspn($db, "\x00");
+        if ($zeroCount >= $dbLen || ord($db[$zeroCount]) !== 0x01) {
+            return false;
+        }
+
+        $salt = substr($db, $zeroCount + 1);
+        $mHash = hash($algo, $message, true);
+        $hDash = hash($algo, str_repeat("\x00", 8).$mHash.$salt, true);
+
+        return hash_equals($h, $hDash);
     }
 
     /**
