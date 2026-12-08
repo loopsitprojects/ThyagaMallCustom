@@ -79,7 +79,8 @@ export default function TopBrands() {
     api.getBrands({ hasProducts: true })
       .then((res) => {
         if (!cancelled) {
-          setBrands(res.success && Array.isArray(res.data) ? res.data : []);
+          const list = res.success && Array.isArray(res.data) ? res.data : [];
+          setBrands(list.filter((b) => b.slug !== 'surya-proshield'));
         }
       })
       .catch(() => {
