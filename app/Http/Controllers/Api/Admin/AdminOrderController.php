@@ -28,6 +28,10 @@ class AdminOrderController extends Controller
             $query->where('order_status', $status);
         }
 
+        if ($paymentStatus = $request->query('payment_status')) {
+            $query->where('payment_status', $paymentStatus);
+        }
+
         if ($search = $request->query('search')) {
             $query->where(function ($q) use ($search) {
                 $q->where('order_number', 'like', "%{$search}%")
@@ -67,7 +71,7 @@ class AdminOrderController extends Controller
 
         $validated = $request->validate([
             'order_status' => 'sometimes|required|in:pending,processing,shipped,delivered,cancelled',
-            'payment_status' => 'sometimes|required|in:pending,paid,refunded',
+            'payment_status' => 'sometimes|required|in:pending,paid,failed,refunded',
             'notes' => 'nullable|string',
             'reverse_voucher' => 'sometimes|boolean',
         ]);
@@ -98,23 +102,39 @@ class AdminOrderController extends Controller
             );
         }
 
+        $previousOrderStatus = $order->order_status;
+        $previousPaymentStatus = $order->payment_status;
+
         $order->update(collect($validated)->except('reverse_voucher')->all());
         $order->load(['items.product.images', 'items.product.merchant', 'merchantDispatches', 'voucherHold']);
 
+        $changes = [];
+        if ($order->order_status !== $previousOrderStatus) {
+            $changes[] = 'fulfillment status to '.strtoupper($order->order_status);
+        }
+        if ($order->payment_status !== $previousPaymentStatus) {
+            $changes[] = 'payment status to '.strtoupper($order->payment_status);
+        }
+        if ($changes === []) {
+            $changes[] = 'fulfillment status to '.strtoupper($order->order_status);
+        }
+
         ActivityLog::record(
             'UPDATE_ORDER',
-            "Updated Order #{$order->order_number} fulfillment status to ".strtoupper($order->order_status),
+            "Updated Order #{$order->order_number} ".implode(' and ', $changes),
             'Order',
             $order->id,
             $request->user(),
             $request
         );
 
+        $message = $reversedVoucher
+            ? "Order #{$order->order_number} cancelled and Thyāga voucher reversed."
+            : "Order #{$order->order_number} updated.";
+
         return response()->json([
             'success' => true,
-            'message' => $reversedVoucher
-                ? "Order #{$order->order_number} cancelled and Thyāga voucher reversed."
-                : "Order #{$order->order_number} status updated to {$order->order_status}",
+            'message' => $message,
             'data' => $order,
         ]);
     }

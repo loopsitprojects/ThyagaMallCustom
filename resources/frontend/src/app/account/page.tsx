@@ -21,6 +21,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { useFlashSale } from '@/context/FlashSaleContext';
+import { getPaymentStatusMeta } from '@/utils/paymentStatus';
 
 export default function AccountPage() {
   const router = useRouter();
@@ -279,8 +280,20 @@ export default function AccountPage() {
                         <div className="text-xs font-extrabold text-gray-900">
                           {formatPrice(order.total)}
                         </div>
-                        <div className="text-[10px] text-gray-400 uppercase">
-                          {order.payment_method?.toUpperCase()} • {order.payment_status}
+                        <div className="mt-1 flex items-center sm:justify-end gap-1.5 flex-wrap">
+                          <span className="text-[10px] text-gray-400 uppercase font-semibold">
+                            {order.payment_method?.toUpperCase()}
+                          </span>
+                          {(() => {
+                            const paymentMeta = getPaymentStatusMeta(order.payment_status);
+                            return (
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${paymentMeta.badgeClass}`}
+                              >
+                                {paymentMeta.label}
+                              </span>
+                            );
+                          })()}
                         </div>
                       </div>
                     </div>

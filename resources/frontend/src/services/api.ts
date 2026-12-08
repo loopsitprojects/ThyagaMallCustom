@@ -1234,7 +1234,7 @@ export const api = {
     });
   },
 
-  async getAdminOrders(token: string, params: { status?: string; search?: string; page?: number } = {}): Promise<{
+  async getAdminOrders(token: string, params: { status?: string; payment_status?: string; search?: string; page?: number } = {}): Promise<{
     success: boolean;
     data: Order[];
     pagination: {
@@ -1246,6 +1246,7 @@ export const api = {
   }> {
     const query = new URLSearchParams();
     if (params.status) query.append('status', params.status);
+    if (params.payment_status) query.append('payment_status', params.payment_status);
     if (params.search) query.append('search', params.search);
     if (params.page) query.append('page', params.page.toString());
 
@@ -1258,8 +1259,8 @@ export const api = {
   async updateAdminOrderStatus(
     token: string,
     id: number,
-    status: string,
-    options?: { reverse_voucher?: boolean }
+    status?: string,
+    options?: { payment_status?: Order['payment_status']; reverse_voucher?: boolean }
   ): Promise<{
     success: boolean;
     message: string;
@@ -1269,7 +1270,8 @@ export const api = {
       method: 'PUT',
       headers: { Authorization: `Bearer ${token}` },
       body: JSON.stringify({
-        order_status: status,
+        ...(status ? { order_status: status } : {}),
+        ...(options?.payment_status ? { payment_status: options.payment_status } : {}),
         ...(options?.reverse_voucher ? { reverse_voucher: true } : {}),
       }),
     });

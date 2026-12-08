@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\ActivityLog;
+use App\Models\Admin;
 use App\Models\Order;
 use App\Models\Product;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -37,7 +38,7 @@ class WebxpayCallbackTest extends TestCase
 
     private function cardOrder(): Order
     {
-        $product = Product::create([
+        $product = Product::first() ?? Product::create([
             'name' => 'Ceramic Mug', 'slug' => 'ceramic-mug', 'sku' => 'MUG-001',
             'regular_price' => 4000, 'stock_quantity' => 10, 'is_active' => true,
         ]);
@@ -47,7 +48,7 @@ class WebxpayCallbackTest extends TestCase
             'items' => [['product_id' => $product->id, 'quantity' => 1]], 'payment_method' => 'webxpay',
         ])->assertCreated();
 
-        return Order::firstOrFail();
+        return Order::latest('id')->firstOrFail();
     }
 
     private function signedCallback(string $payment): TestResponse
@@ -88,7 +89,8 @@ class WebxpayCallbackTest extends TestCase
         $this->assertStringContainsString('/transaction-unsuccessful/', $location);
         $this->assertStringContainsString("order={$order->order_number}", $location);
 
-        $this->assertSame('pending', $order->fresh()->payment_status);
+        $this->assertSame('failed', $order->fresh()->payment_status);
+        $this->assertTrue(ActivityLog::where('action', 'PAYMENT_FAILED')->exists());
         Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), 'cancel-redemption/RED-1'));
     }
 
@@ -174,5 +176,40 @@ class WebxpayCallbackTest extends TestCase
             'signature' => base64_encode($signature),
         ])->assertRedirect();
         $this->assertSame('paid', $order->fresh()->payment_status);
+    }
+
+    public function test_admin_can_filter_and_update_order_payment_status_including_failed(): void
+    {
+        $admin = Admin::create([
+            'name' => 'Orders Admin',
+            'email' => 'orders-admin@thyaga.lk',
+            'password' => bcrypt('admin-pass-123'),
+            'role' => 'super_admin',
+            'status' => 'active',
+        ]);
+        $token = $admin->createToken('admin-token', ['admin'])->plainTextToken;
+
+        $paidOrder = $this->cardOrder();
+        $paidOrder->update(['payment_status' => 'paid']);
+
+        $failedOrder = $this->cardOrder();
+        $failedOrder->update(['payment_status' => 'pending']);
+
+        $this->withToken($token)
+            ->putJson("/api/admin/orders/{$failedOrder->id}/status", ['payment_status' => 'failed'])
+            ->assertOk()
+            ->assertJsonPath('data.payment_status', 'failed');
+
+        $this->withToken($token)
+            ->getJson('/api/admin/orders?payment_status=failed')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.order_number', $failedOrder->order_number);
+
+        $this->withToken($token)
+            ->getJson('/api/admin/orders?payment_status=paid')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.order_number', $paidOrder->order_number);
     }
 }

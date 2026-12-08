@@ -92,7 +92,7 @@
                             </tr>
                             <tr>
                                 <td style="padding:6px 0 14px;">Payment status:</td>
-                                <td align="right" style="padding:6px 0 14px;">{{ ucfirst($order->payment_status) }}</td>
+                                <td align="right" style="padding:6px 0 14px;">{{ match($order->payment_status) { 'paid' => 'Payment Successful', 'failed' => 'Unsuccessful Payment', 'refunded' => 'Refunded', default => 'Payment Pending' } }}</td>
                             </tr>
                         </table>
 

@@ -520,7 +520,8 @@ export default function AdminReportsPage() {
               className="w-full px-2.5 py-2 border border-gray-300 rounded-lg bg-gray-50 focus:outline-hidden"
             >
               <option value="">All Payments</option>
-              <option value="paid">Paid</option>
+              <option value="paid">Payment Successful</option>
+              <option value="failed">Unsuccessful Payment</option>
               <option value="pending">Payment Pending</option>
               <option value="refunded">Refunded</option>
             </select>

@@ -6,6 +6,7 @@ import { api, ApiError } from '@/services/api';
 import { CourierTracking, Order } from '@/types';
 import { lastOrderKey } from '@/utils/lastOrder';
 import { formatLkDate, formatLkDateTime } from '@/utils/datetime';
+import { getPaymentStatusMeta } from '@/utils/paymentStatus';
 import {
   Search,
   Package,
@@ -221,7 +222,17 @@ function OrderStatusView({ order }: { order: Order }) {
           <strong>{order.delivery_method === 'pickup' ? 'Store Pickup:' : 'Delivery Address:'}</strong>{' '}
           {order.shipping_address}, {order.shipping_city}
         </div>
-        <div><strong>Payment Method:</strong> {order.payment_method.toUpperCase()} ({order.payment_status})</div>
+        <div className="flex flex-wrap items-center gap-2">
+          <strong>Payment Method:</strong> {order.payment_method.toUpperCase()}
+          {(() => {
+            const paymentMeta = getPaymentStatusMeta(order.payment_status);
+            return (
+              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${paymentMeta.badgeClass}`}>
+                {paymentMeta.label}
+              </span>
+            );
+          })()}
+        </div>
         <div className="pt-2 border-t border-gray-200 font-bold text-gray-900 text-sm">
           Total: Rs. {Number(order.total).toLocaleString('en-US', { minimumFractionDigits: 2 })}
         </div>

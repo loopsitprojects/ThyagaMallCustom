@@ -101,10 +101,23 @@ class WebxpayController extends Controller
             return redirect()->away($successUrl);
         }
 
-        // Failed, cancelled or unverifiable payment — leave the order untouched
-        // (unsigned requests are attacker-controllable, so don't write their text to the order).
-        // Only a failure WebXpay signed releases the voucher hold, so forged requests can't cancel it.
+        // Record signed payment failures on pending orders and release any held Thyāga voucher.
+        // Unsigned requests cannot be trusted (public callback URL), so leave them untouched.
         if (($result['is_signed'] ?? false) && $order->payment_status === 'pending') {
+            $order->update([
+                'payment_status' => 'failed',
+                'notes' => trim(($order->notes ? $order->notes."\n" : '')."[WebXpay Payment Failed: {$result['message']}]"),
+            ]);
+
+            ActivityLog::record(
+                'PAYMENT_FAILED',
+                "WebXpay reported unsuccessful payment for {$order->order_number}: {$result['message']}.",
+                'Order',
+                $order->id,
+                null,
+                $request,
+            );
+
             app(ThyagaVoucherService::class)->releaseForOrder($order);
         }
 

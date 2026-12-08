@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { api } from '@/services/api';
 import { Order, OrderMerchantDispatch } from '@/types';
+import { getPaymentStatusMeta, PAYMENT_STATUS_OPTIONS } from '@/utils/paymentStatus';
 import OrderNumberModal from '@/components/admin/OrderNumberModal';
 import MerchantWaybillModal from '@/components/admin/MerchantWaybillModal';
 import DeliveryNoteModal from '@/components/admin/DeliveryNoteModal';
@@ -149,6 +150,7 @@ export default function AdminOrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [pagination, setPagination] = useState({ current_page: 1, last_page: 1, total: 0 });
   const [selectedStatus, setSelectedStatus] = useState<string>('');
+  const [selectedPaymentStatus, setSelectedPaymentStatus] = useState<string>('');
   const [search, setSearch] = useState('');
   const [isLoading, setIsLoading] = useState(true);
 
@@ -159,6 +161,7 @@ export default function AdminOrdersPage() {
   const [deliveryNoteOrder, setDeliveryNoteOrder] = useState<{ id: number; order_number: string } | null>(null);
   const [showOrderNumbers, setShowOrderNumbers] = useState(false);
   const [statusUpdating, setStatusUpdating] = useState(false);
+  const [paymentUpdating, setPaymentUpdating] = useState(false);
   const [updatingOrderIds, setUpdatingOrderIds] = useState<Record<number, boolean>>({});
   const [selectedOrderIds, setSelectedOrderIds] = useState<number[]>([]);
   const [bulkStatus, setBulkStatus] = useState<Order['order_status']>('processing');
@@ -289,6 +292,7 @@ export default function AdminOrdersPage() {
       const res = await api.getAdminOrders(token, {
         page,
         status: selectedStatus || undefined,
+        payment_status: selectedPaymentStatus || undefined,
         search: searchTerm || undefined,
       });
 
@@ -344,7 +348,7 @@ export default function AdminOrdersPage() {
       return;
     }
     fetchOrders(1);
-  }, [selectedStatus]);
+  }, [selectedStatus, selectedPaymentStatus]);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -386,6 +390,32 @@ export default function AdminOrdersPage() {
       setErrorMsg('Could not update order status. Please try again.');
     } finally {
       setStatusUpdating(false);
+    }
+  };
+
+  const handlePaymentStatusChange = async (newPaymentStatus: Order['payment_status']) => {
+    if (!activeOrder || activeOrder.payment_status === newPaymentStatus) return;
+
+    const token = localStorage.getItem('thyaga_admin_token') || '';
+    if (!token) return;
+
+    setPaymentUpdating(true);
+    try {
+      const res = await api.updateAdminOrderStatus(token, activeOrder.id, undefined, {
+        payment_status: newPaymentStatus,
+      });
+      if (res.success) {
+        applyUpdatedOrder(res.data);
+        const label = getPaymentStatusMeta(res.data.payment_status).label;
+        showFeedbackMessage(`Order #${activeOrder.order_number} marked as ${label}`);
+        if (selectedPaymentStatus && selectedPaymentStatus !== res.data.payment_status) {
+          fetchOrders(pagination.current_page);
+        }
+      }
+    } catch {
+      setErrorMsg('Could not update payment status. Please try again.');
+    } finally {
+      setPaymentUpdating(false);
     }
   };
 
@@ -642,20 +672,37 @@ export default function AdminOrdersPage() {
           </button>
         </form>
 
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-gray-500">Status:</span>
-          <select
-            value={selectedStatus}
-            onChange={(e) => setSelectedStatus(e.target.value)}
-            className="bg-gray-50 border border-gray-200 text-xs rounded-lg px-3 py-2 focus:outline-hidden"
-          >
-            <option value="">All Orders</option>
-            <option value="pending">Pending</option>
-            <option value="processing">Processing</option>
-            <option value="shipped">Shipped</option>
-            <option value="delivered">Delivered</option>
-            <option value="cancelled">Cancelled</option>
-          </select>
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-gray-500">Status:</span>
+            <select
+              value={selectedStatus}
+              onChange={(e) => setSelectedStatus(e.target.value)}
+              className="bg-gray-50 border border-gray-200 text-xs rounded-lg px-3 py-2 focus:outline-hidden"
+            >
+              <option value="">All Orders</option>
+              <option value="pending">Pending</option>
+              <option value="processing">Processing</option>
+              <option value="shipped">Shipped</option>
+              <option value="delivered">Delivered</option>
+              <option value="cancelled">Cancelled</option>
+            </select>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-gray-500">Payment:</span>
+            <select
+              value={selectedPaymentStatus}
+              onChange={(e) => setSelectedPaymentStatus(e.target.value)}
+              className="bg-gray-50 border border-gray-200 text-xs rounded-lg px-3 py-2 focus:outline-hidden"
+            >
+              <option value="">All Payments</option>
+              {PAYMENT_STATUS_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
       </div>
 
@@ -787,11 +834,21 @@ export default function AdminOrdersPage() {
                       <td className="p-3 font-black text-gray-900 whitespace-nowrap">
                         Rs. {Number(ord.total).toLocaleString()}
                       </td>
-                      <td className="p-3 uppercase font-semibold text-gray-600">
-                        <div>{ord.payment_method}</div>
+                      <td className="p-3 font-semibold text-gray-600">
+                        <div className="uppercase">{ord.payment_method}</div>
+                        {(() => {
+                          const paymentMeta = getPaymentStatusMeta(ord.payment_status);
+                          return (
+                            <span
+                              className={`inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap ${paymentMeta.badgeClass}`}
+                            >
+                              {paymentMeta.label}
+                            </span>
+                          );
+                        })()}
                         {ord.voucher_redemption_id && (
                           <span
-                            className={`inline-block mt-0.5 px-1.5 py-0.5 rounded text-[9px] font-bold normal-case ${
+                            className={`inline-block mt-1 ml-1 px-1.5 py-0.5 rounded text-[9px] font-bold normal-case ${
                               ord.voucher_hold?.status === 'released'
                                 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                                 : 'bg-purple-50 text-[#36135d] border border-purple-200'
@@ -969,6 +1026,20 @@ export default function AdminOrdersPage() {
                   <strong>{activeOrder.delivery_method === 'pickup' ? 'Store Pickup at:' : 'Shipping Address:'}</strong>{' '}
                   {activeOrder.shipping_address}, {activeOrder.shipping_city}
                 </div>
+                <div className="flex items-center gap-2 pt-0.5">
+                  <strong>Payment:</strong>
+                  <span className="uppercase font-semibold">{activeOrder.payment_method}</span>
+                  {(() => {
+                    const paymentMeta = getPaymentStatusMeta(activeOrder.payment_status);
+                    return (
+                      <span
+                        className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold border ${paymentMeta.badgeClass}`}
+                      >
+                        {paymentMeta.label}
+                      </span>
+                    );
+                  })()}
+                </div>
                 {activeOrder.notes && <div><strong>Notes:</strong> {activeOrder.notes}</div>}
               </div>
 
@@ -1017,24 +1088,46 @@ export default function AdminOrdersPage() {
               </div>
 
               {/* Status Transition Control */}
-              <div className="pt-3 border-t border-gray-100">
-                <label className="block font-bold text-gray-800 mb-1.5">
-                  Update Order Fulfillment Status:
-                </label>
-                <div className="flex items-center gap-2">
-                  <select
-                    disabled={statusUpdating}
-                    value={activeOrder.order_status}
-                    onChange={(e) => handleStatusChange(e.target.value)}
-                    className="flex-1 bg-purple-50 border border-purple-200 text-xs font-bold text-[#36135d] rounded-lg px-3 py-2 focus:outline-hidden"
-                  >
-                    <option value="pending">Pending (Awaiting Confirmation)</option>
-                    <option value="processing">Processing (Packing / Ready)</option>
-                    <option value="shipped">Shipped (Handed to Courier)</option>
-                    <option value="delivered">Delivered (Successfully Received)</option>
-                    <option value="cancelled">Cancelled</option>
-                  </select>
-                  {statusUpdating && <Loader2 className="w-4 h-4 animate-spin text-[#36135d]" />}
+              <div className="pt-3 border-t border-gray-100 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-gray-800 mb-1.5">
+                    Update Order Fulfillment Status:
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <select
+                      disabled={statusUpdating}
+                      value={activeOrder.order_status}
+                      onChange={(e) => handleStatusChange(e.target.value)}
+                      className="flex-1 bg-purple-50 border border-purple-200 text-xs font-bold text-[#36135d] rounded-lg px-3 py-2 focus:outline-hidden"
+                    >
+                      <option value="pending">Pending (Awaiting Confirmation)</option>
+                      <option value="processing">Processing (Packing / Ready)</option>
+                      <option value="shipped">Shipped (Handed to Courier)</option>
+                      <option value="delivered">Delivered (Successfully Received)</option>
+                      <option value="cancelled">Cancelled</option>
+                    </select>
+                    {statusUpdating && <Loader2 className="w-4 h-4 animate-spin text-[#36135d]" />}
+                  </div>
+                </div>
+                <div>
+                  <label className="block font-bold text-gray-800 mb-1.5">
+                    Update Payment Status:
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <select
+                      disabled={paymentUpdating}
+                      value={activeOrder.payment_status || 'pending'}
+                      onChange={(e) => handlePaymentStatusChange(e.target.value as Order['payment_status'])}
+                      className="flex-1 bg-gray-50 border border-gray-200 text-xs font-bold text-gray-800 rounded-lg px-3 py-2 focus:outline-hidden"
+                    >
+                      {PAYMENT_STATUS_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                    {paymentUpdating && <Loader2 className="w-4 h-4 animate-spin text-[#36135d]" />}
+                  </div>
                 </div>
               </div>
 

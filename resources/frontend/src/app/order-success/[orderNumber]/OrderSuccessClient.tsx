@@ -28,6 +28,7 @@ import { useCart } from '@/context/CartContext';
 import OrderReceipt from '@/components/order/OrderReceipt';
 import { getAssetUrl } from '@/utils/assets';
 import { lastOrderKey } from '@/utils/lastOrder';
+import { getPaymentStatusMeta } from '@/utils/paymentStatus';
 
 export default function OrderSuccessClient() {
   const params = useParams();
@@ -403,9 +404,10 @@ export default function OrderSuccessClient() {
               </div>
               <div className="flex justify-between">
                 <span className="text-gray-500">Payment Status:</span>
-                <span className={`font-bold uppercase ${isPaid ? 'text-emerald-600' : 'text-amber-600'}`}>
-                  {isPaid ? 'PAID' : (order.payment_status || 'PENDING')}
-                </span>
+                {(() => {
+                  const paymentMeta = getPaymentStatusMeta(isPaid ? 'paid' : order.payment_status);
+                  return <span className={`font-bold ${paymentMeta.textClass}`}>{paymentMeta.label}</span>;
+                })()}
               </div>
               <div className="flex justify-between">
                 <span className="text-gray-500">{isPickup ? 'Fulfillment:' : 'Estimated Delivery:'}</span>

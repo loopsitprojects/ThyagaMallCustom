@@ -308,7 +308,7 @@ export interface Order {
   voucher_owner_name?: string | null;
   voucher_hold?: ThyagaVoucherHoldSummary | null;
   payment_method: string;
-  payment_status: 'pending' | 'paid' | 'refunded';
+  payment_status: 'pending' | 'paid' | 'failed' | 'refunded';
   order_status: 'pending' | 'processing' | 'shipped' | 'delivered' | 'cancelled';
   notes?: string | null;
   created_at: string;

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Order } from '@/types';
 import { getAssetUrl } from '@/utils/assets';
+import { getPaymentStatusMeta } from '@/utils/paymentStatus';
 
 const PAYMENT_METHOD_LABELS: Record<string, string> = {
   cod: 'Cash on Delivery',
@@ -58,7 +59,10 @@ export default function OrderReceipt({ order, isPaid }: { order: Order; isPaid: 
           <div className="text-right">
             <p className="text-[8pt] font-bold uppercase tracking-wider text-gray-500">Payment</p>
             <p className="mt-1 font-semibold">{PAYMENT_METHOD_LABELS[order.payment_method] ?? order.payment_method}</p>
-            <p className={`mt-0.5 font-bold ${isPaid ? 'text-emerald-700' : 'text-amber-700'}`}>{isPaid ? 'PAID' : 'PAYMENT PENDING'}</p>
+            {(() => {
+              const paymentMeta = getPaymentStatusMeta(isPaid ? 'paid' : order.payment_status);
+              return <p className={`mt-0.5 font-bold ${paymentMeta.textClass}`}>{paymentMeta.label}</p>;
+            })()}
           </div>
         </div>
 
