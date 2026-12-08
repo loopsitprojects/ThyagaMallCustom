@@ -108,7 +108,7 @@ class WebxpayService
             'currency' => $this->currency,
             'custom_fields' => $customFieldsEncoded,
             'return_url' => $this->returnUrl,
-            'cancel_url' => $this->frontendUrl.'/checkout?payment_error=Payment%20was%20cancelled%20by%20user',
+            'cancel_url' => $this->frontendUrl.'/transaction-unsuccessful/?order='.urlencode($order->order_number).'&reason='.urlencode('Payment was cancelled by user'),
         ];
 
         if (! empty($this->merchantId)) {
@@ -300,15 +300,23 @@ class WebxpayService
     /**
      * Get frontend URL to redirect user after payment
      */
-    public function getFrontendRedirectUrl(string $orderNumber, bool $isSuccess, ?string $errorMessage = null): string
-    {
+    public function getFrontendRedirectUrl(
+        string $orderNumber,
+        bool $isSuccess,
+        ?string $errorMessage = null,
+        ?string $transactionId = null
+    ): string {
         $base = rtrim($this->frontendUrl, '/');
         if ($isSuccess) {
-            return "{$base}/order-success/?order={$orderNumber}&payment=paid";
+            $txSuffix = ($transactionId !== null && trim($transactionId) !== '')
+                ? '&tx='.urlencode(trim($transactionId))
+                : '';
+
+            return "{$base}/transaction-successful/?order=".urlencode($orderNumber)."&payment=paid{$txSuffix}";
         }
 
         $errorMsg = urlencode($errorMessage ?: 'Payment could not be completed. Please try again.');
 
-        return "{$base}/checkout/?payment_error={$errorMsg}&order={$orderNumber}";
+        return "{$base}/transaction-unsuccessful/?order=".urlencode($orderNumber)."&reason={$errorMsg}";
     }
 }

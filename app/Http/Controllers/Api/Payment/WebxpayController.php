@@ -48,7 +48,12 @@ class WebxpayController extends Controller
 
         // Already settled (e.g. gateway retried the callback) — don't process twice.
         if ($order->payment_status === 'paid') {
-            return redirect()->away($this->webxpayService->getFrontendRedirectUrl($order->order_number, true));
+            return redirect()->away($this->webxpayService->getFrontendRedirectUrl(
+                $order->order_number,
+                true,
+                null,
+                $result['transaction_id'] ?? null
+            ));
         }
 
         if ($result['is_valid'] && $result['status'] === 'success') {
@@ -86,7 +91,12 @@ class WebxpayController extends Controller
 
             SendOrderPlacedEmails::dispatchAfterResponse($order);
 
-            $successUrl = $this->webxpayService->getFrontendRedirectUrl($order->order_number, true);
+            $successUrl = $this->webxpayService->getFrontendRedirectUrl(
+                $order->order_number,
+                true,
+                null,
+                $result['transaction_id'] ?? null
+            );
 
             return redirect()->away($successUrl);
         }

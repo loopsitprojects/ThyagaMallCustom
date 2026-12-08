@@ -21,15 +21,16 @@ f:I[1507,["422","$2","9732","$3","3113","$4","9820","$5","9600","$6","2936","$7"
 15:"static/chunks/app/not-found-7e291c2149e82bf8.js"
 16:I[37145,["422","$2","3113","$4","668","$9","4345","$15"],"default"]
 1a:"$Sreact.suspense"
-1b:"static/chunks/752-af20b0c539ab754f.js"
-1c:"static/chunks/app/order-success/page-5f55689ff3c89848.js"
-1d:I[36535,["422","$2","668","$9","752","$1b","7359","$1c"],"default"]
-1e:I[90484,[],"OutletBoundary"]
-20:"ViewportBoundary"
-21:I[90484,[],"$20"]
-23:"MetadataBoundary"
-24:I[90484,[],"$23"]
-26:I[27123,[],"default",1]
+1b:"static/chunks/8288-7f5a0f727e194892.js"
+1c:"static/chunks/752-86e34b14a2d13b84.js"
+1d:"static/chunks/app/order-success/page-9b58eda1e41e031f.js"
+1e:I[83808,["422","$2","668","$9","8288","$1b","752","$1c","7359","$1d"],"default"]
+1f:I[90484,[],"OutletBoundary"]
+21:"ViewportBoundary"
+22:I[90484,[],"$21"]
+24:"MetadataBoundary"
+25:I[90484,[],"$24"]
+27:I[27123,[],"default",1]
 :HL["/thyaga/_next/static/media/0484562807a97172-s.p.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
 :HL["/thyaga/_next/static/media/7db6c35d839a711c-s.p.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
 :HL["/thyaga/_next/static/media/8888a3826f4a3af4-s.p.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
@@ -37,13 +38,13 @@ f:I[1507,["422","$2","9732","$3","3113","$4","9820","$5","9600","$6","2936","$7"
 :HL["/thyaga/_next/static/media/e4af272ccee01ff0-s.p.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
 :HL["/thyaga/_next/static/media/eafabf029ad39a43-s.p.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
 :HL["/thyaga/_next/static/css/bf9a7ce4f3a538bc.css","style"]
-:HL["/thyaga/_next/static/css/3e382d2f6a37b573.css","style"]
+:HL["/thyaga/_next/static/css/0c568c14033717e3.css","style"]
 18:X
-19:[["children",{"s":"__PAGE__","h":512,"d":{"r":["$","$1","c",{"children":[["$","$1a",null,{"fallback":null,"children":["$","$L1d",null,{}]}],null,["$","$L1e",null,{"children":["$","$1a",null,{"name":"Next.MetadataOutlet","children":"$@1f"}]}]]}],"p":false,"v":null}}]]
+19:[["children",{"s":"__PAGE__","h":512,"d":{"r":["$","$1","c",{"children":[["$","$1a",null,{"fallback":null,"children":["$","$L1e",null,{}]}],null,["$","$L1f",null,{"children":["$","$1a",null,{"name":"Next.MetadataOutlet","children":"$@20"}]}]]}],"p":false,"v":null}}]]
 17:[["children",{"s":"order-success","h":512,"d":{"r":["$","$1","c",{"children":[null,["$","$L13",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$L14",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":"$undefined","forbidden":"$undefined","unauthorized":"$undefined"}]]}],"p":false,"v":"$18"},"c":"$Q19"}]]
-0:{"P":null,"c":["","order-success",""],"q":"","i":false,"t":{"t":{"s":"","h":528,"d":{"r":["$","$1","c",{"children":[[["$","link","0",{"rel":"stylesheet","href":"/thyaga/_next/static/css/bf9a7ce4f3a538bc.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}],["$","link","1",{"rel":"stylesheet","href":"/thyaga/_next/static/css/3e382d2f6a37b573.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}]],["$","html",null,{"lang":"en","className":"__variable_afd7e2 __variable_ef9d51 h-full antialiased","children":["$","body",null,{"className":"min-h-full flex flex-col bg-[#f8f9fa] text-gray-900 font-sans","children":["$","$Lc",null,{"children":["$","$Ld",null,{"children":["$","$Lf",null,{"children":["$","$L11",null,{"children":["$","$L12",null,{"children":["$","$L13",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$L14",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":[["$","$L16",null,{}],[]],"forbidden":"$undefined","unauthorized":"$undefined"}]}]}]}]}]}]}]}]]}],"p":false,"v":null},"c":"$Q17"},"h":{"r":["$","$1","h",{"children":[null,["$","$L21",null,{"children":"$L22"}],["$","$L24",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$1a",null,{"name":"Next.Metadata","children":"$L25"}]}],null]}],["$","meta",null,{"name":"next-size-adjust","content":""}]]}],"p":false,"v":null}},"m":"$undefined","G":["$26",[]],"S":true,"r":"$undefined","s":"$undefined","a":"$undefined","l":"$undefined","p":"$undefined","d":"$undefined","b":"GUL2c7nxAu24fjqFxapgN"}
+0:{"P":null,"c":["","order-success",""],"q":"","i":false,"t":{"t":{"s":"","h":528,"d":{"r":["$","$1","c",{"children":[[["$","link","0",{"rel":"stylesheet","href":"/thyaga/_next/static/css/bf9a7ce4f3a538bc.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}],["$","link","1",{"rel":"stylesheet","href":"/thyaga/_next/static/css/0c568c14033717e3.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}]],["$","html",null,{"lang":"en","className":"__variable_afd7e2 __variable_ef9d51 h-full antialiased","children":["$","body",null,{"className":"min-h-full flex flex-col bg-[#f8f9fa] text-gray-900 font-sans","children":["$","$Lc",null,{"children":["$","$Ld",null,{"children":["$","$Lf",null,{"children":["$","$L11",null,{"children":["$","$L12",null,{"children":["$","$L13",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$L14",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":[["$","$L16",null,{}],[]],"forbidden":"$undefined","unauthorized":"$undefined"}]}]}]}]}]}]}]}]]}],"p":false,"v":null},"c":"$Q17"},"h":{"r":["$","$1","h",{"children":[null,["$","$L22",null,{"children":"$L23"}],["$","$L25",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$1a",null,{"name":"Next.Metadata","children":"$L26"}]}],null]}],["$","meta",null,{"name":"next-size-adjust","content":""}]]}],"p":false,"v":null}},"m":"$undefined","G":["$27",[]],"S":true,"r":"$undefined","s":"$undefined","a":"$undefined","l":"$undefined","p":"$undefined","d":"$undefined","b":"6K30ehTLhoiyamTWt4xb2"}
 18:C
-22:[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]
-27:I[86869,[],"IconMark"]
-1f:null
-25:[["$","title","0",{"children":"Thyaga Mall – Premier Online Shopping in Sri Lanka | Flash Deals & Vouchers"}],["$","meta","1",{"name":"description","content":"Shop authentic electronics, home essentials, beauty, and food products with Thyaga Gift Vouchers. Enjoy 24H flash deals and free Colombo 1–15 shipping on orders over Rs. 2,999."}],["$","link","2",{"rel":"shortcut icon","href":"/thyaga/favicon.ico"}],["$","link","3",{"rel":"icon","href":"/thyaga/favicon.ico","sizes":"any"}],["$","link","4",{"rel":"icon","href":"/thyaga/favicon.png","type":"image/png","sizes":"32x32"}],["$","link","5",{"rel":"icon","href":"/thyaga/icon-192.png","type":"image/png","sizes":"192x192"}],["$","link","6",{"rel":"apple-touch-icon","href":"/thyaga/apple-touch-icon.png","sizes":"180x180"}],["$","$L27","7",{}]]
+23:[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]
+28:I[86869,[],"IconMark"]
+20:null
+26:[["$","title","0",{"children":"Thyaga Mall – Premier Online Shopping in Sri Lanka | Flash Deals & Vouchers"}],["$","meta","1",{"name":"description","content":"Shop authentic electronics, home essentials, beauty, and food products with Thyaga Gift Vouchers. Enjoy 24H flash deals and free Colombo 1–15 shipping on orders over Rs. 2,999."}],["$","link","2",{"rel":"shortcut icon","href":"/thyaga/favicon.ico"}],["$","link","3",{"rel":"icon","href":"/thyaga/favicon.ico","sizes":"any"}],["$","link","4",{"rel":"icon","href":"/thyaga/favicon.png","type":"image/png","sizes":"32x32"}],["$","link","5",{"rel":"icon","href":"/thyaga/icon-192.png","type":"image/png","sizes":"192x192"}],["$","link","6",{"rel":"apple-touch-icon","href":"/thyaga/apple-touch-icon.png","sizes":"180x180"}],["$","$L28","7",{}]]

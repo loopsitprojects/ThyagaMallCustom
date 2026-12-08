@@ -9,6 +9,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Testing\TestResponse;
 use OpenSSLAsymmetricKey;
 use Tests\TestCase;
 
@@ -49,10 +50,11 @@ class WebxpayCallbackTest extends TestCase
         return Order::firstOrFail();
     }
 
-    private function signedCallback(string $payment): void
+    private function signedCallback(string $payment): TestResponse
     {
         openssl_private_encrypt($payment, $signature, $this->privateKey);
-        $this->post('/api/payment/webxpay/callback', [
+
+        return $this->post('/api/payment/webxpay/callback', [
             'payment' => base64_encode($payment),
             'signature' => base64_encode($signature),
         ])->assertRedirect();
@@ -62,7 +64,12 @@ class WebxpayCallbackTest extends TestCase
     {
         $order = $this->cardOrder();
 
-        $this->signedCallback("{$order->order_number}|T372016I24522| 2026-12-03 09:57:52|00| Approved|40");
+        $response = $this->signedCallback("{$order->order_number}|T372016I24522| 2026-12-03 09:57:52|00| Approved|40");
+        $location = (string) $response->headers->get('Location');
+
+        $this->assertStringContainsString('/transaction-successful/', $location);
+        $this->assertStringContainsString("order={$order->order_number}", $location);
+        $this->assertStringContainsString('tx=T372016I24522', $location);
 
         $this->assertSame('paid', $order->fresh()->payment_status);
         $this->assertStringContainsString('T372016I24522', $order->fresh()->notes);
@@ -75,7 +82,11 @@ class WebxpayCallbackTest extends TestCase
         $order = $this->cardOrder();
         $order->update(['voucher_redemption_id' => 'RED-1']);
 
-        $this->signedCallback("{$order->order_number}|T372016I24522| 2026-12-03 09:57:52|15| No such issuer|1");
+        $response = $this->signedCallback("{$order->order_number}|T372016I24522| 2026-12-03 09:57:52|15| No such issuer|1");
+        $location = (string) $response->headers->get('Location');
+
+        $this->assertStringContainsString('/transaction-unsuccessful/', $location);
+        $this->assertStringContainsString("order={$order->order_number}", $location);
 
         $this->assertSame('pending', $order->fresh()->payment_status);
         Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), 'cancel-redemption/RED-1'));
