@@ -190,7 +190,7 @@ class WebxpayService
             $transactionId = $parsed['transaction_id'] ?? null;
 
             if (! $signatureValid) {
-                Log::warning('WebXpay callback rejected: invalid or missing signature', [
+                Log::error('WebXpay callback rejected: invalid or missing signature', [
                     'mode' => $this->mode,
                     'order_number' => $orderNumber,
                     'decoded_status_code' => $parsed['status_code'] ?? null,
@@ -211,6 +211,13 @@ class WebxpayService
                 $customParts = explode('|', (string) base64_decode($customFieldsEncoded));
                 $orderNumber = $customParts[0] ?? null;
             }
+        } else {
+            Log::error('WebXpay callback rejected: missing payment payload', [
+                'method' => $request->method(),
+                'keys' => array_keys($request->all()),
+                'mode' => $this->mode,
+                'has_public_key' => ! empty($this->publicKey),
+            ]);
         }
 
         // Unsigned fields are only used to find the order for the "payment failed" redirect.
