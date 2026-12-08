@@ -1255,7 +1255,12 @@ export const api = {
     });
   },
 
-  async updateAdminOrderStatus(token: string, id: number, status: string): Promise<{
+  async updateAdminOrderStatus(
+    token: string,
+    id: number,
+    status: string,
+    options?: { reverse_voucher?: boolean }
+  ): Promise<{
     success: boolean;
     message: string;
     data: Order;
@@ -1263,7 +1268,26 @@ export const api = {
     return fetcher(`/admin/orders/${id}/status`, {
       method: 'PUT',
       headers: { Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ order_status: status }),
+      body: JSON.stringify({
+        order_status: status,
+        ...(options?.reverse_voucher ? { reverse_voucher: true } : {}),
+      }),
+    });
+  },
+
+  async reverseAdminOrderVoucher(
+    token: string,
+    id: number,
+    reason?: string
+  ): Promise<{
+    success: boolean;
+    message: string;
+    data: Order;
+  }> {
+    return fetcher(`/admin/orders/${id}/reverse-voucher`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify(reason ? { reason } : {}),
     });
   },
 
@@ -1289,7 +1313,8 @@ export const api = {
 
   async deleteAdminOrder(
     token: string,
-    id: number
+    id: number,
+    options?: { reverse_voucher?: boolean }
   ): Promise<{
     success: boolean;
     message: string;
@@ -1297,9 +1322,11 @@ export const api = {
       order_id: number;
       order_number: string;
       restored_units: number;
+      voucher_reversed?: boolean;
     };
   }> {
-    return fetcher(`/admin/orders/${id}`, {
+    const qs = options?.reverse_voucher ? '?reverse_voucher=1' : '';
+    return fetcher(`/admin/orders/${id}${qs}`, {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${token}` },
     });

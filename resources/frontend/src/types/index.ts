@@ -280,6 +280,15 @@ export interface OrderMerchantDispatch {
   cost_total: number | string;
 }
 
+export interface ThyagaVoucherHoldSummary {
+  id: number;
+  redemption_id: string;
+  voucher_code: string | null;
+  amount: number | string;
+  status: 'held' | 'used' | 'releasing' | 'released' | 'release_failed';
+  released_at: string | null;
+}
+
 export interface Order {
   id: number;
   order_number: string;
@@ -297,6 +306,7 @@ export interface Order {
   voucher_code?: string | null;
   voucher_redemption_id?: string | null;
   voucher_owner_name?: string | null;
+  voucher_hold?: ThyagaVoucherHoldSummary | null;
   payment_method: string;
   payment_status: 'pending' | 'paid' | 'refunded';
   order_status: 'pending' | 'processing' | 'shipped' | 'delivered' | 'cancelled';

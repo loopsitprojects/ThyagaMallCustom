@@ -402,6 +402,86 @@ class ThyagaVoucherService
     }
 
     /**
+     * Reverse / release a voucher redemption attached to an order from the admin portal.
+     *
+     * @return array{success: bool, status_code: int, message: string, error_code?: ?string, hold?: ThyagaVoucherHold}
+     */
+    public function reverseForOrder(Order $order, ?string $reason = null): array
+    {
+        $redemptionId = trim((string) ($order->voucher_redemption_id ?? ''));
+        if ($redemptionId === '') {
+            return [
+                'success' => false,
+                'status_code' => 422,
+                'message' => 'This order does not have a Thyāga voucher redemption to reverse.',
+            ];
+        }
+
+        $existingHold = ThyagaVoucherHold::where('redemption_id', $redemptionId)->first();
+        if ($existingHold && $existingHold->status === ThyagaVoucherHold::STATUS_RELEASED) {
+            return [
+                'success' => false,
+                'status_code' => 422,
+                'message' => 'This Thyāga voucher redemption has already been reversed.',
+            ];
+        }
+
+        if (! $this->isConfigured()) {
+            return [
+                'success' => false,
+                'status_code' => 503,
+                'message' => 'Thyāga Voucher integration is not configured in backend settings (.env).',
+            ];
+        }
+
+        $result = $this->cancelRedemption($redemptionId);
+
+        if (! $result['success']) {
+            $detail = is_array($result['raw'] ?? null)
+                ? ($result['raw']['message'] ?? $result['raw']['detail'] ?? null)
+                : null;
+            $baseMessage = (string) ($result['message'] ?? 'Could not reverse the Thyāga voucher redemption.');
+            if (is_string($detail) && $detail !== '' && ! str_contains($baseMessage, $detail)) {
+                $baseMessage .= " ({$detail})";
+            }
+
+            $statusCode = (int) ($result['status_code'] ?? 422);
+
+            return [
+                'success' => false,
+                'status_code' => $statusCode >= 400 && $statusCode < 600 ? $statusCode : 422,
+                'error_code' => $result['error_code'] ?? null,
+                'message' => $baseMessage,
+            ];
+        }
+
+        $hold = ThyagaVoucherHold::updateOrCreate(
+            ['redemption_id' => $redemptionId],
+            [
+                'voucher_code' => $existingHold?->voucher_code ?: ($order->voucher_code ?: null),
+                'amount' => $existingHold ? (float) $existingHold->amount : (float) $order->discount,
+                'status' => ThyagaVoucherHold::STATUS_RELEASED,
+                'order_id' => $order->id,
+                'expires_at' => $existingHold?->expires_at ?? now(),
+                'released_at' => now(),
+            ]
+        );
+
+        $cleanReason = trim((string) $reason);
+        $noteSuffix = $cleanReason !== '' ? " ({$cleanReason})" : '';
+        $order->update([
+            'notes' => trim(($order->notes ? $order->notes."\n" : '')."[Thyāga voucher reversed{$noteSuffix}: {$redemptionId}]"),
+        ]);
+
+        return [
+            'success' => true,
+            'status_code' => 200,
+            'message' => 'Thyāga voucher redemption reversed and funds released.',
+            'hold' => $hold,
+        ];
+    }
+
+    /**
      * The first known Thyāga error code in an error body, else the first code-like value.
      *
      * @param  array<string, mixed>  $body

@@ -18,6 +18,8 @@ import {
   Mail,
   Trash2,
   AlertTriangle,
+  RotateCcw,
+  Ticket,
 } from 'lucide-react';
 import { api } from '@/services/api';
 import { Order, OrderMerchantDispatch } from '@/types';
@@ -62,6 +64,10 @@ const ORDER_STATUS_OPTIONS: Array<{
     headerClass: 'text-red-700',
   },
 ];
+
+function hasReversibleVoucher(order: Order | null | undefined): boolean {
+  return Boolean(order?.voucher_redemption_id) && order?.voucher_hold?.status !== 'released';
+}
 
 interface MerchantGroupItem {
   productName: string;
@@ -160,6 +166,13 @@ export default function AdminOrdersPage() {
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
   const [deleteTargetOrder, setDeleteTargetOrder] = useState<Order | null>(null);
   const [deletingOrder, setDeletingOrder] = useState(false);
+  const [deleteReverseVoucher, setDeleteReverseVoucher] = useState(true);
+  const [reversingVoucher, setReversingVoucher] = useState(false);
+  const [confirmReverseInline, setConfirmReverseInline] = useState(false);
+  const [voucherReverseReason, setVoucherReverseReason] = useState('');
+  const [voucherError, setVoucherError] = useState<string | null>(null);
+  const [cancelVoucherPrompt, setCancelVoucherPrompt] = useState<Order | null>(null);
+  const [cancellingWithVoucher, setCancellingWithVoucher] = useState(false);
   const [selectedMerchantKeys, setSelectedMerchantKeys] = useState<string[]>([]);
   const [merchantEmails, setMerchantEmails] = useState<Record<string, string>>({});
   const [sendingMerchants, setSendingMerchants] = useState(false);
@@ -185,7 +198,21 @@ export default function AdminOrdersPage() {
   const openOrderModal = (ord: Order) => {
     setDispatchOrder(null);
     setActiveOrder(ord);
+    setConfirmReverseInline(false);
+    setVoucherReverseReason('');
+    setVoucherError(null);
     initMerchantSelection(ord);
+  };
+
+  const openDeleteModal = (ord: Order) => {
+    setDeleteTargetOrder(ord);
+    setDeleteReverseVoucher(hasReversibleVoucher(ord));
+  };
+
+  const applyUpdatedOrder = (updated: Order) => {
+    setOrders((prev) => prev.map((o) => (o.id === updated.id ? updated : o)));
+    setActiveOrder((prev) => (prev && prev.id === updated.id ? updated : prev));
+    setDispatchOrder((prev) => (prev && prev.id === updated.id ? updated : prev));
   };
 
   const openDispatchModal = (ord: Order) => {
@@ -332,6 +359,11 @@ export default function AdminOrdersPage() {
 
   const handleStatusChange = async (newStatus: string) => {
     if (!activeOrder) return;
+    if (newStatus === 'cancelled' && hasReversibleVoucher(activeOrder)) {
+      setCancelVoucherPrompt(activeOrder);
+      return;
+    }
+
     const token = localStorage.getItem('thyaga_admin_token') || '';
     if (!token) return;
 
@@ -359,6 +391,11 @@ export default function AdminOrdersPage() {
 
   const handleInlineStatusChange = async (order: Order, newStatus: Order['order_status']) => {
     if (order.order_status === newStatus || updatingOrderIds[order.id]) {
+      return;
+    }
+
+    if (newStatus === 'cancelled' && hasReversibleVoucher(order)) {
+      setCancelVoucherPrompt(order);
       return;
     }
 
@@ -454,6 +491,64 @@ export default function AdminOrdersPage() {
     }
   };
 
+  const handleReverseVoucher = async (targetOrder: Order) => {
+    if (reversingVoucher) return;
+    const token = localStorage.getItem('thyaga_admin_token') || '';
+    if (!token) return;
+
+    setReversingVoucher(true);
+    setVoucherError(null);
+    setErrorMsg(null);
+    try {
+      const res = await api.reverseAdminOrderVoucher(
+        token,
+        targetOrder.id,
+        voucherReverseReason.trim() || undefined
+      );
+      if (res.success) {
+        applyUpdatedOrder(res.data);
+        setConfirmReverseInline(false);
+        setVoucherReverseReason('');
+        showFeedbackMessage(res.message);
+      } else {
+        setVoucherError(res.message || 'Could not reverse voucher redemption.');
+      }
+    } catch (err: unknown) {
+      setVoucherError(err instanceof Error ? err.message : 'Failed to reverse Thyāga voucher.');
+    } finally {
+      setReversingVoucher(false);
+    }
+  };
+
+  const handleCancelOrderWithChoice = async (reverseVoucher: boolean) => {
+    if (!cancelVoucherPrompt || cancellingWithVoucher) return;
+    const token = localStorage.getItem('thyaga_admin_token') || '';
+    if (!token) return;
+
+    setCancellingWithVoucher(true);
+    setErrorMsg(null);
+    try {
+      const res = await api.updateAdminOrderStatus(token, cancelVoucherPrompt.id, 'cancelled', {
+        reverse_voucher: reverseVoucher,
+      });
+      if (res.success) {
+        applyUpdatedOrder(res.data);
+        setCancelVoucherPrompt(null);
+        showFeedbackMessage(res.message);
+        if (selectedStatus && selectedStatus !== 'cancelled') {
+          fetchOrders(pagination.current_page);
+        }
+      } else {
+        setErrorMsg(res.message || 'Could not cancel order.');
+      }
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : 'Could not cancel order.');
+      setCancelVoucherPrompt(null);
+    } finally {
+      setCancellingWithVoucher(false);
+    }
+  };
+
   const handleConfirmDeleteOrder = async () => {
     if (!deleteTargetOrder || deletingOrder || !isSuperAdmin) return;
     const token = localStorage.getItem('thyaga_admin_token') || '';
@@ -463,9 +558,12 @@ export default function AdminOrdersPage() {
     setErrorMsg(null);
     const targetId = deleteTargetOrder.id;
     const remainingOnPage = orders.length - 1;
+    const shouldReverseVoucher = hasReversibleVoucher(deleteTargetOrder) && deleteReverseVoucher;
 
     try {
-      const res = await api.deleteAdminOrder(token, targetId);
+      const res = await api.deleteAdminOrder(token, targetId, {
+        reverse_voucher: shouldReverseVoucher,
+      });
       if (res.success) {
         setOrders((prev) => prev.filter((o) => o.id !== targetId));
         setSelectedOrderIds((prev) => prev.filter((id) => id !== targetId));
@@ -689,7 +787,20 @@ export default function AdminOrdersPage() {
                       <td className="p-3 font-black text-gray-900 whitespace-nowrap">
                         Rs. {Number(ord.total).toLocaleString()}
                       </td>
-                      <td className="p-3 uppercase font-semibold text-gray-600">{ord.payment_method}</td>
+                      <td className="p-3 uppercase font-semibold text-gray-600">
+                        <div>{ord.payment_method}</div>
+                        {ord.voucher_redemption_id && (
+                          <span
+                            className={`inline-block mt-0.5 px-1.5 py-0.5 rounded text-[9px] font-bold normal-case ${
+                              ord.voucher_hold?.status === 'released'
+                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                : 'bg-purple-50 text-[#36135d] border border-purple-200'
+                            }`}
+                          >
+                            {ord.voucher_hold?.status === 'released' ? 'Voucher Reversed' : 'Thyāga Voucher'}
+                          </span>
+                        )}
+                      </td>
                       <td className="p-3">
                         <div className="flex items-center gap-1.5">
                           <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase whitespace-nowrap ${
@@ -783,7 +894,7 @@ export default function AdminOrdersPage() {
                           {isSuperAdmin && (
                             <button
                               type="button"
-                              onClick={() => setDeleteTargetOrder(ord)}
+                              onClick={() => openDeleteModal(ord)}
                               className="bg-rose-50 hover:bg-rose-600 hover:text-white text-rose-600 px-2 py-1.5 rounded-lg font-bold text-xs transition cursor-pointer flex items-center gap-1 border border-rose-200"
                               title="Delete order and restore product stock (Super Admin only)"
                               aria-label={`Delete order ${ord.order_number}`}
@@ -927,6 +1038,113 @@ export default function AdminOrdersPage() {
                 </div>
               </div>
 
+              {/* Thyāga Voucher Redemption & One-Click Reversal */}
+              {activeOrder.voucher_redemption_id && (
+                <div className="pt-3 border-t border-gray-100">
+                  <div
+                    className={`rounded-xl border p-3.5 space-y-2.5 ${
+                      activeOrder.voucher_hold?.status === 'released'
+                        ? 'bg-emerald-50/70 border-emerald-200'
+                        : 'bg-purple-50/60 border-purple-200'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 font-bold text-gray-900">
+                          <Ticket className="w-3.5 h-3.5 text-[#36135d]" />
+                          <span>Thyāga Voucher Redemption</span>
+                          {activeOrder.voucher_hold?.status === 'released' ? (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
+                              <CheckCircle2 className="w-3 h-3" />
+                              Reversed
+                            </span>
+                          ) : (
+                            <span className="text-[10px] font-bold bg-purple-100 text-[#36135d] px-2 py-0.5 rounded-full">
+                              Active / Used
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-gray-600 mt-1 space-y-0.5">
+                          <div>
+                            Code: <span className="font-mono font-bold text-gray-900">{activeOrder.voucher_code || activeOrder.voucher_hold?.voucher_code || 'THYAGA-VOUCHER'}</span>
+                            {activeOrder.voucher_owner_name && (
+                              <span className="text-gray-500"> &bull; {activeOrder.voucher_owner_name}</span>
+                            )}
+                          </div>
+                          <div>
+                            Redemption ID: <span className="font-mono text-gray-800">{activeOrder.voucher_redemption_id}</span>
+                          </div>
+                          <div>
+                            Redeemed Amount: <strong className="text-[#36135d]">Rs. {Number(activeOrder.voucher_hold?.amount ?? activeOrder.discount).toLocaleString()}</strong>
+                            {activeOrder.voucher_hold?.released_at && (
+                              <span className="text-emerald-700 ml-2">
+                                (Released {new Date(activeOrder.voucher_hold.released_at).toLocaleString()})
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      {hasReversibleVoucher(activeOrder) && !confirmReverseInline && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setVoucherError(null);
+                            setConfirmReverseInline(true);
+                          }}
+                          className="shrink-0 bg-white hover:bg-rose-600 hover:text-white text-rose-700 border border-rose-200 px-3 py-1.5 rounded-lg font-bold text-[11px] transition cursor-pointer flex items-center gap-1.5 shadow-2xs"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                          <span>Reverse Voucher</span>
+                        </button>
+                      )}
+                    </div>
+
+                    {confirmReverseInline && hasReversibleVoucher(activeOrder) && (
+                      <div className="pt-2 border-t border-purple-200/70 space-y-2">
+                        <input
+                          type="text"
+                          value={voucherReverseReason}
+                          onChange={(e) => setVoucherReverseReason(e.target.value)}
+                          placeholder="Reason for reversal (optional, e.g. customer requested refund)"
+                          disabled={reversingVoucher}
+                          className="w-full px-3 py-1.5 text-[11px] bg-white border border-gray-200 rounded-lg focus:outline-none focus:border-[#36135d]"
+                        />
+                        <div className="flex items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            disabled={reversingVoucher}
+                            onClick={() => {
+                              setConfirmReverseInline(false);
+                              setVoucherReverseReason('');
+                              setVoucherError(null);
+                            }}
+                            className="px-3 py-1.5 rounded-lg border border-gray-200 bg-white text-gray-600 font-bold text-[11px] hover:bg-gray-50 cursor-pointer disabled:opacity-50"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            disabled={reversingVoucher}
+                            onClick={() => handleReverseVoucher(activeOrder)}
+                            className="bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white px-3.5 py-1.5 rounded-lg font-bold text-[11px] transition cursor-pointer flex items-center gap-1.5"
+                          >
+                            {reversingVoucher ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RotateCcw className="w-3.5 h-3.5" />}
+                            <span>{reversingVoucher ? 'Reversing...' : 'Confirm Reverse Voucher'}</span>
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {voucherError && (
+                      <div className="text-[11px] font-semibold text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+                        {voucherError}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
               {/* Customer Delivery Note (delivery orders only) */}
               {activeOrder.delivery_method !== 'pickup' && (
                 <div className="pt-3 border-t border-gray-100 flex items-center justify-between gap-3">
@@ -982,7 +1200,7 @@ export default function AdminOrdersPage() {
                   </span>
                   <button
                     type="button"
-                    onClick={() => setDeleteTargetOrder(activeOrder)}
+                    onClick={() => openDeleteModal(activeOrder)}
                     className="shrink-0 bg-rose-50 hover:bg-rose-600 hover:text-white text-rose-700 px-3 py-1.5 rounded-lg font-bold transition cursor-pointer flex items-center gap-1.5 border border-rose-200"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -1116,6 +1334,23 @@ export default function AdminOrdersPage() {
               unit(s)) will be added back to their product stock automatically. This cannot be undone.
             </div>
 
+            {hasReversibleVoucher(deleteTargetOrder) && (
+              <label className="flex items-start gap-2.5 p-3 rounded-xl border border-purple-200 bg-purple-50/70 text-xs text-gray-800 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={deleteReverseVoucher}
+                  disabled={deletingOrder}
+                  onChange={(e) => setDeleteReverseVoucher(e.target.checked)}
+                  className="mt-0.5 w-4 h-4 rounded border-gray-300 text-[#36135d] accent-[#36135d] cursor-pointer shrink-0"
+                />
+                <span>
+                  <strong className="text-[#36135d]">Reverse Thyāga voucher redemption</strong>{' '}
+                  (Rs. {Number(deleteTargetOrder.voucher_hold?.amount ?? deleteTargetOrder.discount).toLocaleString()} &bull;{' '}
+                  <span className="font-mono">{deleteTargetOrder.voucher_redemption_id}</span>) so the customer gets the voucher balance back.
+                </span>
+              </label>
+            )}
+
             <div className="flex items-center justify-end gap-2 pt-1">
               <button
                 type="button"
@@ -1133,6 +1368,75 @@ export default function AdminOrdersPage() {
               >
                 {deletingOrder ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
                 <span>{deletingOrder ? 'Deleting...' : 'Delete & Restore Stock'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Cancel Order Voucher Prompt Modal (when cancelling an order with an active Thyāga voucher) */}
+      {cancelVoucherPrompt && (
+        <div className="fixed inset-0 z-[60] overflow-y-auto bg-black/55 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-purple-100 text-[#36135d] flex items-center justify-center shrink-0">
+                <RotateCcw className="w-5 h-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <h3 className="text-base font-black text-gray-900">
+                  Reverse Voucher on Cancel?
+                </h3>
+                <p className="text-xs text-gray-500 mt-0.5">
+                  Order #{cancelVoucherPrompt.order_number} used a Thyāga voucher (Rs.{' '}
+                  {Number(cancelVoucherPrompt.voucher_hold?.amount ?? cancelVoucherPrompt.discount).toLocaleString()}).
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={cancellingWithVoucher}
+                onClick={() => setCancelVoucherPrompt(null)}
+                className="text-gray-400 hover:text-gray-600 cursor-pointer disabled:opacity-40"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="bg-purple-50 border border-purple-200 rounded-xl p-3 text-xs text-gray-800 space-y-1">
+              <div>
+                <strong>Voucher Code:</strong>{' '}
+                <span className="font-mono">{cancelVoucherPrompt.voucher_code || 'THYAGA-VOUCHER'}</span>
+              </div>
+              <div>
+                <strong>Redemption ID:</strong>{' '}
+                <span className="font-mono">{cancelVoucherPrompt.voucher_redemption_id}</span>
+              </div>
+            </div>
+
+            <div className="flex flex-col sm:flex-row sm:justify-end gap-2 pt-1">
+              <button
+                type="button"
+                disabled={cancellingWithVoucher}
+                onClick={() => setCancelVoucherPrompt(null)}
+                className="px-3.5 py-2 rounded-lg border border-gray-200 text-xs font-bold text-gray-700 hover:bg-gray-50 transition cursor-pointer disabled:opacity-50"
+              >
+                Back
+              </button>
+              <button
+                type="button"
+                disabled={cancellingWithVoucher}
+                onClick={() => handleCancelOrderWithChoice(false)}
+                className="px-3.5 py-2 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-bold transition cursor-pointer disabled:opacity-50"
+              >
+                Cancel Order Only
+              </button>
+              <button
+                type="button"
+                disabled={cancellingWithVoucher}
+                onClick={() => handleCancelOrderWithChoice(true)}
+                className="bg-[#36135d] hover:bg-[#4c1c82] disabled:opacity-60 text-white px-4 py-2 rounded-lg text-xs font-bold transition cursor-pointer disabled:cursor-not-allowed flex items-center justify-center gap-1.5 shadow-sm"
+              >
+                {cancellingWithVoucher ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RotateCcw className="w-3.5 h-3.5" />}
+                <span>Cancel &amp; Reverse Voucher</span>
               </button>
             </div>
           </div>

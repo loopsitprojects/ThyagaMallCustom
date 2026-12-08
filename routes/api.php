@@ -278,6 +278,7 @@ Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function ()
         Route::put('/order-numbers', [AdminOrderNumberController::class, 'update']);
         Route::get('/orders/{id}', [AdminOrderController::class, 'show']);
         Route::put('/orders/{id}/status', [AdminOrderController::class, 'updateStatus']);
+        Route::post('/orders/{id}/reverse-voucher', [AdminOrderController::class, 'reverseVoucher']);
         Route::get('/orders/{id}/waybills', [AdminOrderController::class, 'waybills']);
         Route::post('/orders/{id}/send-to-merchants', [AdminOrderController::class, 'sendToMerchants']);
         Route::get('/orders/{id}/waybill-print/{merchantId?}', [AdminOrderController::class, 'printWaybill']);

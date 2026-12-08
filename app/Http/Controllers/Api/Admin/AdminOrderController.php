@@ -8,8 +8,10 @@ use App\Models\ActivityLog;
 use App\Models\Order;
 use App\Models\OrderMerchantDispatch;
 use App\Models\Product;
+use App\Models\ThyagaVoucherHold;
 use App\Services\OrderMerchantSeparator;
 use App\Services\StorePickupSettings;
+use App\Services\ThyagaVoucherService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -20,7 +22,7 @@ class AdminOrderController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $query = Order::with(['items.product.merchant', 'merchantDispatches'])->latest();
+        $query = Order::with(['items.product.merchant', 'merchantDispatches', 'voucherHold'])->latest();
 
         if ($status = $request->query('status')) {
             $query->where('order_status', $status);
@@ -51,7 +53,7 @@ class AdminOrderController extends Controller
 
     public function show(int $id): JsonResponse
     {
-        $order = Order::with(['items.product.images', 'items.product.merchant', 'merchantDispatches'])->findOrFail($id);
+        $order = Order::with(['items.product.images', 'items.product.merchant', 'merchantDispatches', 'voucherHold'])->findOrFail($id);
 
         return response()->json([
             'success' => true,
@@ -59,17 +61,45 @@ class AdminOrderController extends Controller
         ]);
     }
 
-    public function updateStatus(Request $request, int $id): JsonResponse
+    public function updateStatus(Request $request, int $id, ThyagaVoucherService $voucherService): JsonResponse
     {
-        $order = Order::findOrFail($id);
+        $order = Order::with('voucherHold')->findOrFail($id);
 
         $validated = $request->validate([
             'order_status' => 'sometimes|required|in:pending,processing,shipped,delivered,cancelled',
             'payment_status' => 'sometimes|required|in:pending,paid,refunded',
             'notes' => 'nullable|string',
+            'reverse_voucher' => 'sometimes|boolean',
         ]);
 
-        $order->update($validated);
+        $wantsVoucherReversal = ($validated['order_status'] ?? null) === 'cancelled'
+            && $request->boolean('reverse_voucher')
+            && ! empty($order->voucher_redemption_id)
+            && $order->voucherHold?->status !== ThyagaVoucherHold::STATUS_RELEASED;
+
+        $reversedVoucher = false;
+        if ($wantsVoucherReversal) {
+            $reversal = $voucherService->reverseForOrder($order, 'Order cancelled by admin');
+            if (! $reversal['success']) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $reversal['message'],
+                    'error_code' => $reversal['error_code'] ?? null,
+                ], $reversal['status_code']);
+            }
+            $reversedVoucher = true;
+            ActivityLog::record(
+                'REVERSE_VOUCHER',
+                "Reversed Thyāga voucher ({$order->voucher_redemption_id}) during cancellation of Order #{$order->order_number}",
+                'Order',
+                $order->id,
+                $request->user(),
+                $request
+            );
+        }
+
+        $order->update(collect($validated)->except('reverse_voucher')->all());
+        $order->load(['items.product.images', 'items.product.merchant', 'merchantDispatches', 'voucherHold']);
 
         ActivityLog::record(
             'UPDATE_ORDER',
@@ -82,7 +112,48 @@ class AdminOrderController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => "Order #{$order->order_number} status updated to {$order->order_status}",
+            'message' => $reversedVoucher
+                ? "Order #{$order->order_number} cancelled and Thyāga voucher reversed."
+                : "Order #{$order->order_number} status updated to {$order->order_status}",
+            'data' => $order,
+        ]);
+    }
+
+    /**
+     * Reverse a Thyāga voucher redemption attached to an order (Super Admin & Manager with Orders permission).
+     */
+    public function reverseVoucher(Request $request, int $id, ThyagaVoucherService $voucherService): JsonResponse
+    {
+        $validated = $request->validate([
+            'reason' => 'nullable|string|max:255',
+        ]);
+
+        $order = Order::with(['items.product.images', 'items.product.merchant', 'merchantDispatches', 'voucherHold'])->findOrFail($id);
+        $result = $voucherService->reverseForOrder($order, $validated['reason'] ?? null);
+
+        if (! $result['success']) {
+            return response()->json([
+                'success' => false,
+                'message' => $result['message'],
+                'error_code' => $result['error_code'] ?? null,
+            ], $result['status_code']);
+        }
+
+        ActivityLog::record(
+            'REVERSE_VOUCHER',
+            "Reversed Thyāga voucher ({$order->voucher_redemption_id}) for Order #{$order->order_number}"
+                .(! empty($validated['reason']) ? ': '.$validated['reason'] : ''),
+            'Order',
+            $order->id,
+            $request->user(),
+            $request
+        );
+
+        $order->load(['items.product.images', 'items.product.merchant', 'merchantDispatches', 'voucherHold']);
+
+        return response()->json([
+            'success' => true,
+            'message' => $result['message'],
             'data' => $order,
         ]);
     }
@@ -140,8 +211,33 @@ class AdminOrderController extends Controller
     /**
      * Permanently delete an order and restore its item quantities back to product stock (Super Admin only).
      */
-    public function destroy(Request $request, int $id): JsonResponse
+    public function destroy(Request $request, int $id, ThyagaVoucherService $voucherService): JsonResponse
     {
+        $orderForVoucher = Order::with('voucherHold')->findOrFail($id);
+        $reversedVoucher = false;
+
+        if ($request->boolean('reverse_voucher')
+            && ! empty($orderForVoucher->voucher_redemption_id)
+            && $orderForVoucher->voucherHold?->status !== ThyagaVoucherHold::STATUS_RELEASED) {
+            $reversal = $voucherService->reverseForOrder($orderForVoucher, 'Order deleted by Super Admin');
+            if (! $reversal['success']) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $reversal['message'],
+                    'error_code' => $reversal['error_code'] ?? null,
+                ], $reversal['status_code']);
+            }
+            $reversedVoucher = true;
+            ActivityLog::record(
+                'REVERSE_VOUCHER',
+                "Reversed Thyāga voucher ({$orderForVoucher->voucher_redemption_id}) before deleting Order #{$orderForVoucher->order_number}",
+                'Order',
+                $orderForVoucher->id,
+                $request->user(),
+                $request
+            );
+        }
+
         $result = DB::transaction(function () use ($id): array {
             $order = Order::with('items')->lockForUpdate()->findOrFail($id);
             $orderNumber = $order->order_number;
@@ -190,8 +286,10 @@ class AdminOrderController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => "Order #{$result['order_number']} deleted and {$result['restored_units']} product unit(s) added back to stock.",
-            'data' => $result,
+            'message' => $reversedVoucher
+                ? "Order #{$result['order_number']} deleted, {$result['restored_units']} product unit(s) restored to stock, and Thyāga voucher reversed."
+                : "Order #{$result['order_number']} deleted and {$result['restored_units']} product unit(s) added back to stock.",
+            'data' => $result + ['voucher_reversed' => $reversedVoucher],
         ]);
     }
 
