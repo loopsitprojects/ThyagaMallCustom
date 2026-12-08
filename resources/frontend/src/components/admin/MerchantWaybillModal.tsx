@@ -12,6 +12,7 @@ import {
   Layers,
   ExternalLink,
   Check,
+  Send,
 } from 'lucide-react';
 import { api } from '@/services/api';
 import { MerchantWaybill } from '@/types';
@@ -21,6 +22,7 @@ interface MerchantWaybillModalProps {
   orderNumber: string;
   /** Merchant to show first (null = items without a merchant). */
   initialMerchantId?: number | null;
+  onOpenSend?: () => void;
   onClose: () => void;
 }
 
@@ -28,6 +30,7 @@ export default function MerchantWaybillModal({
   orderId,
   orderNumber,
   initialMerchantId,
+  onOpenSend,
   onClose,
 }: MerchantWaybillModalProps) {
   const [isLoading, setIsLoading] = useState(true);
@@ -147,6 +150,17 @@ export default function MerchantWaybillModal({
           </div>
 
           <div className="flex items-center gap-2">
+            {onOpenSend && (
+              <button
+                type="button"
+                onClick={onOpenSend}
+                disabled={isLoading || waybills.length === 0}
+                className="bg-indigo-50 hover:bg-indigo-600 hover:text-white text-indigo-700 border border-indigo-200 px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>Send Waybill</span>
+              </button>
+            )}
             <button
               onClick={handlePrint}
               disabled={isLoading || waybills.length === 0}

@@ -144,8 +144,9 @@ export default function AdminOrdersPage() {
   const [search, setSearch] = useState('');
   const [isLoading, setIsLoading] = useState(true);
 
-  // Selected Order for Modal View
+  // Selected Order for Modal View / Dedicated Send Waybill Modal
   const [activeOrder, setActiveOrder] = useState<Order | null>(null);
+  const [dispatchOrder, setDispatchOrder] = useState<Order | null>(null);
   const [waybillOrder, setWaybillOrder] = useState<{ id: number; order_number: string; merchantId?: number | null } | null>(null);
   const [deliveryNoteOrder, setDeliveryNoteOrder] = useState<{ id: number; order_number: string } | null>(null);
   const [showOrderNumbers, setShowOrderNumbers] = useState(false);
@@ -164,8 +165,7 @@ export default function AdminOrdersPage() {
 
   const merchantGroups = groupItemsByMerchant(activeOrder);
 
-  const openOrderModal = (ord: Order) => {
-    setActiveOrder(ord);
+  const initMerchantSelection = (ord: Order) => {
     setDispatchFeedback(null);
     setDispatchError(null);
     const groups = groupItemsByMerchant(ord);
@@ -177,6 +177,18 @@ export default function AdminOrdersPage() {
     setMerchantEmails(initialEmails);
   };
 
+  const openOrderModal = (ord: Order) => {
+    setDispatchOrder(null);
+    setActiveOrder(ord);
+    initMerchantSelection(ord);
+  };
+
+  const openDispatchModal = (ord: Order) => {
+    setActiveOrder(null);
+    setDispatchOrder(ord);
+    initMerchantSelection(ord);
+  };
+
   const toggleMerchantSelection = (key: string) => {
     setDispatchError(null);
     setSelectedMerchantKeys((prev) =>
@@ -184,12 +196,13 @@ export default function AdminOrdersPage() {
     );
   };
 
-  const handleSendToMerchants = async () => {
-    if (!activeOrder || selectedMerchantKeys.length === 0) return;
+  const handleSendToMerchants = async (targetOrder: Order | null) => {
+    if (!targetOrder || selectedMerchantKeys.length === 0) return;
     const token = localStorage.getItem('thyaga_admin_token') || '';
     if (!token) return;
 
-    const missingEmailGroup = merchantGroups.find(
+    const groups = groupItemsByMerchant(targetOrder);
+    const missingEmailGroup = groups.find(
       (g) => selectedMerchantKeys.includes(g.key) && !(merchantEmails[g.key] || g.email || '').trim()
     );
     if (missingEmailGroup) {
@@ -207,16 +220,21 @@ export default function AdminOrdersPage() {
     setDispatchError(null);
     setDispatchFeedback(null);
     try {
-      const res = await api.sendAdminOrderToMerchants(token, activeOrder.id, {
+      const res = await api.sendAdminOrderToMerchants(token, targetOrder.id, {
         merchant_keys: selectedMerchantKeys,
         emails: emailsPayload,
       });
 
       if (res.success) {
         const updatedDispatches = res.data.merchant_dispatches;
-        setActiveOrder((prev) => (prev ? { ...prev, merchant_dispatches: updatedDispatches } : prev));
+        setActiveOrder((prev) =>
+          prev && prev.id === targetOrder.id ? { ...prev, merchant_dispatches: updatedDispatches } : prev
+        );
+        setDispatchOrder((prev) =>
+          prev && prev.id === targetOrder.id ? { ...prev, merchant_dispatches: updatedDispatches } : prev
+        );
         setOrders((prev) =>
-          prev.map((o) => (o.id === activeOrder.id ? { ...o, merchant_dispatches: updatedDispatches } : o))
+          prev.map((o) => (o.id === targetOrder.id ? { ...o, merchant_dispatches: updatedDispatches } : o))
         );
         setSelectedMerchantKeys([]);
         setDispatchFeedback(res.message);
@@ -637,12 +655,44 @@ export default function AdminOrdersPage() {
                         <div className="flex items-center justify-end gap-1.5">
                           <button
                             onClick={() => setWaybillOrder({ id: ord.id, order_number: ord.order_number })}
-                            className="bg-purple-50 hover:bg-[#36135d] hover:text-white text-[#36135d] px-2.5 py-1.5 rounded-lg font-bold text-xs transition cursor-pointer flex items-center gap-1 border border-purple-200"
+                            className="bg-purple-50 hover:bg-[#36135d] hover:text-white text-[#36135d] px-2.5 py-1.5 rounded-lg font-bold text-xs transition cursor-pointer flex items-center gap-1 border border-purple-200 whitespace-nowrap"
                             title="Generate Merchant Waybill"
                           >
                             <FileText className="w-3.5 h-3.5" />
                             <span>Waybill</span>
                           </button>
+                          {(() => {
+                            const rowGroups = groupItemsByMerchant(ord);
+                            if (rowGroups.length === 0) return null;
+                            const sentCount = rowGroups.filter((g) => Boolean(g.dispatch)).length;
+                            const allSent = sentCount === rowGroups.length;
+                            return (
+                              <button
+                                type="button"
+                                onClick={() => openDispatchModal(ord)}
+                                className={`px-2.5 py-1.5 rounded-lg font-bold text-xs transition cursor-pointer flex items-center gap-1 border whitespace-nowrap ${
+                                  allSent
+                                    ? 'bg-emerald-50 hover:bg-emerald-700 hover:text-white text-emerald-700 border-emerald-200'
+                                    : 'bg-indigo-50 hover:bg-indigo-700 hover:text-white text-indigo-700 border-indigo-200'
+                                }`}
+                                title={`Send separated waybill / order to merchant (${sentCount} of ${rowGroups.length} sent)`}
+                              >
+                                <Send className="w-3.5 h-3.5" />
+                                <span>Send Waybill</span>
+                                <span
+                                  className={`px-1.5 py-0.5 rounded-full text-[9px] font-bold leading-none ${
+                                    allSent
+                                      ? 'bg-emerald-100 text-emerald-800'
+                                      : sentCount > 0
+                                      ? 'bg-amber-100 text-amber-800'
+                                      : 'bg-white/90 text-indigo-800'
+                                  }`}
+                                >
+                                  {sentCount}/{rowGroups.length}
+                                </span>
+                              </button>
+                            );
+                          })()}
                           {ord.delivery_method !== 'pickup' && (
                             <button
                               type="button"
@@ -660,26 +710,6 @@ export default function AdminOrdersPage() {
                           >
                             <Eye className="w-3.5 h-3.5" />
                             <span>Manage</span>
-                            {(() => {
-                              const rowGroups = groupItemsByMerchant(ord);
-                              if (rowGroups.length === 0) return null;
-                              const sentCount = rowGroups.filter((g) => Boolean(g.dispatch)).length;
-                              const allSent = sentCount === rowGroups.length;
-                              return (
-                                <span
-                                  className={`ml-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold leading-none ${
-                                    allSent
-                                      ? 'bg-emerald-100 text-emerald-700'
-                                      : sentCount > 0
-                                      ? 'bg-amber-100 text-amber-700'
-                                      : 'bg-gray-200 text-gray-600'
-                                  }`}
-                                  title={`${sentCount} of ${rowGroups.length} merchant(s) notified`}
-                                >
-                                  {sentCount}/{rowGroups.length}
-                                </span>
-                              );
-                            })()}
                           </button>
                         </div>
                       </td>
@@ -840,183 +870,79 @@ export default function AdminOrdersPage() {
               )}
 
               {/* Separated by merchant: tick to send cost-price purchase order, or print waybill */}
-              <div className="pt-3 border-t border-gray-100 space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <h4 className="font-bold text-gray-900 uppercase text-[10px] tracking-wider">
-                      Merchant-Wise Separation & Dispatch ({merchantGroups.length})
-                    </h4>
-                    <p className="text-[11px] text-gray-500">
-                      Tick merchants below to email separated items & cost prices.
-                    </p>
-                  </div>
-                  {selectedMerchantKeys.length > 0 && (
-                    <span className="shrink-0 text-[10px] font-bold bg-purple-100 text-[#36135d] px-2 py-0.5 rounded-full">
-                      {selectedMerchantKeys.length} ticked
-                    </span>
-                  )}
-                </div>
-
-                {merchantGroups.map((group) => {
-                  const isTicked = selectedMerchantKeys.includes(group.key);
-                  const currentEmail = merchantEmails[group.key] ?? '';
-                  return (
-                    <div
-                      key={group.key}
-                      className={`p-3 rounded-xl border transition space-y-2.5 ${
-                        isTicked
-                          ? 'border-[#36135d]/40 bg-purple-50/40'
-                          : 'border-gray-200 bg-white'
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <label className="flex items-start gap-2.5 cursor-pointer min-w-0 flex-1">
-                          <input
-                            type="checkbox"
-                            checked={isTicked}
-                            onChange={() => toggleMerchantSelection(group.key)}
-                            aria-label={`Select ${group.name} to send order`}
-                            className="mt-0.5 w-4 h-4 rounded border-gray-300 text-[#36135d] focus:ring-[#36135d] cursor-pointer shrink-0"
-                          />
-                          <div className="min-w-0">
-                            <div className="flex items-center flex-wrap gap-1.5">
-                              <span className="font-bold text-gray-900 text-xs">{group.name}</span>
-                              {group.code && (
-                                <span className="text-[10px] font-semibold text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded">
-                                  {group.code}
-                                </span>
-                              )}
-                              {group.dispatch ? (
-                                <span
-                                  className="inline-flex items-center gap-1 text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-1.5 py-0.5 rounded-full"
-                                  title={`Sent to ${group.dispatch.recipient_email}`}
-                                >
-                                  <CheckCircle2 className="w-3 h-3" />
-                                  Sent · {new Date(group.dispatch.sent_at).toLocaleDateString()}
-                                </span>
-                              ) : (
-                                <span className="text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 px-1.5 py-0.5 rounded-full">
-                                  Not Sent
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        </label>
-
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setWaybillOrder({
-                              id: activeOrder.id,
-                              order_number: activeOrder.order_number,
-                              merchantId: group.id,
-                            })
-                          }
-                          className="shrink-0 bg-purple-50 hover:bg-[#36135d] hover:text-white text-[#36135d] px-2.5 py-1.5 rounded-lg font-bold transition cursor-pointer flex items-center gap-1 border border-purple-200 text-[11px]"
-                        >
-                          <FileText className="w-3.5 h-3.5" />
-                          <span>Waybill</span>
-                        </button>
-                      </div>
-
-                      {/* Item & Cost Price Breakdown */}
-                      <div className="bg-white rounded-lg border border-gray-100 divide-y divide-gray-100">
-                        {group.items.map((item, idx) => (
-                          <div key={idx} className="px-2.5 py-1.5 flex items-center justify-between gap-2 text-[11px]">
-                            <div className="min-w-0">
-                              <span className="font-semibold text-gray-800">{item.productName}</span>
-                              {item.sku && (
-                                <span className="ml-1.5 text-[10px] text-gray-400">({item.sku})</span>
-                              )}
-                              <span className="ml-1.5 font-bold text-[#36135d]">×{item.quantity}</span>
-                            </div>
-                            <div className="shrink-0 text-right font-mono text-[11px]">
-                              {item.lineCostTotal !== null && item.unitCost !== null ? (
-                                <span className="text-gray-700 font-semibold">
-                                  Rs. {item.unitCost.toLocaleString('en-LK', { minimumFractionDigits: 2 })} ={' '}
-                                  <span className="text-[#36135d] font-bold">
-                                    Rs. {item.lineCostTotal.toLocaleString('en-LK', { minimumFractionDigits: 2 })}
-                                  </span>
-                                </span>
-                              ) : (
-                                <span className="text-amber-600 font-sans font-semibold">Cost N/A</span>
-                              )}
-                            </div>
-                          </div>
-                        ))}
-                        <div className="px-2.5 py-1.5 bg-gray-50 flex items-center justify-between text-[11px] font-bold">
-                          <span className="text-gray-600">
-                            {group.totalUnits} {group.totalUnits === 1 ? 'unit' : 'units'}
-                            {!group.hasAllCosts && (
-                              <span className="ml-1.5 font-normal text-amber-600">(some costs missing)</span>
-                            )}
-                          </span>
-                          <span className="text-[#36135d]">
-                            Cost Subtotal: Rs. {group.costTotal.toLocaleString('en-LK', { minimumFractionDigits: 2 })}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Merchant Email Input */}
-                      <div className="flex items-center gap-2">
-                        <div className="relative flex-1">
-                          <Mail className="w-3.5 h-3.5 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-                          <input
-                            type="email"
-                            value={currentEmail}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              setDispatchError(null);
-                              setMerchantEmails((prev) => ({ ...prev, [group.key]: val }));
-                            }}
-                            placeholder="Enter merchant email..."
-                            className="w-full pl-8 pr-2.5 py-1.5 text-[11px] bg-white border border-gray-200 rounded-lg focus:outline-none focus:border-[#36135d]"
-                          />
-                        </div>
-                        {group.dispatch && (
-                          <span className="text-[10px] text-gray-500 shrink-0 max-w-[140px] truncate" title={`Last sent to ${group.dispatch.recipient_email}`}>
-                            To: {group.dispatch.recipient_email}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-
-                {dispatchError && (
-                  <div className="text-[11px] font-semibold text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
-                    {dispatchError}
-                  </div>
-                )}
-                {dispatchFeedback && (
-                  <div className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">
-                    {dispatchFeedback}
-                  </div>
-                )}
-
-                <div className="flex justify-end pt-1">
-                  <button
-                    type="button"
-                    disabled={selectedMerchantKeys.length === 0 || sendingMerchants}
-                    onClick={handleSendToMerchants}
-                    className="bg-[#36135d] hover:bg-[#4c1c82] disabled:bg-gray-200 disabled:text-gray-400 text-white px-4 py-2 rounded-lg font-bold text-xs transition cursor-pointer disabled:cursor-not-allowed flex items-center gap-1.5 shadow-sm"
-                  >
-                    {sendingMerchants ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    ) : (
-                      <Send className="w-3.5 h-3.5" />
-                    )}
-                    <span>
-                      {sendingMerchants
-                        ? 'Sending...'
-                        : selectedMerchantKeys.length > 0
-                        ? `Send to Ticked Merchant${selectedMerchantKeys.length > 1 ? `s (${selectedMerchantKeys.length})` : ''}`
-                        : 'Tick Merchants to Send'}
-                    </span>
-                  </button>
-                </div>
+              <div className="pt-3 border-t border-gray-100">
+                <MerchantDispatchSection
+                  order={activeOrder}
+                  groups={merchantGroups}
+                  selectedMerchantKeys={selectedMerchantKeys}
+                  merchantEmails={merchantEmails}
+                  sendingMerchants={sendingMerchants}
+                  dispatchError={dispatchError}
+                  dispatchFeedback={dispatchFeedback}
+                  onToggleMerchant={toggleMerchantSelection}
+                  onChangeEmail={(key, val) => {
+                    setDispatchError(null);
+                    setMerchantEmails((prev) => ({ ...prev, [key]: val }));
+                  }}
+                  onOpenWaybill={(merchantId) =>
+                    setWaybillOrder({
+                      id: activeOrder.id,
+                      order_number: activeOrder.order_number,
+                      merchantId,
+                    })
+                  }
+                  onSend={() => handleSendToMerchants(activeOrder)}
+                />
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Quick Send Waybill to Merchant Modal (opened directly from Orders table Actions) */}
+      {dispatchOrder && (
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full max-h-[92vh] overflow-y-auto p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+              <div>
+                <h3 className="text-base font-black text-gray-900">
+                  Send Waybill to Merchant: {dispatchOrder.order_number}
+                </h3>
+                <span className="text-[11px] text-gray-400">
+                  {dispatchOrder.customer_name} &bull; {new Date(dispatchOrder.created_at).toLocaleString()}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDispatchOrder(null)}
+                className="text-gray-400 hover:text-gray-600 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <MerchantDispatchSection
+              order={dispatchOrder}
+              groups={groupItemsByMerchant(dispatchOrder)}
+              selectedMerchantKeys={selectedMerchantKeys}
+              merchantEmails={merchantEmails}
+              sendingMerchants={sendingMerchants}
+              dispatchError={dispatchError}
+              dispatchFeedback={dispatchFeedback}
+              onToggleMerchant={toggleMerchantSelection}
+              onChangeEmail={(key, val) => {
+                setDispatchError(null);
+                setMerchantEmails((prev) => ({ ...prev, [key]: val }));
+              }}
+              onOpenWaybill={(merchantId) =>
+                setWaybillOrder({
+                  id: dispatchOrder.id,
+                  order_number: dispatchOrder.order_number,
+                  merchantId,
+                })
+              }
+              onSend={() => handleSendToMerchants(dispatchOrder)}
+            />
           </div>
         </div>
       )}
@@ -1038,6 +964,16 @@ export default function AdminOrdersPage() {
           orderId={waybillOrder.id}
           orderNumber={waybillOrder.order_number}
           initialMerchantId={waybillOrder.merchantId}
+          onOpenSend={() => {
+            const matchedOrder =
+              orders.find((o) => o.id === waybillOrder.id) ||
+              (activeOrder?.id === waybillOrder.id ? activeOrder : null) ||
+              (dispatchOrder?.id === waybillOrder.id ? dispatchOrder : null);
+            setWaybillOrder(null);
+            if (matchedOrder) {
+              openDispatchModal(matchedOrder);
+            }
+          }}
           onClose={() => setWaybillOrder(null)}
         />
       )}
@@ -1050,6 +986,195 @@ export default function AdminOrdersPage() {
           onClose={() => setDeliveryNoteOrder(null)}
         />
       )}
+    </div>
+  );
+}
+
+interface MerchantDispatchSectionProps {
+  order: Order;
+  groups: MerchantOrderGroup[];
+  selectedMerchantKeys: string[];
+  merchantEmails: Record<string, string>;
+  sendingMerchants: boolean;
+  dispatchError: string | null;
+  dispatchFeedback: string | null;
+  onToggleMerchant: (key: string) => void;
+  onChangeEmail: (key: string, email: string) => void;
+  onOpenWaybill: (merchantId: number | null) => void;
+  onSend: () => void;
+}
+
+function MerchantDispatchSection({
+  groups,
+  selectedMerchantKeys,
+  merchantEmails,
+  sendingMerchants,
+  dispatchError,
+  dispatchFeedback,
+  onToggleMerchant,
+  onChangeEmail,
+  onOpenWaybill,
+  onSend,
+}: MerchantDispatchSectionProps) {
+  return (
+    <div className="space-y-2.5 text-xs">
+      <div className="flex items-center justify-between gap-2">
+        <div>
+          <h4 className="font-bold text-gray-900 uppercase text-[10px] tracking-wider">
+            Merchant-Wise Separation & Dispatch ({groups.length})
+          </h4>
+          <p className="text-[11px] text-gray-500">
+            Tick merchants below to email separated items &amp; cost prices.
+          </p>
+        </div>
+        {selectedMerchantKeys.length > 0 && (
+          <span className="shrink-0 text-[10px] font-bold bg-purple-100 text-[#36135d] px-2 py-0.5 rounded-full">
+            {selectedMerchantKeys.length} ticked
+          </span>
+        )}
+      </div>
+
+      {groups.map((group) => {
+        const isTicked = selectedMerchantKeys.includes(group.key);
+        const currentEmail = merchantEmails[group.key] ?? '';
+        return (
+          <div
+            key={group.key}
+            className={`p-3 rounded-xl border transition space-y-2.5 ${
+              isTicked ? 'border-[#36135d]/40 bg-purple-50/40' : 'border-gray-200 bg-white'
+            }`}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <label className="flex items-start gap-2.5 cursor-pointer min-w-0 flex-1">
+                <input
+                  type="checkbox"
+                  checked={isTicked}
+                  onChange={() => onToggleMerchant(group.key)}
+                  aria-label={`Select ${group.name} to send order`}
+                  className="mt-0.5 w-4 h-4 rounded border-gray-300 text-[#36135d] focus:ring-[#36135d] cursor-pointer shrink-0"
+                />
+                <div className="min-w-0">
+                  <div className="flex items-center flex-wrap gap-1.5">
+                    <span className="font-bold text-gray-900 text-xs">{group.name}</span>
+                    {group.code && (
+                      <span className="text-[10px] font-semibold text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded">
+                        {group.code}
+                      </span>
+                    )}
+                    {group.dispatch ? (
+                      <span
+                        className="inline-flex items-center gap-1 text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-1.5 py-0.5 rounded-full"
+                        title={`Sent to ${group.dispatch.recipient_email}`}
+                      >
+                        <CheckCircle2 className="w-3 h-3" />
+                        Sent · {new Date(group.dispatch.sent_at).toLocaleDateString()}
+                      </span>
+                    ) : (
+                      <span className="text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 px-1.5 py-0.5 rounded-full">
+                        Not Sent
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </label>
+
+              <button
+                type="button"
+                onClick={() => onOpenWaybill(group.id)}
+                className="shrink-0 bg-purple-50 hover:bg-[#36135d] hover:text-white text-[#36135d] px-2.5 py-1.5 rounded-lg font-bold transition cursor-pointer flex items-center gap-1 border border-purple-200 text-[11px]"
+              >
+                <FileText className="w-3.5 h-3.5" />
+                <span>Waybill</span>
+              </button>
+            </div>
+
+            <div className="bg-white rounded-lg border border-gray-100 divide-y divide-gray-100">
+              {group.items.map((item, idx) => (
+                <div key={idx} className="px-2.5 py-1.5 flex items-center justify-between gap-2 text-[11px]">
+                  <div className="min-w-0">
+                    <span className="font-semibold text-gray-800">{item.productName}</span>
+                    {item.sku && <span className="ml-1.5 text-[10px] text-gray-400">({item.sku})</span>}
+                    <span className="ml-1.5 font-bold text-[#36135d]">×{item.quantity}</span>
+                  </div>
+                  <div className="shrink-0 text-right font-mono text-[11px]">
+                    {item.lineCostTotal !== null && item.unitCost !== null ? (
+                      <span className="text-gray-700 font-semibold">
+                        Rs. {item.unitCost.toLocaleString('en-LK', { minimumFractionDigits: 2 })} ={' '}
+                        <span className="text-[#36135d] font-bold">
+                          Rs. {item.lineCostTotal.toLocaleString('en-LK', { minimumFractionDigits: 2 })}
+                        </span>
+                      </span>
+                    ) : (
+                      <span className="text-amber-600 font-sans font-semibold">Cost N/A</span>
+                    )}
+                  </div>
+                </div>
+              ))}
+              <div className="px-2.5 py-1.5 bg-gray-50 flex items-center justify-between text-[11px] font-bold">
+                <span className="text-gray-600">
+                  {group.totalUnits} {group.totalUnits === 1 ? 'unit' : 'units'}
+                  {!group.hasAllCosts && (
+                    <span className="ml-1.5 font-normal text-amber-600">(some costs missing)</span>
+                  )}
+                </span>
+                <span className="text-[#36135d]">
+                  Cost Subtotal: Rs. {group.costTotal.toLocaleString('en-LK', { minimumFractionDigits: 2 })}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1">
+                <Mail className="w-3.5 h-3.5 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="email"
+                  value={currentEmail}
+                  onChange={(e) => onChangeEmail(group.key, e.target.value)}
+                  placeholder="Enter merchant email..."
+                  className="w-full pl-8 pr-2.5 py-1.5 text-[11px] bg-white border border-gray-200 rounded-lg focus:outline-none focus:border-[#36135d]"
+                />
+              </div>
+              {group.dispatch && (
+                <span
+                  className="text-[10px] text-gray-500 shrink-0 max-w-[140px] truncate"
+                  title={`Last sent to ${group.dispatch.recipient_email}`}
+                >
+                  To: {group.dispatch.recipient_email}
+                </span>
+              )}
+            </div>
+          </div>
+        );
+      })}
+
+      {dispatchError && (
+        <div className="text-[11px] font-semibold text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+          {dispatchError}
+        </div>
+      )}
+      {dispatchFeedback && (
+        <div className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">
+          {dispatchFeedback}
+        </div>
+      )}
+
+      <div className="flex justify-end pt-1">
+        <button
+          type="button"
+          disabled={selectedMerchantKeys.length === 0 || sendingMerchants}
+          onClick={onSend}
+          className="bg-[#36135d] hover:bg-[#4c1c82] disabled:bg-gray-200 disabled:text-gray-400 text-white px-4 py-2 rounded-lg font-bold text-xs transition cursor-pointer disabled:cursor-not-allowed flex items-center gap-1.5 shadow-sm"
+        >
+          {sendingMerchants ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+          <span>
+            {sendingMerchants
+              ? 'Sending...'
+              : selectedMerchantKeys.length > 0
+              ? `Send to Ticked Merchant${selectedMerchantKeys.length > 1 ? `s (${selectedMerchantKeys.length})` : ''}`
+              : 'Tick Merchants to Send'}
+          </span>
+        </button>
+      </div>
     </div>
   );
 }

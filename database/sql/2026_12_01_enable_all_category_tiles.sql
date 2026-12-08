@@ -14,21 +14,20 @@ SET `is_active` = 1,
     `image` = COALESCE(NULLIF(`image`, ''), 'https://images.unsplash.com/photo-1612287230202-1ff1d85d1bdf?auto=format&fit=crop&w=400&q=80')
 WHERE `slug` = 'gaming';
 
-INSERT INTO `categories` (`parent_id`, `name`, `slug`, `image`, `icon`, `description`, `subtitle`, `color_from`, `color_to`, `sort_order`, `is_featured`, `show_in_menu`, `is_active`, `created_at`, `updated_at`)
-SELECT NULL, 'Gift', 'gift', 'https://images.unsplash.com/photo-1513885535751-8b9238bd345a?auto=format&fit=crop&w=400&q=80', 'Gift', NULL, 'Wrapped With Love', '#f472b6', '#9d174d', 8, 1, 0, 1, NOW(), NOW() FROM DUAL
-WHERE NOT EXISTS (SELECT 1 FROM `categories` WHERE `slug` = 'gift');
-UPDATE `categories`
-SET `is_active` = 1,
-    `is_featured` = 1,
-    `icon` = COALESCE(NULLIF(`icon`, ''), 'Gift'),
-    `color_from` = COALESCE(NULLIF(`color_from`, ''), '#f472b6'),
-    `color_to` = COALESCE(NULLIF(`color_to`, ''), '#9d174d'),
-    `subtitle` = COALESCE(NULLIF(`subtitle`, ''), 'Wrapped With Love'),
-    `image` = COALESCE(NULLIF(`image`, ''), 'https://images.unsplash.com/photo-1513885535751-8b9238bd345a?auto=format&fit=crop&w=400&q=80')
-WHERE `slug` = 'gift';
+-- Keep only the consolidated "gifts" category, carrying over the Gift image.
+UPDATE `categories` AS target
+JOIN `categories` AS dup ON dup.`slug` = 'gift'
+SET target.`image` = COALESCE(NULLIF(dup.`image`, ''), target.`image`)
+WHERE target.`slug` = 'gifts' AND target.`id` <> dup.`id`;
+UPDATE `products` AS p
+JOIN `categories` AS dup ON p.`category_id` = dup.`id`
+JOIN `categories` AS target ON target.`slug` = 'gifts'
+SET p.`category_id` = target.`id`
+WHERE dup.`slug` = 'gift' AND target.`id` <> dup.`id`;
+DELETE FROM `categories` WHERE `slug` = 'gift' AND EXISTS (SELECT 1 FROM (SELECT `id` FROM `categories` WHERE `slug` = 'gifts') AS keep_row);
 
 INSERT INTO `categories` (`parent_id`, `name`, `slug`, `image`, `icon`, `description`, `subtitle`, `color_from`, `color_to`, `sort_order`, `is_featured`, `show_in_menu`, `is_active`, `created_at`, `updated_at`)
-SELECT NULL, 'Gifts', 'gifts', 'https://images.unsplash.com/photo-1512909006721-3d6018887383?auto=format&fit=crop&w=400&q=80', 'PartyPopper', NULL, 'For Every Occasion', '#fb923c', '#c2410c', 9, 1, 0, 1, NOW(), NOW() FROM DUAL
+SELECT NULL, 'Gifts', 'gifts', 'https://images.unsplash.com/photo-1513885535751-8b9238bd345a?auto=format&fit=crop&w=400&q=80', 'PartyPopper', NULL, 'For Every Occasion', '#fb923c', '#c2410c', 9, 1, 0, 1, NOW(), NOW() FROM DUAL
 WHERE NOT EXISTS (SELECT 1 FROM `categories` WHERE `slug` = 'gifts');
 UPDATE `categories`
 SET `is_active` = 1,
@@ -37,7 +36,7 @@ SET `is_active` = 1,
     `color_from` = COALESCE(NULLIF(`color_from`, ''), '#fb923c'),
     `color_to` = COALESCE(NULLIF(`color_to`, ''), '#c2410c'),
     `subtitle` = COALESCE(NULLIF(`subtitle`, ''), 'For Every Occasion'),
-    `image` = COALESCE(NULLIF(`image`, ''), 'https://images.unsplash.com/photo-1512909006721-3d6018887383?auto=format&fit=crop&w=400&q=80')
+    `image` = 'https://images.unsplash.com/photo-1513885535751-8b9238bd345a?auto=format&fit=crop&w=400&q=80'
 WHERE `slug` = 'gifts';
 
 INSERT INTO `categories` (`parent_id`, `name`, `slug`, `image`, `icon`, `description`, `subtitle`, `color_from`, `color_to`, `sort_order`, `is_featured`, `show_in_menu`, `is_active`, `created_at`, `updated_at`)
