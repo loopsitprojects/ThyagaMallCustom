@@ -298,6 +298,10 @@ class WebxpayService
             return true;
         }
 
+        $rawNoPad = '';
+        $noPadOk = strlen($signature) === $blockSize
+            && @openssl_public_decrypt($signature, $rawNoPad, $key, OPENSSL_NO_PADDING);
+
         $body = preg_replace('/\s+|-----BEGIN PUBLIC KEY-----|-----END PUBLIC KEY-----/', '', $this->publicKey) ?? '';
         Log::error('WebXpay signature cryptographic check failed', [
             'key_bits' => $keyBits,
@@ -306,6 +310,11 @@ class WebxpayService
             'decrypted_len' => strlen($decrypted),
             'matches_trimmed' => $decryptOk && hash_equals(trim($paymentData), trim($decrypted)),
             'openssl_err' => $opensslError,
+            'no_pad_ok' => $noPadOk,
+            'no_pad_head_hex' => $noPadOk ? bin2hex(substr($rawNoPad, 0, 8)) : null,
+            'no_pad_tail_hex' => $noPadOk ? bin2hex(substr($rawNoPad, -8)) : null,
+            'no_pad_has_payment' => $noPadOk && str_contains($rawNoPad, $paymentData),
+            'no_pad_has_b64' => $noPadOk && str_contains($rawNoPad, base64_encode($paymentData)),
         ]);
 
         return false;
