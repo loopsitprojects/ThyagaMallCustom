@@ -5,8 +5,8 @@
 :HL["/thyaga/_next/static/media/e4af272ccee01ff0-s.p.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
 :HL["/thyaga/_next/static/media/eafabf029ad39a43-s.p.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
 :HL["/thyaga/_next/static/css/bf9a7ce4f3a538bc.css","style"]
-:HL["/thyaga/_next/static/css/8f4a45d2f834b315.css","style"]
+:HL["/thyaga/_next/static/css/d68ce7f5a3a37be2.css","style"]
 3:[["children",{"s":"__PAGE__","h":160}]]
 2:[["children",{"s":{"n":"slug","t":"d","k":"spin-cutter-0002gm464","s":[]},"h":96,"c":"$Q3"}]]
 1:[["children",{"s":"product","h":96,"c":"$Q2"}]]
-0:{"b":"MnPC-77yy9Ji9Aopdqs6x","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"8HhsUxORu6g83mSTWsAyf","t":{"t":{"s":"","h":80,"c":"$Q1"}}}

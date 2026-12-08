@@ -16,6 +16,8 @@ import {
   Printer,
   Send,
   Mail,
+  Trash2,
+  AlertTriangle,
 } from 'lucide-react';
 import { api } from '@/services/api';
 import { Order, OrderMerchantDispatch } from '@/types';
@@ -155,6 +157,9 @@ export default function AdminOrdersPage() {
   const [selectedOrderIds, setSelectedOrderIds] = useState<number[]>([]);
   const [bulkStatus, setBulkStatus] = useState<Order['order_status']>('processing');
   const [bulkUpdating, setBulkUpdating] = useState(false);
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+  const [deleteTargetOrder, setDeleteTargetOrder] = useState<Order | null>(null);
+  const [deletingOrder, setDeletingOrder] = useState(false);
   const [selectedMerchantKeys, setSelectedMerchantKeys] = useState<string[]>([]);
   const [merchantEmails, setMerchantEmails] = useState<Record<string, string>>({});
   const [sendingMerchants, setSendingMerchants] = useState(false);
@@ -271,6 +276,36 @@ export default function AdminOrdersPage() {
       setIsLoading(false);
     }
   };
+
+  useEffect(() => {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('thyaga_admin_token') : null;
+    if (!token) return;
+
+    const stored = localStorage.getItem('thyaga_admin_user');
+    if (stored) {
+      try {
+        const parsed = JSON.parse(stored) as { role?: string };
+        setIsSuperAdmin(parsed?.role === 'super_admin');
+      } catch {
+        // ignore invalid stored payload
+      }
+    }
+
+    let cancelled = false;
+    api.getAdminMe(token)
+      .then((res) => {
+        if (!cancelled && res.success && res.admin) {
+          setIsSuperAdmin(res.admin.role === 'super_admin');
+        }
+      })
+      .catch(() => {
+        // layout handles session redirect
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     // "Manage the order" in the new-order email links here with ?search=<order number>
@@ -416,6 +451,40 @@ export default function AdminOrdersPage() {
       setErrorMsg(err instanceof Error ? err.message : 'Could not apply bulk status update. Please try again.');
     } finally {
       setBulkUpdating(false);
+    }
+  };
+
+  const handleConfirmDeleteOrder = async () => {
+    if (!deleteTargetOrder || deletingOrder || !isSuperAdmin) return;
+    const token = localStorage.getItem('thyaga_admin_token') || '';
+    if (!token) return;
+
+    setDeletingOrder(true);
+    setErrorMsg(null);
+    const targetId = deleteTargetOrder.id;
+    const remainingOnPage = orders.length - 1;
+
+    try {
+      const res = await api.deleteAdminOrder(token, targetId);
+      if (res.success) {
+        setOrders((prev) => prev.filter((o) => o.id !== targetId));
+        setSelectedOrderIds((prev) => prev.filter((id) => id !== targetId));
+        setPagination((prev) => ({ ...prev, total: Math.max(0, prev.total - 1) }));
+        if (activeOrder?.id === targetId) setActiveOrder(null);
+        if (dispatchOrder?.id === targetId) setDispatchOrder(null);
+        setDeleteTargetOrder(null);
+        showFeedbackMessage(res.message);
+
+        if (remainingOnPage === 0 && pagination.current_page > 1) {
+          fetchOrders(pagination.current_page - 1);
+        }
+      } else {
+        setErrorMsg('Could not delete the order. Please try again.');
+      }
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to delete the order.');
+    } finally {
+      setDeletingOrder(false);
     }
   };
 
@@ -711,6 +780,17 @@ export default function AdminOrdersPage() {
                             <Eye className="w-3.5 h-3.5" />
                             <span>Manage</span>
                           </button>
+                          {isSuperAdmin && (
+                            <button
+                              type="button"
+                              onClick={() => setDeleteTargetOrder(ord)}
+                              className="bg-rose-50 hover:bg-rose-600 hover:text-white text-rose-600 px-2 py-1.5 rounded-lg font-bold text-xs transition cursor-pointer flex items-center gap-1 border border-rose-200"
+                              title="Delete order and restore product stock (Super Admin only)"
+                              aria-label={`Delete order ${ord.order_number}`}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -894,6 +974,22 @@ export default function AdminOrdersPage() {
                   onSend={() => handleSendToMerchants(activeOrder)}
                 />
               </div>
+
+              {isSuperAdmin && (
+                <div className="pt-3 border-t border-gray-100 flex items-center justify-between gap-3">
+                  <span className="text-[11px] text-gray-400">
+                    Super Admin: Permanently remove order &amp; restore stock
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setDeleteTargetOrder(activeOrder)}
+                    className="shrink-0 bg-rose-50 hover:bg-rose-600 hover:text-white text-rose-700 px-3 py-1.5 rounded-lg font-bold transition cursor-pointer flex items-center gap-1.5 border border-rose-200"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Delete Order</span>
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -985,6 +1081,62 @@ export default function AdminOrdersPage() {
           orderNumber={deliveryNoteOrder.order_number}
           onClose={() => setDeliveryNoteOrder(null)}
         />
+      )}
+
+      {/* Delete Order Confirmation Modal (Super Admin Only) */}
+      {deleteTargetOrder && (
+        <div className="fixed inset-0 z-[60] overflow-y-auto bg-black/55 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <h3 className="text-base font-black text-gray-900">
+                  Delete Order #{deleteTargetOrder.order_number}?
+                </h3>
+                <p className="text-xs text-gray-500 mt-0.5">
+                  Customer: {deleteTargetOrder.customer_name} &bull; Rs. {Number(deleteTargetOrder.total).toLocaleString()}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={deletingOrder}
+                onClick={() => setDeleteTargetOrder(null)}
+                className="text-gray-400 hover:text-gray-600 cursor-pointer disabled:opacity-40"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900 leading-relaxed">
+              <strong>Stock will be restored:</strong>{' '}
+              All ordered item quantities (
+              {deleteTargetOrder.items?.reduce((sum, item) => sum + Number(item.quantity || 0), 0) || 0}{' '}
+              unit(s)) will be added back to their product stock automatically. This cannot be undone.
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                disabled={deletingOrder}
+                onClick={() => setDeleteTargetOrder(null)}
+                className="px-4 py-2 rounded-lg border border-gray-200 text-xs font-bold text-gray-700 hover:bg-gray-50 transition cursor-pointer disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deletingOrder}
+                onClick={handleConfirmDeleteOrder}
+                className="bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white px-4 py-2 rounded-lg text-xs font-bold transition cursor-pointer disabled:cursor-not-allowed flex items-center gap-1.5 shadow-sm"
+              >
+                {deletingOrder ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
+                <span>{deletingOrder ? 'Deleting...' : 'Delete & Restore Stock'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

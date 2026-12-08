@@ -285,6 +285,9 @@ Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function ()
         Route::get('/orders/{id}/delivery-note-print', [AdminOrderController::class, 'printDeliveryNote']);
     });
 
+    // Order deletion is strictly restricted to Super Admin
+    Route::delete('/orders/{id}', [AdminOrderController::class, 'destroy'])->middleware('admin:super_admin');
+
     // Customers Management (users table)
     Route::middleware('admin.permission:users')->group(function () {
         Route::get('/users', [AdminUserController::class, 'index']);

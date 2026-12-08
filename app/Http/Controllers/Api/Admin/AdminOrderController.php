@@ -7,6 +7,7 @@ use App\Mail\MerchantOrderDispatch;
 use App\Models\ActivityLog;
 use App\Models\Order;
 use App\Models\OrderMerchantDispatch;
+use App\Models\Product;
 use App\Services\OrderMerchantSeparator;
 use App\Services\StorePickupSettings;
 use Illuminate\Http\JsonResponse;
@@ -133,6 +134,64 @@ class AdminOrderController extends Controller
                 'order_ids' => $orders->pluck('id')->values()->all(),
                 'order_status' => $newStatus,
             ],
+        ]);
+    }
+
+    /**
+     * Permanently delete an order and restore its item quantities back to product stock (Super Admin only).
+     */
+    public function destroy(Request $request, int $id): JsonResponse
+    {
+        $result = DB::transaction(function () use ($id): array {
+            $order = Order::with('items')->lockForUpdate()->findOrFail($id);
+            $orderNumber = $order->order_number;
+            $orderId = $order->id;
+            $restoredUnits = 0;
+
+            $quantitiesByProduct = [];
+            foreach ($order->items as $item) {
+                if ($item->product_id) {
+                    $pid = (int) $item->product_id;
+                    $quantitiesByProduct[$pid] = ($quantitiesByProduct[$pid] ?? 0) + (int) $item->quantity;
+                }
+            }
+
+            ksort($quantitiesByProduct);
+
+            foreach ($quantitiesByProduct as $productId => $qty) {
+                if ($qty <= 0) {
+                    continue;
+                }
+
+                $product = Product::lockForUpdate()->find($productId);
+                if ($product) {
+                    $product->increment('stock_quantity', $qty);
+                    $restoredUnits += $qty;
+                }
+            }
+
+            $order->delete();
+
+            return [
+                'order_id' => $orderId,
+                'order_number' => $orderNumber,
+                'restored_units' => $restoredUnits,
+            ];
+        });
+
+        ActivityLog::record(
+            'DELETE_ORDER',
+            "Deleted Order #{$result['order_number']} and restored {$result['restored_units']} unit(s) back to product stock",
+            'Order',
+            $result['order_id'],
+            $request->user(),
+            $request
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => "Order #{$result['order_number']} deleted and {$result['restored_units']} product unit(s) added back to stock.",
+            'data' => $result,
         ]);
     }
 

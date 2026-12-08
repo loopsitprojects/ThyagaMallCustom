@@ -1283,6 +1283,24 @@ export const api = {
     });
   },
 
+  async deleteAdminOrder(
+    token: string,
+    id: number
+  ): Promise<{
+    success: boolean;
+    message: string;
+    data: {
+      order_id: number;
+      order_number: string;
+      restored_units: number;
+    };
+  }> {
+    return fetcher(`/admin/orders/${id}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  },
+
   async getAdminOrderNumbers(token: string): Promise<{ success: boolean; data: OrderNumberSettings }> {
     return fetcher('/admin/order-numbers', {
       headers: { Authorization: `Bearer ${token}` },
