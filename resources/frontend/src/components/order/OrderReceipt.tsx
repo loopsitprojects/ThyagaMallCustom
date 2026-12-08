@@ -96,13 +96,7 @@ export default function OrderReceipt({ order, isPaid }: { order: Order; isPaid: 
             {(order.items ?? []).map((item, idx) => (
               <tr key={item.id ?? idx} className="border-b border-gray-200 break-inside-avoid">
                 <td className="py-2.5 px-3">
-                  <div className="flex items-center gap-3">
-                    {item.product_image && (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={item.product_image} alt="" className="w-[12mm] h-[12mm] object-contain rounded border border-gray-200 bg-white shrink-0" />
-                    )}
-                    <span className="font-semibold">{item.product_name}</span>
-                  </div>
+                  <span className="font-semibold">{item.product_name}</span>
                 </td>
                 <td className="py-2.5 px-3 text-right">{item.quantity}</td>
                 <td className="py-2.5 px-3 text-right">{money(item.unit_price)}</td>
