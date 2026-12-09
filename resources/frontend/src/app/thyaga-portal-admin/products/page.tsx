@@ -30,6 +30,7 @@ import { api } from '@/services/api';
 import { Product, Category, Brand, Merchant } from '@/types';
 import { flattenCategoryTree } from '@/hooks/useCategories';
 import { getAssetUrl } from '@/utils/assets';
+import SearchableSelect, { SearchableSelectOption } from '@/components/admin/SearchableSelect';
 
 export default function AdminProductsPage() {
   const [products, setProducts] = useState<Product[]>([]);
@@ -39,6 +40,7 @@ export default function AdminProductsPage() {
   const [pagination, setPagination] = useState({ current_page: 1, last_page: 1, total: 0 });
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<number | undefined>();
+  const [selectedBrand, setSelectedBrand] = useState<number | undefined>();
   const [selectedMerchant, setSelectedMerchant] = useState<number | undefined>();
   const [isLoading, setIsLoading] = useState(true);
 
@@ -107,6 +109,7 @@ export default function AdminProductsPage() {
         page,
         search: search || undefined,
         category_id: selectedCategory,
+        brand_id: selectedBrand,
         merchant_id: selectedMerchant,
       });
 
@@ -135,7 +138,37 @@ export default function AdminProductsPage() {
       });
     }
     fetchProducts(1);
-  }, [selectedCategory, selectedMerchant]);
+  }, [selectedCategory, selectedBrand, selectedMerchant]);
+
+  const categoryOptions = useMemo<SearchableSelectOption[]>(
+    () =>
+      flattenCategoryTree(categories).map(({ category: c, depth }) => ({
+        value: c.id.toString(),
+        label: c.name,
+        depth,
+        badge: c.is_active ? undefined : 'hidden',
+      })),
+    [categories]
+  );
+
+  const brandOptions = useMemo<SearchableSelectOption[]>(
+    () =>
+      brands.map((b) => ({
+        value: b.id.toString(),
+        label: b.name,
+        badge: b.is_active ? undefined : 'hidden',
+      })),
+    [brands]
+  );
+
+  const merchantOptions = useMemo<SearchableSelectOption[]>(
+    () =>
+      merchants.map((m) => ({
+        value: m.id.toString(),
+        label: m.name,
+      })),
+    [merchants]
+  );
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -307,6 +340,7 @@ export default function AdminProductsPage() {
         payload.filters = {
           search: search || undefined,
           category_id: selectedCategory,
+          brand_id: selectedBrand,
           merchant_id: selectedMerchant,
         };
       } else {
@@ -671,37 +705,41 @@ export default function AdminProductsPage() {
           </button>
         </form>
 
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-2.5 flex-wrap">
           <div className="flex items-center gap-1.5">
             <span className="text-xs text-gray-500">Category:</span>
-            <select
-              value={selectedCategory || ''}
-              onChange={(e) => setSelectedCategory(e.target.value ? parseInt(e.target.value, 10) : undefined)}
-              className="bg-gray-50 border border-gray-200 text-xs rounded-lg px-2.5 py-1.5 focus:outline-hidden"
-            >
-              <option value="">All Categories</option>
-              {flattenCategoryTree(categories).map(({ category: c, depth }) => (
-                <option key={c.id} value={c.id}>
-                  {'\u00A0\u00A0\u00A0'.repeat(depth)}{c.name}{c.is_active ? '' : ' (hidden)'}
-                </option>
-              ))}
-            </select>
+            <SearchableSelect
+              compact
+              value={selectedCategory ? selectedCategory.toString() : ''}
+              onChange={(val) => setSelectedCategory(val ? parseInt(val, 10) : undefined)}
+              options={categoryOptions}
+              placeholder="All Categories"
+              searchPlaceholder="Search categories..."
+            />
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs text-gray-500">Brand:</span>
+            <SearchableSelect
+              compact
+              value={selectedBrand ? selectedBrand.toString() : ''}
+              onChange={(val) => setSelectedBrand(val ? parseInt(val, 10) : undefined)}
+              options={brandOptions}
+              placeholder="All Brands"
+              searchPlaceholder="Search brands..."
+            />
           </div>
 
           <div className="flex items-center gap-1.5">
             <span className="text-xs text-gray-500">Merchant:</span>
-            <select
-              value={selectedMerchant || ''}
-              onChange={(e) => setSelectedMerchant(e.target.value ? parseInt(e.target.value, 10) : undefined)}
-              className="bg-gray-50 border border-gray-200 text-xs rounded-lg px-2.5 py-1.5 focus:outline-hidden"
-            >
-              <option value="">All Merchants</option>
-              {merchants.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
-            </select>
+            <SearchableSelect
+              compact
+              value={selectedMerchant ? selectedMerchant.toString() : ''}
+              onChange={(val) => setSelectedMerchant(val ? parseInt(val, 10) : undefined)}
+              options={merchantOptions}
+              placeholder="All Merchants"
+              searchPlaceholder="Search merchants..."
+            />
           </div>
         </div>
       </div>
@@ -1196,54 +1234,41 @@ export default function AdminProductsPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold text-gray-700 mb-1">Category</label>
-                  <select
+                  <label htmlFor="product-category-id" className="block font-semibold text-gray-700 mb-1">Category</label>
+                  <SearchableSelect
+                    id="product-category-id"
                     value={formData.category_id}
-                    onChange={(e) => setFormData({ ...formData, category_id: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-hidden"
-                  >
-                    <option value="">Select Category</option>
-                    {flattenCategoryTree(categories).map(({ category: c, depth }) => (
-                      <option key={c.id} value={c.id}>
-                        {'\u00A0\u00A0\u00A0'.repeat(depth)}{c.name}{c.is_active ? '' : ' (hidden)'}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => setFormData({ ...formData, category_id: val })}
+                    options={categoryOptions}
+                    placeholder="Select Category"
+                    searchPlaceholder="Search categories..."
+                  />
                 </div>
 
                 <div>
                   <label htmlFor="product-brand-id" className="block font-semibold text-gray-700 mb-1">
                     Brand <span className="font-normal text-gray-400">(Optional)</span>
                   </label>
-                  <select
+                  <SearchableSelect
                     id="product-brand-id"
                     value={formData.brand_id}
-                    onChange={(e) => setFormData({ ...formData, brand_id: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-hidden"
-                  >
-                    <option value="">No Brand</option>
-                    {brands.map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {b.name}{b.is_active ? '' : ' (hidden)'}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => setFormData({ ...formData, brand_id: val })}
+                    options={brandOptions}
+                    placeholder="No Brand"
+                    searchPlaceholder="Search brands..."
+                  />
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-gray-700 mb-1">Merchant Partner</label>
-                  <select
+                  <label htmlFor="product-merchant-id" className="block font-semibold text-gray-700 mb-1">Merchant Partner</label>
+                  <SearchableSelect
+                    id="product-merchant-id"
                     value={formData.merchant_id}
-                    onChange={(e) => setFormData({ ...formData, merchant_id: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-hidden"
-                  >
-                    <option value="">No Merchant (Store)</option>
-                    {merchants.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.name}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => setFormData({ ...formData, merchant_id: val })}
+                    options={merchantOptions}
+                    placeholder="No Merchant (Store)"
+                    searchPlaceholder="Search merchants..."
+                  />
                 </div>
 
                 <div>
