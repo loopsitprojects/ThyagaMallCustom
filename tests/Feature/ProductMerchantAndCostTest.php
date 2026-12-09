@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Admin;
+use App\Models\Brand;
 use App\Models\Merchant;
 use App\Models\Product;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -93,5 +94,42 @@ class ProductMerchantAndCostTest extends TestCase
 
         $import('');
         $this->assertSame('790.00', $product->refresh()->cost_price);
+    }
+
+    public function test_admin_can_create_and_update_product_with_optional_brand(): void
+    {
+        $brand = Brand::create(['name' => 'Singer', 'slug' => 'singer', 'is_active' => true]);
+        $token = $this->adminToken();
+
+        $createdWithoutBrand = $this->withToken($token)->postJson('/api/admin/products', [
+            'name' => 'Kettle',
+            'regular_price' => 4500,
+            'stock_quantity' => 10,
+        ])->assertCreated();
+
+        $this->assertNull($createdWithoutBrand->json('data.brand_id'));
+
+        $createdWithBrand = $this->withToken($token)->postJson('/api/admin/products', [
+            'name' => 'Blender',
+            'brand_id' => $brand->id,
+            'regular_price' => 8900,
+            'stock_quantity' => 5,
+        ])->assertCreated()
+            ->assertJsonPath('data.brand_id', $brand->id)
+            ->assertJsonPath('data.brand.name', 'Singer');
+
+        $productId = $createdWithBrand->json('data.id');
+
+        $this->withToken($token)->putJson("/api/admin/products/{$productId}", [
+            'brand_id' => null,
+        ])->assertOk()
+            ->assertJsonPath('data.brand_id', null);
+
+        $this->withToken($token)->postJson('/api/admin/products', [
+            'name' => 'Invalid Brand Product',
+            'brand_id' => 999999,
+            'regular_price' => 1000,
+            'stock_quantity' => 1,
+        ])->assertUnprocessable()->assertJsonValidationErrors(['brand_id']);
     }
 }

@@ -27,13 +27,14 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { api } from '@/services/api';
-import { Product, Category, Merchant } from '@/types';
+import { Product, Category, Brand, Merchant } from '@/types';
 import { flattenCategoryTree } from '@/hooks/useCategories';
 import { getAssetUrl } from '@/utils/assets';
 
 export default function AdminProductsPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [brands, setBrands] = useState<Brand[]>([]);
   const [merchants, setMerchants] = useState<Merchant[]>([]);
   const [pagination, setPagination] = useState({ current_page: 1, last_page: 1, total: 0 });
   const [search, setSearch] = useState('');
@@ -82,6 +83,7 @@ export default function AdminProductsPage() {
   const [formData, setFormData] = useState({
     name: '',
     category_id: '',
+    brand_id: '',
     merchant_id: '',
     sku: '',
     regular_price: '',
@@ -124,6 +126,9 @@ export default function AdminProductsPage() {
     if (token) {
       api.getAdminCategories(token).then((res) => {
         if (res.success) setCategories(res.data);
+      });
+      api.getAdminBrands(token).then((res) => {
+        if (res.success) setBrands(res.data);
       });
       api.getAdminMerchants(token, { all: true }).then((res) => {
         if (res.success) setMerchants(res.data);
@@ -343,6 +348,7 @@ export default function AdminProductsPage() {
     setFormData({
       name: '',
       category_id: categories[0]?.id.toString() || '',
+      brand_id: '',
       merchant_id: '',
       sku: '',
       regular_price: '',
@@ -361,6 +367,7 @@ export default function AdminProductsPage() {
     setFormData({
       name: p.name,
       category_id: p.category_id ? p.category_id.toString() : '',
+      brand_id: p.brand_id ? p.brand_id.toString() : '',
       merchant_id: p.merchant_id ? p.merchant_id.toString() : '',
       sku: p.sku || '',
       regular_price: p.regular_price.toString(),
@@ -384,6 +391,7 @@ export default function AdminProductsPage() {
       const payload: any = {
         name: formData.name,
         category_id: formData.category_id ? parseInt(formData.category_id, 10) : null,
+        brand_id: formData.brand_id ? parseInt(formData.brand_id, 10) : null,
         merchant_id: formData.merchant_id ? parseInt(formData.merchant_id, 10) : null,
         sku: formData.sku || undefined,
         regular_price: parseFloat(formData.regular_price),
@@ -867,9 +875,16 @@ export default function AdminProductsPage() {
                         <div className="text-[10px] text-gray-400 font-mono">SKU: {p.sku || `THY-${p.id}`}</div>
                       </td>
                       <td className="p-3">
-                        <span className="bg-purple-50 text-[#36135d] font-semibold px-2 py-0.5 rounded text-[10px] inline-block mb-0.5">
-                          {p.category?.name || 'General'}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-1 mb-0.5">
+                          <span className="bg-purple-50 text-[#36135d] font-semibold px-2 py-0.5 rounded text-[10px] inline-block">
+                            {p.category?.name || 'General'}
+                          </span>
+                          {p.brand && (
+                            <span className="bg-indigo-50 text-indigo-700 font-semibold px-2 py-0.5 rounded text-[10px] inline-block">
+                              {p.brand.name}
+                            </span>
+                          )}
+                        </div>
                         {p.merchant && (
                           <div className="flex items-center gap-1 text-[10px] text-gray-500 font-medium">
                             <Store className="w-2.5 h-2.5 text-gray-400 shrink-0" />
@@ -1179,7 +1194,7 @@ export default function AdminProductsPage() {
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold text-gray-700 mb-1">Category</label>
                   <select
@@ -1191,6 +1206,25 @@ export default function AdminProductsPage() {
                     {flattenCategoryTree(categories).map(({ category: c, depth }) => (
                       <option key={c.id} value={c.id}>
                         {'\u00A0\u00A0\u00A0'.repeat(depth)}{c.name}{c.is_active ? '' : ' (hidden)'}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label htmlFor="product-brand-id" className="block font-semibold text-gray-700 mb-1">
+                    Brand <span className="font-normal text-gray-400">(Optional)</span>
+                  </label>
+                  <select
+                    id="product-brand-id"
+                    value={formData.brand_id}
+                    onChange={(e) => setFormData({ ...formData, brand_id: e.target.value })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-hidden"
+                  >
+                    <option value="">No Brand</option>
+                    {brands.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.name}{b.is_active ? '' : ' (hidden)'}
                       </option>
                     ))}
                   </select>
