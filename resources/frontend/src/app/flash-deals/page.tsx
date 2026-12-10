@@ -12,13 +12,13 @@ import {
   ShieldCheck,
   Truck,
   ChevronRight,
-  Loader2,
   ArrowRight,
 } from 'lucide-react';
 import OutOfStockBadge from '@/components/product/OutOfStockBadge';
 import { useCart } from '@/context/CartContext';
 import { useFlashSale } from '@/context/FlashSaleContext';
 import { getAssetUrl } from '@/utils/assets';
+import BrandLoader from '@/components/common/BrandLoader';
 
 export default function FlashDealsPage() {
   const { addToCart } = useCart();
@@ -53,7 +53,7 @@ export default function FlashDealsPage() {
   if (isLoading) {
     return (
       <div className="py-24 flex flex-col items-center justify-center text-gray-400">
-        <Loader2 className="w-8 h-8 animate-spin text-[#dc2626] mb-2" />
+        <BrandLoader className="mb-2" tone="deal" />
         <span className="text-xs font-semibold">Checking active flash sale promotions...</span>
       </div>
     );

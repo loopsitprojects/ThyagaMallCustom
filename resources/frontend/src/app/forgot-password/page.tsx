@@ -10,12 +10,13 @@ import {
   ArrowRight,
   CheckCircle2,
   AlertCircle,
-  Loader2,
   KeyRound,
 } from 'lucide-react';
 import { api } from '@/services/api';
 import AuthShell from '@/components/auth/AuthShell';
 import PasswordInput from '@/components/common/PasswordInput';
+import Spinner from '@/components/common/Spinner';
+import BrandLoader from '@/components/common/BrandLoader';
 
 function ForgotPasswordContent() {
   const searchParams = useSearchParams();
@@ -222,7 +223,7 @@ function ForgotPasswordContent() {
             >
               {resetLoading ? (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <Spinner className="w-4 h-4" />
                   <span>Resetting Password...</span>
                 </>
               ) : (
@@ -317,7 +318,7 @@ function ForgotPasswordContent() {
           >
             {requestLoading ? (
               <>
-                <Loader2 className="w-4 h-4 animate-spin" />
+                <Spinner className="w-4 h-4" />
                 <span>Sending Reset Link...</span>
               </>
             ) : (
@@ -348,7 +349,7 @@ export default function ForgotPasswordPage() {
     <Suspense
       fallback={
         <div className="min-h-[70vh] flex items-center justify-center">
-          <Loader2 className="w-8 h-8 text-[#36135d] animate-spin" />
+          <BrandLoader />
         </div>
       }
     >

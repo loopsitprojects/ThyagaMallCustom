@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Loader2 } from 'lucide-react';
 import { api } from '@/services/api';
+import Spinner from '@/components/common/Spinner';
 
 interface GoogleContinueButtonProps {
   redirectTo?: string;
@@ -54,7 +54,7 @@ export default function GoogleContinueButton({
       >
         {isRedirecting ? (
           <>
-            <Loader2 className="h-4.5 w-4.5 animate-spin text-[#441566]" />
+            <Spinner className="h-4.5 w-4.5 text-[#441566]" />
             <span>Connecting to Google...</span>
           </>
         ) : (

@@ -11,7 +11,6 @@ import {
   Edit2,
   Trash2,
   X,
-  Loader2,
   Lock,
   Mail,
   Phone,
@@ -29,6 +28,8 @@ import {
   RolePermissionsData,
 } from '@/types';
 import PasswordInput from '@/components/common/PasswordInput';
+import Spinner from '@/components/common/Spinner';
+import BrandLoader from '@/components/common/BrandLoader';
 
 export default function AdminStaffPage() {
   const [activeTab, setActiveTab] = useState<'accounts' | 'roles'>('accounts');
@@ -398,7 +399,7 @@ export default function AdminStaffPage() {
                 onClick={handleSaveRolePermissions}
                 className="px-4 py-2 rounded-xl bg-[#36135d] hover:bg-[#a7144c] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer transition shadow-xs disabled:opacity-50"
               >
-                {savingRoles ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                {savingRoles ? <Spinner className="w-3.5 h-3.5" /> : <Save className="w-3.5 h-3.5" />}
                 <span>Save Role Permissions</span>
               </button>
             </div>
@@ -583,7 +584,7 @@ export default function AdminStaffPage() {
         <div className="overflow-x-auto">
           {isLoading ? (
             <div className="p-16 flex flex-col items-center justify-center text-gray-400">
-              <Loader2 className="w-8 h-8 animate-spin text-[#36135d] mb-2" />
+              <BrandLoader className="mb-2" />
               <span className="text-xs font-semibold">Loading administrators...</span>
             </div>
           ) : admins.length === 0 ? (
@@ -921,7 +922,7 @@ export default function AdminStaffPage() {
                   className="px-4 py-2 font-bold text-white bg-[#36135d] hover:bg-[#a7144c] rounded-xl shadow-xs transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
                   {isSubmitting ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <Spinner className="w-3.5 h-3.5" />
                   ) : (
                     <UserPlus className="w-3.5 h-3.5" />
                   )}
@@ -1104,7 +1105,7 @@ export default function AdminStaffPage() {
                   className="px-4 py-2 font-bold text-white bg-[#36135d] hover:bg-[#a7144c] rounded-xl shadow-xs transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
                   {isSubmitting ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <Spinner className="w-3.5 h-3.5" />
                   ) : (
                     <CheckCircle2 className="w-3.5 h-3.5" />
                   )}
@@ -1150,7 +1151,7 @@ export default function AdminStaffPage() {
                 onClick={handleDeleteAdmin}
                 className="px-4 py-2 text-xs font-bold text-white bg-red-600 hover:bg-red-700 rounded-xl shadow-xs transition cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
               >
-                {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                {isSubmitting && <Spinner className="w-3.5 h-3.5" />}
                 <span>Revoke Access</span>
               </button>
             </div>

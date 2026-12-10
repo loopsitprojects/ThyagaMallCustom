@@ -15,12 +15,12 @@ import {
   Users,
   Zap,
   RotateCw,
-  Loader2,
   Globe,
   Terminal,
 } from 'lucide-react';
 import { api } from '@/services/api';
 import { ActivityLogItem } from '@/types';
+import BrandLoader from '@/components/common/BrandLoader';
 
 export default function AdminActivityLogsPage() {
   const [logs, setLogs] = useState<ActivityLogItem[]>([]);
@@ -262,7 +262,7 @@ export default function AdminActivityLogsPage() {
         <div className="overflow-x-auto">
           {isLoading ? (
             <div className="p-16 flex flex-col items-center justify-center text-gray-400">
-              <Loader2 className="w-8 h-8 animate-spin text-[#36135d] mb-2" />
+              <BrandLoader className="mb-2" />
               <span className="text-xs font-semibold">Loading audit logs...</span>
             </div>
           ) : logs.length === 0 ? (

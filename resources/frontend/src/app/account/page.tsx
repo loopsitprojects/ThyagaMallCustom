@@ -17,12 +17,12 @@ import {
   CheckCircle2,
   ChevronRight,
   Shield,
-  Loader2,
   AlertCircle,
 } from 'lucide-react';
 import { useFlashSale } from '@/context/FlashSaleContext';
 import { getPaymentStatusMeta } from '@/utils/paymentStatus';
 import type { Order } from '@/types';
+import BrandLoader from '@/components/common/BrandLoader';
 
 export default function AccountPage() {
   const router = useRouter();
@@ -66,7 +66,7 @@ export default function AccountPage() {
   if (isLoading || (!isAuthenticated && !user)) {
     return (
       <div className="min-h-[60vh] flex flex-col items-center justify-center gap-3">
-        <Loader2 className="w-8 h-8 text-[#36135d] animate-spin" />
+        <BrandLoader />
         <p className="text-xs text-gray-500 font-medium">Loading your profile...</p>
       </div>
     );
@@ -227,7 +227,7 @@ export default function AccountPage() {
 
             {ordersLoading ? (
               <div className="py-12 flex flex-col items-center justify-center gap-2 text-gray-400">
-                <Loader2 className="w-6 h-6 animate-spin text-[#36135d]" />
+                <BrandLoader />
                 <p className="text-xs">Loading order history...</p>
               </div>
             ) : ordersError ? (

@@ -5,7 +5,6 @@ import Link from 'next/link';
 import {
   BarChart3,
   Download,
-  Loader2,
   Calendar,
   DollarSign,
   ShoppingBag,
@@ -32,6 +31,8 @@ import {
   Merchant,
   MerchantPaymentScheduleOverview,
 } from '@/types';
+import Spinner from '@/components/common/Spinner';
+import BrandLoader from '@/components/common/BrandLoader';
 
 type ReportType =
   | 'orders'
@@ -865,7 +866,7 @@ export default function AdminReportsPage() {
               onClick={handleDownloadScheduleCsv}
               className="px-3.5 py-2 rounded-xl text-xs font-bold border border-gray-200 bg-gray-50 hover:bg-gray-100 text-gray-800 transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
-              {downloadingScheduleCsv ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
+              {downloadingScheduleCsv ? <Spinner className="w-3.5 h-3.5" /> : <Download className="w-3.5 h-3.5" />}
               <span>Download Monday CSV</span>
             </button>
             <button
@@ -874,7 +875,7 @@ export default function AdminReportsPage() {
               onClick={handleSendScheduleNow}
               className="px-4 py-2 rounded-xl text-xs font-bold bg-[#36135d] hover:bg-[#a7144c] text-white transition flex items-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-50"
             >
-              {sendingScheduleNow ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+              {sendingScheduleNow ? <Spinner className="w-3.5 h-3.5" /> : <Send className="w-3.5 h-3.5" />}
               <span>Email Report Now</span>
             </button>
           </div>
@@ -882,7 +883,7 @@ export default function AdminReportsPage() {
 
         {scheduleLoading ? (
           <div className="py-8 flex items-center justify-center text-gray-400 text-xs gap-2">
-            <Loader2 className="w-4 h-4 animate-spin text-[#36135d]" />
+            <Spinner className="w-4 h-4 text-[#36135d]" />
             <span>Loading weekly merchant payout schedule...</span>
           </div>
         ) : schedule ? (
@@ -1072,7 +1073,7 @@ export default function AdminReportsPage() {
                 >
                   {isBusy ? (
                     <>
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <Spinner className="w-3.5 h-3.5" />
                       <span>Preparing CSV...</span>
                     </>
                   ) : (
@@ -1121,7 +1122,7 @@ export default function AdminReportsPage() {
         <div className="overflow-x-auto">
           {isLoading ? (
             <div className="p-12 flex flex-col items-center justify-center text-gray-400">
-              <Loader2 className="w-7 h-7 animate-spin text-[#36135d] mb-2" />
+              <BrandLoader className="mb-2" />
               <span className="text-xs font-semibold">Generating preview...</span>
             </div>
           ) : previewTab === 'merchants' ? (

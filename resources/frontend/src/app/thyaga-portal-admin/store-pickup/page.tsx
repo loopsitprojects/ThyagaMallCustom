@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Store, MapPin, Save, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Store, MapPin, Save, CheckCircle2, AlertCircle } from 'lucide-react';
 import { api } from '@/services/api';
 import { StorePickup } from '@/types';
+import Spinner from '@/components/common/Spinner';
 
 const inputClass =
   'w-full px-3 py-2 border border-gray-300 rounded-lg text-xs focus:outline-hidden focus:border-[#36135d]';
@@ -50,7 +51,7 @@ export default function AdminStorePickupPage() {
           <span className="text-red-600">{feedback.message}</span>
         ) : (
           <>
-            <Loader2 className="w-4 h-4 animate-spin" /> Loading store pickup...
+            <Spinner className="w-4 h-4" /> Loading store pickup...
           </>
         )}
       </div>
@@ -172,7 +173,7 @@ export default function AdminStorePickupPage() {
             disabled={isSaving}
             className="bg-[#36135d] hover:bg-[#a7144c] text-white text-xs font-bold px-5 py-3 rounded-xl transition flex items-center gap-2 cursor-pointer disabled:opacity-60"
           >
-            {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+            {isSaving ? <Spinner className="w-4 h-4" /> : <Save className="w-4 h-4" />}
             <span>Save</span>
           </button>
         </form>

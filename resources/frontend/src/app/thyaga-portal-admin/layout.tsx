@@ -31,8 +31,7 @@ import {
   X,
   ChevronLeft,
   ChevronRight,
-  Loader2,
-} from 'lucide-react';
+  } from 'lucide-react';
 import { Admin, AdminPermissionKey } from '@/types';
 import { api } from '@/services/api';
 import { getAssetUrl } from '@/utils/assets';
@@ -41,6 +40,7 @@ import {
   getRequiredPermissionForPath,
   hasAdminPermission,
 } from '@/utils/adminPermissions';
+import BrandLoader from '@/components/common/BrandLoader';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -154,7 +154,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     return (
       <div className="min-h-screen bg-slate-50 flex flex-col justify-center items-center w-full p-4 sm:p-6">
         <div className="flex flex-col items-center gap-3 text-gray-500">
-          <Loader2 className="w-8 h-8 animate-spin text-[#36135d]" />
+          <BrandLoader />
           <span className="text-xs font-semibold">
             {!isAuthenticated ? 'Redirecting to login...' : 'Verifying access permissions...'}
           </span>

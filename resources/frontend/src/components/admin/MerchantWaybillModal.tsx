@@ -4,7 +4,6 @@ import React, { useEffect, useState, useMemo } from 'react';
 import {
   Printer,
   X,
-  Loader2,
   Building2,
   Calendar,
   MapPin,
@@ -16,6 +15,7 @@ import {
 } from 'lucide-react';
 import { api } from '@/services/api';
 import { MerchantWaybill } from '@/types';
+import BrandLoader from '@/components/common/BrandLoader';
 
 interface MerchantWaybillModalProps {
   orderId: number;
@@ -304,7 +304,7 @@ export default function MerchantWaybillModal({
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-gray-200/60 printable-waybill-content">
           {isLoading ? (
             <div className="p-16 flex flex-col items-center justify-center text-gray-400">
-              <Loader2 className="w-8 h-8 animate-spin text-[#36135d] mb-2" />
+              <BrandLoader className="mb-2" />
               <span className="text-xs font-semibold">Generating merchant waybills...</span>
             </div>
           ) : error ? (

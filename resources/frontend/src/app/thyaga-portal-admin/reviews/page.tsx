@@ -7,7 +7,6 @@ import {
   Search,
   CheckCircle2,
   AlertCircle,
-  Loader2,
   Check,
   EyeOff,
   Trash2,
@@ -18,6 +17,7 @@ import {
 import { api } from '@/services/api';
 import { ProductReview } from '@/types';
 import StarRating from '@/components/product/StarRating';
+import Spinner from '@/components/common/Spinner';
 
 type StatusFilter = 'pending' | 'approved' | 'all';
 
@@ -167,7 +167,7 @@ export default function AdminReviewsPage() {
 
         {isLoading ? (
           <div className="py-16 flex items-center justify-center text-gray-400 text-xs gap-2">
-            <Loader2 className="w-4 h-4 animate-spin" /> Loading reviews...
+            <Spinner className="w-4 h-4" /> Loading reviews...
           </div>
         ) : reviews.length === 0 ? (
           <div className="py-16 text-center text-xs text-gray-500">
@@ -212,7 +212,7 @@ export default function AdminReviewsPage() {
                     </button>
                   ) : (
                     <button onClick={() => setApproved(review, true)} disabled={busyId === review.id} className="flex-1 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer">
-                      {busyId === review.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />} Approve
+                      {busyId === review.id ? <Spinner className="w-3.5 h-3.5" /> : <Check className="w-3.5 h-3.5" />} Approve
                     </button>
                   )}
                   <button onClick={() => remove(review)} disabled={busyId === review.id} className="flex-1 px-3 py-2 rounded-lg border border-red-200 text-red-600 text-xs font-bold hover:bg-red-50 flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer">

@@ -10,7 +10,6 @@ import {
   Check,
   Flame,
   AlertCircle,
-  Loader2,
   Power,
   Calendar,
   Edit3,
@@ -20,6 +19,8 @@ import {
 import { api } from '@/services/api';
 import { FlashSale, FlashSaleItem, Product } from '@/types';
 import { getAssetUrl } from '@/utils/assets';
+import Spinner from '@/components/common/Spinner';
+import BrandLoader from '@/components/common/BrandLoader';
 
 export default function AdminFlashSalesPage() {
   const [flashSales, setFlashSales] = useState<FlashSale[]>([]);
@@ -292,7 +293,7 @@ export default function AdminFlashSalesPage() {
   if (isLoading) {
     return (
       <div className="py-24 flex flex-col items-center justify-center text-gray-400">
-        <Loader2 className="w-8 h-8 animate-spin text-[#dc2626] mb-2" />
+        <BrandLoader className="mb-2" tone="deal" />
         <span className="text-xs font-semibold">Loading flash sale events...</span>
       </div>
     );
@@ -789,7 +790,7 @@ export default function AdminFlashSalesPage() {
                   disabled={isSavingItem}
                   className="px-5 py-2 bg-[#36135d] hover:bg-[#280c46] text-white font-bold rounded-lg transition shadow-xs flex items-center gap-2 cursor-pointer disabled:opacity-50"
                 >
-                  {isSavingItem && <Loader2 className="w-4 h-4 animate-spin" />}
+                  {isSavingItem && <Spinner className="w-4 h-4" />}
                   <span>{isSavingItem ? 'Saving...' : 'Save Changes'}</span>
                 </button>
               </div>
@@ -958,7 +959,7 @@ export default function AdminFlashSalesPage() {
                   disabled={isSavingSchedule}
                   className="px-5 py-2 bg-[#36135d] hover:bg-[#280c46] text-white font-bold rounded-lg transition shadow-xs flex items-center gap-2 cursor-pointer disabled:opacity-50"
                 >
-                  {isSavingSchedule && <Loader2 className="w-4 h-4 animate-spin" />}
+                  {isSavingSchedule && <Spinner className="w-4 h-4" />}
                   <span>{isSavingSchedule ? 'Saving...' : 'Save Schedule'}</span>
                 </button>
               </div>

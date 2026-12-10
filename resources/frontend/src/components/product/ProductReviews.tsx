@@ -2,11 +2,12 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { BadgeCheck, Clock, Loader2, MessageSquarePlus, Pencil, Trash2, CheckCircle2, AlertCircle } from 'lucide-react';
+import { BadgeCheck, Clock, MessageSquarePlus, Pencil, Trash2, CheckCircle2, AlertCircle } from 'lucide-react';
 import { api } from '@/services/api';
 import { ProductReview, ReviewSummary } from '@/types';
 import { useAuth } from '@/context/AuthContext';
 import StarRating from '@/components/product/StarRating';
+import Spinner from '@/components/common/Spinner';
 
 interface ProductReviewsProps {
   slug: string;
@@ -205,7 +206,7 @@ export default function ProductReviews({ slug }: ProductReviewsProps) {
                 Cancel
               </button>
               <button type="submit" disabled={isSubmitting} className="px-4 py-2 rounded-lg bg-[#36135d] hover:bg-[#a7144c] text-white text-xs font-bold flex items-center gap-2 disabled:opacity-60 cursor-pointer">
-                {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                {isSubmitting && <Spinner className="w-3.5 h-3.5" />}
                 Submit review
               </button>
             </div>
@@ -242,7 +243,7 @@ export default function ProductReviews({ slug }: ProductReviewsProps) {
       <div className="lg:col-span-2 space-y-3">
         {isLoading ? (
           <div className="py-10 flex items-center justify-center text-gray-400 text-xs gap-2">
-            <Loader2 className="w-4 h-4 animate-spin" /> Loading reviews...
+            <Spinner className="w-4 h-4" /> Loading reviews...
           </div>
         ) : reviews.length === 0 ? (
           <div className="py-10 text-center text-xs text-gray-500 border border-dashed border-gray-200 rounded-xl">
@@ -272,7 +273,7 @@ export default function ProductReviews({ slug }: ProductReviewsProps) {
             ))}
             {page < lastPage && (
               <button onClick={loadMore} disabled={isLoadingMore} className="w-full py-2.5 rounded-xl border border-gray-200 text-xs font-bold text-gray-700 hover:bg-gray-50 flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer">
-                {isLoadingMore && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                {isLoadingMore && <Spinner className="w-3.5 h-3.5" />}
                 Load more reviews
               </button>
             )}

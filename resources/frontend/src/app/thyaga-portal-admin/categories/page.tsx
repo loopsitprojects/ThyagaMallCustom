@@ -11,7 +11,6 @@ import {
   Eye,
   EyeOff,
   X,
-  Loader2,
   CheckCircle2,
   AlertCircle,
   ChevronRight,
@@ -25,6 +24,7 @@ import { Category, CategoryInput } from '@/types';
 import CategoryIcon, { CATEGORY_ICONS } from '@/components/common/CategoryIcon';
 import { categoryGradient, flattenCategoryTree } from '@/hooks/useCategories';
 import { getAssetUrl } from '@/utils/assets';
+import Spinner from '@/components/common/Spinner';
 
 type FormState = Required<Pick<CategoryInput, 'name' | 'slug' | 'subtitle' | 'description' | 'icon' | 'color_from' | 'color_to' | 'image'>> & {
   parent_id: number | null;
@@ -312,7 +312,7 @@ export default function AdminCategoriesPage() {
 
         {isLoading ? (
           <div className="py-16 flex items-center justify-center text-gray-400 text-xs gap-2">
-            <Loader2 className="w-4 h-4 animate-spin" /> Loading categories...
+            <Spinner className="w-4 h-4" /> Loading categories...
           </div>
         ) : visibleRows.length === 0 ? (
           <div className="py-16 text-center text-xs text-gray-500">
@@ -543,7 +543,7 @@ export default function AdminCategoriesPage() {
                   Cancel
                 </button>
                 <button type="submit" disabled={isSaving} className="px-4 py-2 rounded-lg bg-[#36135d] hover:bg-[#a7144c] text-white font-bold flex items-center gap-2 disabled:opacity-60 cursor-pointer">
-                  {isSaving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  {isSaving && <Spinner className="w-3.5 h-3.5" />}
                   {editingId === 0 ? 'Create Category' : 'Save Changes'}
                 </button>
               </div>
@@ -570,7 +570,7 @@ export default function AdminCategoriesPage() {
                 Cancel
               </button>
               <button onClick={confirmDelete} disabled={busyId === deleting.id} className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold flex items-center gap-2 disabled:opacity-60 cursor-pointer">
-                {busyId === deleting.id && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                {busyId === deleting.id && <Spinner className="w-3.5 h-3.5" />}
                 Delete
               </button>
             </div>

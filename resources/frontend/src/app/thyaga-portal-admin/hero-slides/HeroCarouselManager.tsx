@@ -10,7 +10,6 @@ import {
   ArrowDown,
   Eye,
   EyeOff,
-  Loader2,
   CheckCircle2,
   AlertCircle,
   Pencil,
@@ -19,6 +18,7 @@ import { api } from '@/services/api';
 import { HeroBannerImage, HeroMode } from '@/types';
 import { getAssetUrl } from '@/utils/assets';
 import HeroImageCarousel from '@/components/home/HeroImageCarousel';
+import Spinner from '@/components/common/Spinner';
 
 const MAX_BYTES = 4 * 1024 * 1024;
 const ACCEPT = 'image/jpeg,image/png,image/webp';
@@ -226,7 +226,7 @@ export default function HeroCarouselManager() {
             <h2 className="text-sm font-black text-gray-900">Homepage Hero Style</h2>
             <p className="text-[11px] text-gray-500">Choose what visitors see in the large banner at the top of the homepage</p>
           </div>
-          {(isLoading || isSwitching) && <Loader2 className="w-4 h-4 animate-spin text-gray-400" />}
+          {(isLoading || isSwitching) && <Spinner className="w-4 h-4 text-gray-400" />}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" role="radiogroup" aria-label="Homepage hero style">
@@ -326,7 +326,7 @@ export default function HeroCarouselManager() {
                 disabled={!file || isUploading}
                 className="bg-[#36135d] hover:bg-[#a7144c] disabled:bg-gray-300 disabled:cursor-not-allowed text-white text-xs font-bold px-4 py-2.5 rounded-xl transition flex items-center gap-2 cursor-pointer"
               >
-                {isUploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+                {isUploading ? <Spinner className="w-4 h-4" /> : <Upload className="w-4 h-4" />}
                 <span>{isUploading ? 'Uploading...' : 'Add to Carousel'}</span>
               </button>
               {file && !isUploading && (
@@ -341,7 +341,7 @@ export default function HeroCarouselManager() {
         {/* Image list */}
         {isLoading ? (
           <div className="py-12 flex items-center justify-center text-gray-400 text-xs gap-2">
-            <Loader2 className="w-4 h-4 animate-spin" /> Loading images...
+            <Spinner className="w-4 h-4" /> Loading images...
           </div>
         ) : images.length === 0 ? (
           <div className="py-12 text-center text-xs text-gray-500">No carousel images yet — upload one above.</div>
@@ -424,7 +424,7 @@ export default function HeroCarouselManager() {
                       {image.is_active ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                     </IconButton>
                     <IconButton label="Delete" danger disabled={busyId === image.id} onClick={() => remove(image)}>
-                      {busyId === image.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
+                      {busyId === image.id ? <Spinner className="w-3.5 h-3.5" /> : <Trash2 className="w-3.5 h-3.5" />}
                     </IconButton>
                   </div>
                 )}

@@ -9,7 +9,6 @@ import {
   AlertCircle,
   Trash2,
   X,
-  Loader2,
   Download,
   Calendar,
   Send,
@@ -21,6 +20,8 @@ import {
 } from 'lucide-react';
 import { api } from '@/services/api';
 import { NewsletterSubscriber } from '@/types';
+import Spinner from '@/components/common/Spinner';
+import BrandLoader from '@/components/common/BrandLoader';
 
 export default function AdminSubscribersPage() {
   const [subscribers, setSubscribers] = useState<NewsletterSubscriber[]>([]);
@@ -241,7 +242,7 @@ export default function AdminSubscribersPage() {
             disabled={isExporting}
             className="bg-white border border-gray-300 hover:bg-gray-50 text-gray-800 text-xs font-bold px-3.5 py-2.5 rounded-xl transition flex items-center gap-1.5 cursor-pointer shadow-xs disabled:opacity-50"
           >
-            {isExporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4 text-purple-700" />}
+            {isExporting ? <Spinner className="w-4 h-4" /> : <Download className="w-4 h-4 text-purple-700" />}
             <span>Export CSV</span>
           </button>
 
@@ -409,7 +410,7 @@ export default function AdminSubscribersPage() {
         <div className="overflow-x-auto">
           {isLoading ? (
             <div className="p-20 flex flex-col items-center justify-center text-gray-400">
-              <Loader2 className="w-8 h-8 animate-spin text-[#36135d] mb-2" />
+              <BrandLoader className="mb-2" />
               <span className="text-xs font-semibold">Loading subscribers database...</span>
             </div>
           ) : subscribers.length === 0 ? (
@@ -603,7 +604,7 @@ export default function AdminSubscribersPage() {
                   disabled={isSubmitting || !newEmail.trim()}
                   className="px-5 py-2 bg-[#36135d] hover:bg-[#a7144c] text-white font-bold rounded-lg transition shadow-xs flex items-center gap-2 cursor-pointer disabled:opacity-50"
                 >
-                  {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                  {isSubmitting && <Spinner className="w-4 h-4" />}
                   <span>Add to Newsletter</span>
                 </button>
               </div>
@@ -637,7 +638,7 @@ export default function AdminSubscribersPage() {
                 disabled={isSubmitting}
                 className="px-4 py-2 text-xs font-bold bg-red-600 hover:bg-red-700 text-white rounded-lg transition shadow-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
-                {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                {isSubmitting && <Spinner className="w-3.5 h-3.5" />}
                 <span>Delete Email</span>
               </button>
             </div>

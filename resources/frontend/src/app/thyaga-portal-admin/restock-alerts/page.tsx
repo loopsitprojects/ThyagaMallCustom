@@ -6,7 +6,6 @@ import {
   BellRing,
   Search,
   Trash2,
-  Loader2,
   CheckCircle2,
   AlertCircle,
   ExternalLink,
@@ -19,6 +18,7 @@ import { api } from '@/services/api';
 import { ProductWithRestockRequests, RestockRequest } from '@/types';
 import { getAssetUrl } from '@/utils/assets';
 import RestockEmailModal from '@/components/admin/RestockEmailModal';
+import Spinner from '@/components/common/Spinner';
 
 const SEARCH_DELAY_MS = 300;
 
@@ -234,7 +234,7 @@ export default function AdminRestockAlertsPage() {
 
       {isLoading ? (
         <div className="py-16 flex items-center justify-center text-gray-400 text-xs gap-2">
-          <Loader2 className="w-4 h-4 animate-spin" /> Loading restock alerts...
+          <Spinner className="w-4 h-4" /> Loading restock alerts...
         </div>
       ) : products.length === 0 ? (
         <div className="bg-white rounded-2xl border border-gray-200/80 py-16 text-center text-xs text-gray-500 shadow-xs">
@@ -306,7 +306,7 @@ export default function AdminRestockAlertsPage() {
                       aria-label={`Remove ${request.email}`}
                       className="w-7 h-7 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 flex items-center justify-center cursor-pointer disabled:opacity-40 shrink-0"
                     >
-                      {busyId === request.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
+                      {busyId === request.id ? <Spinner className="w-3.5 h-3.5" /> : <Trash2 className="w-3.5 h-3.5" />}
                     </button>
                   </li>
                 ))}

@@ -13,7 +13,6 @@ import {
   Edit2,
   Trash2,
   X,
-  Loader2,
   Mail,
   Phone,
   MapPin,
@@ -33,6 +32,8 @@ import {
 import { api } from '@/services/api';
 import { Merchant, Product } from '@/types';
 import { getAssetUrl } from '@/utils/assets';
+import Spinner from '@/components/common/Spinner';
+import BrandLoader from '@/components/common/BrandLoader';
 
 export default function AdminMerchantsPage() {
   const [merchants, setMerchants] = useState<Merchant[]>([]);
@@ -479,7 +480,7 @@ export default function AdminMerchantsPage() {
       {/* Main Merchants Content */}
       {isLoading ? (
         <div className="py-24 flex flex-col items-center justify-center text-gray-400">
-          <Loader2 className="w-8 h-8 animate-spin text-[#36135d] mb-2" />
+          <BrandLoader className="mb-2" />
           <span className="text-xs font-semibold">Loading merchant partners...</span>
         </div>
       ) : merchants.length === 0 ? (
@@ -1034,7 +1035,7 @@ export default function AdminMerchantsPage() {
                   disabled={isSubmitting}
                   className="px-5 py-2 bg-[#36135d] hover:bg-[#a7144c] text-white font-bold rounded-lg transition shadow-xs flex items-center gap-2 cursor-pointer disabled:opacity-50"
                 >
-                  {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                  {isSubmitting && <Spinner className="w-4 h-4" />}
                   <span>{editingMerchant ? 'Update Merchant' : 'Save Merchant'}</span>
                 </button>
               </div>
@@ -1076,7 +1077,7 @@ export default function AdminMerchantsPage() {
             <div className="overflow-y-auto flex-1">
               {isLoadingProducts ? (
                 <div className="py-16 text-center text-gray-400">
-                  <Loader2 className="w-6 h-6 animate-spin text-[#36135d] mx-auto mb-2" />
+                  <BrandLoader className="mx-auto mb-2" />
                   <span className="text-xs">Fetching partner products...</span>
                 </div>
               ) : merchantProducts.length === 0 ? (
@@ -1157,7 +1158,7 @@ export default function AdminMerchantsPage() {
                 disabled={isSubmitting}
                 className="px-4 py-2 text-xs font-bold bg-red-600 hover:bg-red-700 text-white rounded-lg transition shadow-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
-                {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                {isSubmitting && <Spinner className="w-3.5 h-3.5" />}
                 <span>Delete Merchant</span>
               </button>
             </div>

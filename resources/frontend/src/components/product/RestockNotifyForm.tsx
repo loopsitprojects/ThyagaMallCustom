@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useState } from 'react';
-import { BellRing, CheckCircle2, Loader2 } from 'lucide-react';
+import { BellRing, CheckCircle2 } from 'lucide-react';
 import { api } from '@/services/api';
 import { useAuth } from '@/context/AuthContext';
+import Spinner from '@/components/common/Spinner';
 
 /** Shown on out-of-stock products: leave an email to hear when the product returns. */
 export default function RestockNotifyForm({ productSlug }: { productSlug: string }) {
@@ -69,7 +70,7 @@ export default function RestockNotifyForm({ productSlug }: { productSlug: string
           disabled={isSaving}
           className="bg-[#36135d] hover:bg-[#250b42] text-white text-xs font-bold px-5 py-2.5 rounded-lg transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 shrink-0"
         >
-          {isSaving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+          {isSaving && <Spinner className="w-3.5 h-3.5" />}
           <span>Notify Me</span>
         </button>
       </div>

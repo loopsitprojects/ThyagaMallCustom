@@ -12,12 +12,12 @@ import {
   AlertTriangle,
   ArrowRight,
   TrendingUp,
-  Loader2,
   BarChart3,
 } from 'lucide-react';
 import { api } from '@/services/api';
 import { Admin, Order, Category } from '@/types';
 import { hasAdminPermission } from '@/utils/adminPermissions';
+import BrandLoader from '@/components/common/BrandLoader';
 
 export default function AdminDashboardPage() {
   const [adminUser, setAdminUser] = useState<Admin | null>(null);
@@ -55,7 +55,7 @@ export default function AdminDashboardPage() {
   if (isLoading) {
     return (
       <div className="py-24 flex flex-col items-center justify-center text-gray-400">
-        <Loader2 className="w-8 h-8 animate-spin text-[#36135d] mb-2" />
+        <BrandLoader className="mb-2" />
         <span className="text-xs font-semibold">Loading store analytics...</span>
       </div>
     );

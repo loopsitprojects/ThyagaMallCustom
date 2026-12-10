@@ -7,12 +7,12 @@ import {
   Trash2,
   CheckCircle2,
   AlertCircle,
-  Loader2,
   BellRing,
   BellOff,
 } from 'lucide-react';
 import { api } from '@/services/api';
 import { OrderEmailRecipient } from '@/types';
+import Spinner from '@/components/common/Spinner';
 
 const inputClass = 'w-full px-3 py-2 border border-gray-300 rounded-lg text-xs focus:outline-hidden focus:border-[#36135d] bg-white';
 
@@ -96,7 +96,7 @@ export default function AdminEmailSettingsPage() {
   if (isLoading) {
     return (
       <div className="py-24 flex items-center justify-center text-gray-400 text-xs gap-2">
-        <Loader2 className="w-4 h-4 animate-spin" /> Loading email settings...
+        <Spinner className="w-4 h-4" /> Loading email settings...
       </div>
     );
   }
@@ -152,7 +152,7 @@ export default function AdminEmailSettingsPage() {
             <input type="email" required value={newEmail} onChange={(e) => setNewEmail(e.target.value)} placeholder="orders@example.com" className={`${inputClass} sm:flex-[3]`} />
             <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Name (optional)" maxLength={100} className={`${inputClass} sm:flex-[2]`} />
             <button type="submit" disabled={busy === 'add'} className="px-4 py-2 rounded-lg bg-[#36135d] hover:bg-[#4a1a80] text-white text-xs font-bold flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer shrink-0">
-              {busy === 'add' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />} Add
+              {busy === 'add' ? <Spinner className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />} Add
             </button>
           </form>
 

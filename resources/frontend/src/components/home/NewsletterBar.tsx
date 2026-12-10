@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Mail, Send, CheckCircle2, Loader2, AlertCircle } from 'lucide-react';
+import { Mail, Send, CheckCircle2, AlertCircle } from 'lucide-react';
 import { api } from '@/services/api';
+import Spinner from '@/components/common/Spinner';
 
 export default function NewsletterBar() {
   const [email, setEmail] = useState('');
@@ -84,7 +85,7 @@ export default function NewsletterBar() {
                     className="bg-[#36135d] hover:bg-[#240d42] active:scale-95 disabled:opacity-60 text-white text-xs font-bold px-4 py-2.5 rounded-lg flex items-center gap-1.5 shrink-0 transition shadow-xs cursor-pointer"
                   >
                     {isSubmitting ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <Spinner className="w-3.5 h-3.5" />
                     ) : (
                       <>
                         <span>Subscribe</span>

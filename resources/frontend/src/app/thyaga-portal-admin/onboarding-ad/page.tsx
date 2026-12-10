@@ -3,7 +3,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Megaphone,
-  Loader2,
   CheckCircle2,
   AlertCircle,
   Upload,
@@ -18,6 +17,7 @@ import { api } from '@/services/api';
 import { OnboardingAd, OnboardingAdInput } from '@/types';
 import { OnboardingAdCard } from '@/components/common/OnboardingAd';
 import { getAssetUrl } from '@/utils/assets';
+import Spinner from '@/components/common/Spinner';
 
 const MAX_BYTES = 4 * 1024 * 1024;
 const ACCEPT = 'image/jpeg,image/png,image/webp';
@@ -96,7 +96,7 @@ export default function AdminOnboardingAdPage() {
           <span className="text-red-600">{feedback.message}</span>
         ) : (
           <>
-            <Loader2 className="w-4 h-4 animate-spin" /> Loading onboarding ad...
+            <Spinner className="w-4 h-4" /> Loading onboarding ad...
           </>
         )}
       </div>
@@ -279,7 +279,7 @@ export default function AdminOnboardingAdPage() {
               </div>
               <div className="flex flex-wrap gap-2">
                 <label className="bg-[#36135d] hover:bg-[#a7144c] text-white text-xs font-bold px-4 py-2.5 rounded-xl transition flex items-center gap-2 cursor-pointer">
-                  {isUploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+                  {isUploading ? <Spinner className="w-4 h-4" /> : <Upload className="w-4 h-4" />}
                   <span>{imageUrl ? 'Replace image' : 'Upload image'}</span>
                   <input ref={fileInput} type="file" accept={ACCEPT} className="sr-only" disabled={isUploading} onChange={(e) => upload(e.target.files?.[0] ?? null)} />
                 </label>
@@ -425,7 +425,7 @@ export default function AdminOnboardingAdPage() {
               disabled={isSaving}
               className="bg-[#36135d] hover:bg-[#a7144c] text-white text-xs font-bold px-5 py-3 rounded-xl transition flex items-center gap-2 cursor-pointer disabled:opacity-60"
             >
-              {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+              {isSaving ? <Spinner className="w-4 h-4" /> : <Save className="w-4 h-4" />}
               <span>{savedEnabled ? 'Save & Publish' : 'Save'}</span>
             </button>
             <span className="text-[11px] text-gray-500">Saving shows the ad again to visitors who already closed it.</span>

@@ -17,7 +17,6 @@ import {
   CheckCircle2,
   ChevronRight,
   Lock,
-  Loader2,
   User,
   AlertCircle,
   Smartphone,
@@ -37,6 +36,7 @@ import {
   isColombo1To15,
   type DeliveryMethod,
 } from '@/utils/shipping';
+import Spinner from '@/components/common/Spinner';
 
 // The verified Thyāga voucher hold for this browser tab, so a page refresh keeps the discount.
 const VOUCHER_HOLD_STORAGE_KEY = 'thyaga_voucher_hold';
@@ -1004,7 +1004,7 @@ export default function CheckoutPage() {
           >
             {isSubmitting ? (
               <>
-                <Loader2 className="w-4 h-4 animate-spin" />
+                <Spinner className="w-4 h-4" />
                 <span>
                   {formData.payment_method === 'card'
                     ? 'Connecting to WebXpay...'
@@ -1171,7 +1171,7 @@ export default function CheckoutPage() {
                     >
                       {isVoucherBusy ? (
                         <>
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          <Spinner className="w-3.5 h-3.5" />
                           <span>Sending OTP...</span>
                         </>
                       ) : (
@@ -1232,7 +1232,7 @@ export default function CheckoutPage() {
                     >
                       {isVoucherBusy ? (
                         <>
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          <Spinner className="w-3.5 h-3.5" />
                           <span>Verifying...</span>
                         </>
                       ) : (
@@ -1280,7 +1280,7 @@ export default function CheckoutPage() {
                       disabled={isVoucherBusy || !voucherCodeInput.trim()}
                       className="bg-[#36135d] text-white px-3 py-1.5 rounded-lg text-xs font-bold transition hover:bg-[#a7144c] disabled:opacity-50 flex items-center gap-1 cursor-pointer"
                     >
-                      {isVoucherBusy ? <Loader2 className="w-3 h-3 animate-spin" /> : null}
+                      {isVoucherBusy ? <Spinner className="w-3 h-3" /> : null}
                       <span>Redeem</span>
                     </button>
                   </div>

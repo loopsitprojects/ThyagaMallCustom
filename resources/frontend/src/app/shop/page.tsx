@@ -7,7 +7,8 @@ import { api } from '@/services/api';
 import { Brand, Category, Product } from '@/types';
 import { useCategories } from '@/hooks/useCategories';
 import ProductCard from '@/components/product/ProductCard';
-import { Filter, SlidersHorizontal, ChevronLeft, ChevronRight, Loader2, Sparkles, Check } from 'lucide-react';
+import { Filter, SlidersHorizontal, ChevronLeft, ChevronRight, Sparkles, Check } from 'lucide-react';
+import BrandLoader from '@/components/common/BrandLoader';
 
 function ShopContent() {
   const searchParams = useSearchParams();
@@ -331,7 +332,7 @@ function ShopContent() {
           {/* Product Grid */}
           {isLoading ? (
             <div className="bg-white rounded-xl p-16 flex flex-col items-center justify-center text-gray-400 border border-gray-200">
-              <Loader2 className="w-8 h-8 animate-spin text-[#36135d] mb-2" />
+              <BrandLoader className="mb-2" />
               <span className="text-xs font-medium">Filtering catalog items...</span>
             </div>
           ) : products.length === 0 ? (

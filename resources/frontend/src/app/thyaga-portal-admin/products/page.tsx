@@ -11,7 +11,6 @@ import {
   Trash2,
   Check,
   X,
-  Loader2,
   ChevronLeft,
   ChevronRight,
   Download,
@@ -31,6 +30,8 @@ import { Product, Category, Brand, Merchant } from '@/types';
 import { flattenCategoryTree } from '@/hooks/useCategories';
 import { getAssetUrl } from '@/utils/assets';
 import SearchableSelect, { SearchableSelectOption } from '@/components/admin/SearchableSelect';
+import Spinner from '@/components/common/Spinner';
+import BrandLoader from '@/components/common/BrandLoader';
 
 export default function AdminProductsPage() {
   const [products, setProducts] = useState<Product[]>([]);
@@ -663,7 +664,7 @@ export default function AdminProductsPage() {
             title="Export filtered or all products to CSV"
           >
             {isExporting ? (
-              <Loader2 className="w-4 h-4 animate-spin text-[#36135d]" />
+              <Spinner className="w-4 h-4 text-[#36135d]" />
             ) : (
               <Download className="w-4 h-4 text-[#36135d]" />
             )}
@@ -864,7 +865,7 @@ export default function AdminProductsPage() {
         <div className="overflow-x-auto">
           {isLoading ? (
             <div className="p-16 flex flex-col items-center justify-center text-gray-400">
-              <Loader2 className="w-8 h-8 animate-spin text-[#36135d] mb-2" />
+              <BrandLoader className="mb-2" />
               <span className="text-xs font-semibold">Loading catalog items...</span>
             </div>
           ) : products.length === 0 ? (
@@ -1207,7 +1208,7 @@ export default function AdminProductsPage() {
               >
                 {importLoading ? (
                   <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <Spinner className="w-4 h-4" />
                     <span>Processing Import...</span>
                   </>
                 ) : (
@@ -1367,7 +1368,7 @@ export default function AdminProductsPage() {
                     <label
                       className={`inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-purple-200 bg-purple-50 text-[#36135d] font-bold cursor-pointer hover:bg-purple-100 transition ${imageUploading ? 'opacity-60 pointer-events-none' : ''}`}
                     >
-                      {imageUploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+                      {imageUploading ? <Spinner className="w-4 h-4" /> : <Upload className="w-4 h-4" />}
                       {imageUploading ? 'Uploading...' : 'Upload photo'}
                       <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={handleImageUpload} />
                     </label>
@@ -1859,7 +1860,7 @@ export default function AdminProductsPage() {
                 >
                   {isBulkSubmitting ? (
                     <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <Spinner className="w-4 h-4" />
                       <span>Updating Pricing...</span>
                     </>
                   ) : (

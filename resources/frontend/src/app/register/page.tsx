@@ -12,11 +12,12 @@ import {
   ArrowRight,
   CheckCircle2,
   AlertCircle,
-  Loader2,
-} from 'lucide-react';
+  } from 'lucide-react';
 import AuthShell from '@/components/auth/AuthShell';
 import GoogleContinueButton from '@/components/auth/GoogleContinueButton';
 import PasswordInput from '@/components/common/PasswordInput';
+import Spinner from '@/components/common/Spinner';
+import BrandLoader from '@/components/common/BrandLoader';
 
 function RegisterForm() {
   const router = useRouter();
@@ -353,7 +354,7 @@ function RegisterForm() {
         >
           {isLoading ? (
             <>
-              <Loader2 className="w-4 h-4 animate-spin" />
+              <Spinner className="w-4 h-4" />
               <span>Creating Account...</span>
             </>
           ) : (
@@ -383,7 +384,7 @@ export default function RegisterPage() {
     <Suspense
       fallback={
         <div className="min-h-[70vh] flex items-center justify-center">
-          <Loader2 className="w-8 h-8 text-[#36135d] animate-spin" />
+          <BrandLoader />
         </div>
       }
     >

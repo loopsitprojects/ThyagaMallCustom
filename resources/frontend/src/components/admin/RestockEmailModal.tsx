@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Loader2, Send, X } from 'lucide-react';
+import { Send, X } from 'lucide-react';
 import { api } from '@/services/api';
 import { ProductWithRestockRequests } from '@/types';
+import Spinner from '@/components/common/Spinner';
 
 interface RestockEmailModalProps {
   product: ProductWithRestockRequests;
@@ -74,7 +75,7 @@ export default function RestockEmailModal({ product, onClose, onSent }: RestockE
             <div className="bg-red-50 border border-red-200 text-red-700 p-3 rounded-xl font-semibold">{error}</div>
           ) : !preview ? (
             <div className="py-16 flex items-center justify-center gap-2 text-gray-400">
-              <Loader2 className="w-4 h-4 animate-spin" /> Loading preview...
+              <Spinner className="w-4 h-4" /> Loading preview...
             </div>
           ) : (
             <>
@@ -102,7 +103,7 @@ export default function RestockEmailModal({ product, onClose, onSent }: RestockE
             disabled={isSending || !isAvailable || count === 0}
             className="px-4 py-2 rounded-lg bg-[#36135d] hover:bg-[#4d1c83] text-white font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
-            {isSending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+            {isSending ? <Spinner className="w-3.5 h-3.5" /> : <Send className="w-3.5 h-3.5" />}
             <span>{isSending ? `Sending ${sentCount} of ${count}...` : `Send to ${count} shopper${count === 1 ? '' : 's'}`}</span>
           </button>
         </div>

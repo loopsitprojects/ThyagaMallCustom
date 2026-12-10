@@ -15,10 +15,10 @@ import {
   CheckCircle2,
   Clock,
   AlertCircle,
-  Loader2,
   MapPin,
   Copy,
 } from 'lucide-react';
+import Spinner from '@/components/common/Spinner';
 
 type LookupResult =
   | { kind: 'order'; order: Order }
@@ -332,7 +332,7 @@ function TrackOrderContent() {
             disabled={isLoading}
             className="bg-[#36135d] hover:bg-[#a7144c] text-white px-6 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
           >
-            {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
+            {isLoading ? <Spinner className="w-4 h-4" /> : <Search className="w-4 h-4" />}
             <span>Track</span>
           </button>
         </form>

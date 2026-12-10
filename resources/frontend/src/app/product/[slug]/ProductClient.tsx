@@ -16,7 +16,6 @@ import {
   ChevronRight,
   Flame,
   Zap,
-  Loader2,
   Heart,
 } from 'lucide-react';
 import OutOfStockBadge from '@/components/product/OutOfStockBadge';
@@ -31,6 +30,7 @@ import { sanitizeHtml } from '@/utils/sanitizeHtml';
 import StarRating from '@/components/product/StarRating';
 import ProductReviews from '@/components/product/ProductReviews';
 import { getAssetUrl } from '@/utils/assets';
+import BrandLoader from '@/components/common/BrandLoader';
 
 /** The last part of a path, decoded (left as it is if it isn't valid URL encoding). */
 function lastSegment(path: string): string {
@@ -101,7 +101,7 @@ export default function ProductClient() {
   if (isLoading && isPlaceholderSlug(slug)) {
     return (
       <div className="py-24 flex flex-col items-center justify-center text-gray-400">
-        <Loader2 className="w-8 h-8 animate-spin text-[#36135d] mb-2" />
+        <BrandLoader className="mb-2" />
         <span className="text-xs font-semibold">Loading product...</span>
       </div>
     );
@@ -110,7 +110,7 @@ export default function ProductClient() {
   if (isLoading) {
     return (
       <div className="py-24 flex flex-col items-center justify-center text-gray-400">
-        <Loader2 className="w-8 h-8 animate-spin text-[#36135d] mb-2" />
+        <BrandLoader className="mb-2" />
         <span className="text-xs font-semibold">Loading product specifications...</span>
       </div>
     );

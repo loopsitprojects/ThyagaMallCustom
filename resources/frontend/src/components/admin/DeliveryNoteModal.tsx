@@ -5,7 +5,6 @@ import {
   Calendar,
   ExternalLink,
   Hash,
-  Loader2,
   MapPin,
   Phone,
   Printer,
@@ -16,6 +15,8 @@ import {
 } from 'lucide-react';
 import { api } from '@/services/api';
 import { DeliveryNote } from '@/types';
+import Spinner from '@/components/common/Spinner';
+import BrandLoader from '@/components/common/BrandLoader';
 
 interface DeliveryNoteModalProps {
   orderId: number;
@@ -160,7 +161,7 @@ export default function DeliveryNoteModal({ orderId, orderNumber, onClose }: Del
               disabled={isLoading || !note || openingTab}
               className="bg-white border border-gray-300 hover:border-[#36135d] text-gray-700 hover:text-[#36135d] px-3 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
             >
-              {openingTab ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ExternalLink className="w-3.5 h-3.5" />}
+              {openingTab ? <Spinner className="w-3.5 h-3.5" /> : <ExternalLink className="w-3.5 h-3.5" />}
               <span>Open in new tab</span>
             </button>
             <button
@@ -289,7 +290,7 @@ export default function DeliveryNoteModal({ orderId, orderNumber, onClose }: Del
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-gray-200/70 printable-delivery-note-content">
           {isLoading ? (
             <div className="p-16 flex flex-col items-center justify-center text-gray-400">
-              <Loader2 className="w-8 h-8 animate-spin text-[#36135d] mb-2" />
+              <BrandLoader className="mb-2" />
               <span className="text-xs font-semibold">Generating parcel delivery sticker...</span>
             </div>
           ) : error ? (

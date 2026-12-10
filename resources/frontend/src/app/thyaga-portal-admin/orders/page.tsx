@@ -10,7 +10,6 @@ import {
   Truck,
   Package,
   X,
-  Loader2,
   Eye,
   FileText,
   Printer,
@@ -27,6 +26,8 @@ import { getPaymentStatusMeta, PAYMENT_STATUS_OPTIONS } from '@/utils/paymentSta
 import OrderNumberModal from '@/components/admin/OrderNumberModal';
 import MerchantWaybillModal from '@/components/admin/MerchantWaybillModal';
 import DeliveryNoteModal from '@/components/admin/DeliveryNoteModal';
+import Spinner from '@/components/common/Spinner';
+import BrandLoader from '@/components/common/BrandLoader';
 
 const ORDER_STATUS_OPTIONS: Array<{
   value: Order['order_status'];
@@ -749,7 +750,7 @@ export default function AdminOrdersPage() {
               disabled={bulkUpdating}
               className="bg-[#36135d] hover:bg-[#4c1c82] disabled:opacity-60 text-white px-4 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer disabled:cursor-not-allowed flex items-center gap-1.5 shadow-xs"
             >
-              {bulkUpdating && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              {bulkUpdating && <Spinner className="w-3.5 h-3.5" />}
               <span>{bulkUpdating ? 'Applying...' : 'Apply Status'}</span>
             </button>
           </div>
@@ -761,7 +762,7 @@ export default function AdminOrdersPage() {
         <div className="overflow-x-auto">
           {isLoading ? (
             <div className="p-16 flex flex-col items-center justify-center text-gray-400">
-              <Loader2 className="w-8 h-8 animate-spin text-[#36135d] mb-2" />
+              <BrandLoader className="mb-2" />
               <span className="text-xs font-semibold">Loading orders...</span>
             </div>
           ) : orders.length === 0 ? (
@@ -869,7 +870,7 @@ export default function AdminOrdersPage() {
                           }`}>
                             {ord.order_status}
                           </span>
-                          {isRowUpdating && <Loader2 className="w-3 h-3 animate-spin text-[#36135d] shrink-0" />}
+                          {isRowUpdating && <Spinner className="w-3 h-3 text-[#36135d] shrink-0" />}
                         </div>
                       </td>
                       {ORDER_STATUS_OPTIONS.map((st) => {
@@ -1106,7 +1107,7 @@ export default function AdminOrdersPage() {
                       <option value="delivered">Delivered (Successfully Received)</option>
                       <option value="cancelled">Cancelled</option>
                     </select>
-                    {statusUpdating && <Loader2 className="w-4 h-4 animate-spin text-[#36135d]" />}
+                    {statusUpdating && <Spinner className="w-4 h-4 text-[#36135d]" />}
                   </div>
                 </div>
                 <div>
@@ -1126,7 +1127,7 @@ export default function AdminOrdersPage() {
                         </option>
                       ))}
                     </select>
-                    {paymentUpdating && <Loader2 className="w-4 h-4 animate-spin text-[#36135d]" />}
+                    {paymentUpdating && <Spinner className="w-4 h-4 text-[#36135d]" />}
                   </div>
                 </div>
               </div>
@@ -1222,7 +1223,7 @@ export default function AdminOrdersPage() {
                             onClick={() => handleReverseVoucher(activeOrder)}
                             className="bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white px-3.5 py-1.5 rounded-lg font-bold text-[11px] transition cursor-pointer flex items-center gap-1.5"
                           >
-                            {reversingVoucher ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RotateCcw className="w-3.5 h-3.5" />}
+                            {reversingVoucher ? <Spinner className="w-3.5 h-3.5" /> : <RotateCcw className="w-3.5 h-3.5" />}
                             <span>{reversingVoucher ? 'Reversing...' : 'Confirm Reverse Voucher'}</span>
                           </button>
                         </div>
@@ -1459,7 +1460,7 @@ export default function AdminOrdersPage() {
                 onClick={handleConfirmDeleteOrder}
                 className="bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white px-4 py-2 rounded-lg text-xs font-bold transition cursor-pointer disabled:cursor-not-allowed flex items-center gap-1.5 shadow-sm"
               >
-                {deletingOrder ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
+                {deletingOrder ? <Spinner className="w-3.5 h-3.5" /> : <Trash2 className="w-3.5 h-3.5" />}
                 <span>{deletingOrder ? 'Deleting...' : 'Delete & Restore Stock'}</span>
               </button>
             </div>
@@ -1528,7 +1529,7 @@ export default function AdminOrdersPage() {
                 onClick={() => handleCancelOrderWithChoice(true)}
                 className="bg-[#36135d] hover:bg-[#4c1c82] disabled:opacity-60 text-white px-4 py-2 rounded-lg text-xs font-bold transition cursor-pointer disabled:cursor-not-allowed flex items-center justify-center gap-1.5 shadow-sm"
               >
-                {cancellingWithVoucher ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RotateCcw className="w-3.5 h-3.5" />}
+                {cancellingWithVoucher ? <Spinner className="w-3.5 h-3.5" /> : <RotateCcw className="w-3.5 h-3.5" />}
                 <span>Cancel &amp; Reverse Voucher</span>
               </button>
             </div>
@@ -1714,7 +1715,7 @@ function MerchantDispatchSection({
           onClick={onSend}
           className="bg-[#36135d] hover:bg-[#4c1c82] disabled:bg-gray-200 disabled:text-gray-400 text-white px-4 py-2 rounded-lg font-bold text-xs transition cursor-pointer disabled:cursor-not-allowed flex items-center gap-1.5 shadow-sm"
         >
-          {sendingMerchants ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+          {sendingMerchants ? <Spinner className="w-3.5 h-3.5" /> : <Send className="w-3.5 h-3.5" />}
           <span>
             {sendingMerchants
               ? 'Sending...'

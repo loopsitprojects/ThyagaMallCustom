@@ -9,11 +9,12 @@ import {
   Lock,
   ArrowRight,
   AlertCircle,
-  Loader2,
-} from 'lucide-react';
+  } from 'lucide-react';
 import AuthShell from '@/components/auth/AuthShell';
 import GoogleContinueButton from '@/components/auth/GoogleContinueButton';
 import PasswordInput from '@/components/common/PasswordInput';
+import Spinner from '@/components/common/Spinner';
+import BrandLoader from '@/components/common/BrandLoader';
 
 function LoginForm() {
   const router = useRouter();
@@ -134,7 +135,7 @@ function LoginForm() {
 
       {isGoogleLoading && (
         <div className="mb-4 flex items-center justify-center gap-2 rounded-xl bg-purple-50 px-3.5 py-2.5 text-xs font-semibold text-[#441566]">
-          <Loader2 className="h-4 w-4 animate-spin" />
+          <Spinner className="h-4 w-4" />
           <span>Signing you in with Google...</span>
         </div>
       )}
@@ -218,7 +219,7 @@ function LoginForm() {
         >
           {isLoading ? (
             <>
-              <Loader2 className="w-4 h-4 animate-spin" />
+              <Spinner className="w-4 h-4" />
               <span>Signing In...</span>
             </>
           ) : (
@@ -248,7 +249,7 @@ export default function LoginPage() {
     <Suspense
       fallback={
         <div className="min-h-[70vh] flex items-center justify-center">
-          <Loader2 className="w-8 h-8 text-[#36135d] animate-spin" />
+          <BrandLoader />
         </div>
       }
     >

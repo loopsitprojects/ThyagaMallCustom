@@ -4,12 +4,13 @@ import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Lock, Mail, ArrowRight, AlertCircle, Loader2 } from 'lucide-react';
+import { Lock, Mail, ArrowRight, AlertCircle } from 'lucide-react';
 import { api } from '@/services/api';
 import { getAssetUrl } from '@/utils/assets';
 import { getFirstAllowedAdminPath } from '@/utils/adminPermissions';
 import { Admin } from '@/types';
 import PasswordInput from '@/components/common/PasswordInput';
+import Spinner from '@/components/common/Spinner';
 
 export default function AdminLoginPage() {
   const router = useRouter();
@@ -125,7 +126,7 @@ export default function AdminLoginPage() {
           >
             {isLoading ? (
               <>
-                <Loader2 className="w-4 h-4 animate-spin" />
+                <Spinner className="w-4 h-4" />
                 <span>Authenticating...</span>
               </>
             ) : (

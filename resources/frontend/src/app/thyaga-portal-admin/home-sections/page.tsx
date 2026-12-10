@@ -10,7 +10,6 @@ import {
   Trash2,
   ArrowUp,
   ArrowDown,
-  Loader2,
   CheckCircle2,
   AlertCircle,
   Sparkles,
@@ -18,6 +17,7 @@ import {
 import { api } from '@/services/api';
 import { HomeSection, Product } from '@/types';
 import { getAssetUrl } from '@/utils/assets';
+import Spinner from '@/components/common/Spinner';
 
 /** Matches HomeSectionProduct::DISPLAY_LIMIT on the server. */
 const DISPLAY_LIMIT = 6;
@@ -236,7 +236,7 @@ export default function AdminHomeSectionsPage() {
             <div className="py-12 text-center text-xs text-gray-500">Type above to find products.</div>
           ) : isSearching && results.length === 0 ? (
             <div className="py-12 flex items-center justify-center text-gray-400 text-xs gap-2">
-              <Loader2 className="w-4 h-4 animate-spin" /> Searching...
+              <Spinner className="w-4 h-4" /> Searching...
             </div>
           ) : results.length === 0 ? (
             <div className="py-12 text-center text-xs text-gray-500">No products match &quot;{searchTerm}&quot;.</div>
@@ -267,7 +267,7 @@ export default function AdminHomeSectionsPage() {
                         disabled={busyId === product.id}
                         className="bg-[#36135d] hover:bg-[#a7144c] text-white text-[11px] font-bold px-3 py-1.5 rounded-lg transition flex items-center gap-1 cursor-pointer disabled:opacity-60 shrink-0"
                       >
-                        {busyId === product.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
+                        {busyId === product.id ? <Spinner className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
                         <span>Add</span>
                       </button>
                     )}
@@ -290,7 +290,7 @@ export default function AdminHomeSectionsPage() {
 
           {isLoading ? (
             <div className="py-12 flex items-center justify-center text-gray-400 text-xs gap-2">
-              <Loader2 className="w-4 h-4 animate-spin" /> Loading products...
+              <Spinner className="w-4 h-4" /> Loading products...
             </div>
           ) : picked.length === 0 ? (
             <div className="py-12 px-6 text-center text-xs text-gray-500">
@@ -338,7 +338,7 @@ export default function AdminHomeSectionsPage() {
                         aria-label={`Remove ${product.name}`}
                         className="w-8 h-8 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 flex items-center justify-center cursor-pointer disabled:opacity-40"
                       >
-                        {busyId === product.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
+                        {busyId === product.id ? <Spinner className="w-3.5 h-3.5" /> : <Trash2 className="w-3.5 h-3.5" />}
                       </button>
                     </div>
                   </li>

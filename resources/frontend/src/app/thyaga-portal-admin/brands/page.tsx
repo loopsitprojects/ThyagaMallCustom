@@ -17,7 +17,6 @@ import {
   CheckCircle2,
   AlertCircle,
   X,
-  Loader2,
   Package,
   Eye,
   EyeOff,
@@ -29,6 +28,8 @@ import {
 import { api } from '@/services/api';
 import { Brand, BrandInput } from '@/types';
 import { getAssetUrl } from '@/utils/assets';
+import Spinner from '@/components/common/Spinner';
+import BrandLoader from '@/components/common/BrandLoader';
 
 type FormState = {
   name: string;
@@ -459,7 +460,7 @@ export default function AdminBrandsPage() {
       <div className="bg-white rounded-xl border border-gray-200 shadow-2xs overflow-hidden">
         {isLoading ? (
           <div className="p-16 flex flex-col items-center justify-center text-gray-400">
-            <Loader2 className="w-8 h-8 animate-spin text-[#36135d] mb-2" />
+            <BrandLoader className="mb-2" />
             <span className="text-xs font-medium">Loading brands catalog...</span>
           </div>
         ) : brands.length === 0 ? (
@@ -832,7 +833,7 @@ export default function AdminBrandsPage() {
                 >
                   {isSubmitting ? (
                     <>
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <Spinner className="w-3.5 h-3.5" />
                       <span>Saving...</span>
                     </>
                   ) : (

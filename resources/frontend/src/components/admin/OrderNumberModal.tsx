@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Loader2, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { api } from '@/services/api';
 import { OrderNumberSettings } from '@/types';
+import Spinner from '@/components/common/Spinner';
 
 interface OrderNumberModalProps {
   onClose: () => void;
@@ -79,7 +80,7 @@ export default function OrderNumberModal({ onClose, onSaved }: OrderNumberModalP
         {!saved ? (
           !error && (
             <div className="py-10 flex items-center justify-center gap-2 text-gray-400">
-              <Loader2 className="w-4 h-4 animate-spin" /> Loading...
+              <Spinner className="w-4 h-4" /> Loading...
             </div>
           )
         ) : (
@@ -118,7 +119,7 @@ export default function OrderNumberModal({ onClose, onSaved }: OrderNumberModalP
             <div className="flex justify-end gap-2">
               <button type="button" onClick={onClose} className="px-4 py-2 rounded-lg border border-gray-200 font-bold text-gray-600 cursor-pointer">Cancel</button>
               <button type="submit" disabled={isSaving} className="px-4 py-2 rounded-lg bg-[#36135d] hover:bg-[#4d1c83] text-white font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50">
-                {isSaving && <Loader2 className="w-3.5 h-3.5 animate-spin" />} Save
+                {isSaving && <Spinner className="w-3.5 h-3.5" />} Save
               </button>
             </div>
           </>
