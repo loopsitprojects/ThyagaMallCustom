@@ -5,7 +5,9 @@ namespace Tests\Feature;
 use App\Models\Admin;
 use App\Models\Product;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -75,5 +77,47 @@ class AdminProductImageUrlTest extends TestCase
 
         $this->assertDatabaseHas('products', ['sku' => 'THY-1']);
         $this->assertDatabaseCount('product_images', 0);
+    }
+
+    public function test_uploaded_photo_is_saved_and_its_path_works_as_the_product_image(): void
+    {
+        Storage::fake('public_uploads');
+        $token = $this->adminToken();
+
+        $imageUrl = $this->withToken($token)
+            ->post('/api/admin/products/image', ['image' => UploadedFile::fake()->image('baby-care-set.jpg')], ['Accept' => 'application/json'])
+            ->assertOk()
+            ->json('data.image_url');
+
+        $this->assertStringStartsWith('/uploads/products/', $imageUrl);
+        Storage::disk('public_uploads')->assertExists(substr($imageUrl, strlen('/uploads/')));
+
+        $this->withToken($token)->postJson('/api/admin/products', [
+            'name' => 'Baby Care Set', 'regular_price' => 3000, 'stock_quantity' => 5, 'image_url' => $imageUrl,
+        ])->assertCreated();
+        $this->assertDatabaseHas('product_images', ['image_url' => $imageUrl, 'is_primary' => true]);
+    }
+
+    public function test_upload_rejects_files_that_are_not_photos(): void
+    {
+        Storage::fake('public_uploads');
+
+        $this->withToken($this->adminToken())
+            ->post('/api/admin/products/image', ['image' => UploadedFile::fake()->create('logo.svg', 10, 'image/svg+xml')], ['Accept' => 'application/json'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('image');
+
+        $this->assertEmpty(Storage::disk('public_uploads')->allFiles());
+    }
+
+    public function test_only_staff_with_the_products_page_can_upload(): void
+    {
+        $token = Admin::create([
+            'name' => 'Support', 'email' => 'support@thyaga.lk', 'password' => Hash::make('admin-pass-123'),
+            'role' => 'editor', 'status' => 'active', 'permissions' => ['orders'],
+        ])->createToken('admin-token', ['admin'])->plainTextToken;
+
+        $this->post('/api/admin/products/image', ['image' => UploadedFile::fake()->image('a.jpg')], ['Accept' => 'application/json'])->assertUnauthorized();
+        $this->withToken($token)->post('/api/admin/products/image', ['image' => UploadedFile::fake()->image('a.jpg')], ['Accept' => 'application/json'])->assertForbidden();
     }
 }

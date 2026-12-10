@@ -97,6 +97,7 @@ export default function AdminProductsPage() {
     image_url: '',
   });
   const [modalLoading, setModalLoading] = useState(false);
+  const [imageUploading, setImageUploading] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const fetchProducts = async (page = 1) => {
@@ -410,7 +411,8 @@ export default function AdminProductsPage() {
       stock_quantity: p.stock_quantity.toString(),
       short_description: p.short_description || '',
       description: p.description || '',
-      image_url: p.primary_image || '',
+      // Products without a photo report a placeholder address: don't save it as their image.
+      image_url: p.primary_image && !p.primary_image.startsWith('https://placehold.co/') ? p.primary_image : '',
     });
     setIsModalOpen(true);
   };
@@ -452,6 +454,23 @@ export default function AdminProductsPage() {
       alert(err instanceof Error ? err.message : 'Error saving product');
     } finally {
       setModalLoading(false);
+    }
+  };
+
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    const token = localStorage.getItem('thyaga_admin_token') || '';
+    if (!file || !token) return;
+
+    setImageUploading(true);
+    try {
+      const res = await api.uploadAdminProductImage(token, file);
+      setFormData((prev) => ({ ...prev, image_url: res.data.image_url }));
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : 'Image upload failed');
+    } finally {
+      setImageUploading(false);
     }
   };
 
@@ -1334,14 +1353,34 @@ export default function AdminProductsPage() {
               </div>
 
               <div>
-                <label className="block font-semibold text-gray-700 mb-1">Image URL</label>
-                <input
-                  type="url"
-                  value={formData.image_url}
-                  onChange={(e) => setFormData({ ...formData, image_url: e.target.value })}
-                  placeholder="https://..."
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-                />
+                <label className="block font-semibold text-gray-700 mb-1">Product Image</label>
+                <div className="flex items-start gap-3">
+                  <div className="w-20 h-20 shrink-0 rounded-lg border border-gray-200 bg-gray-50 overflow-hidden flex items-center justify-center">
+                    {formData.image_url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={getAssetUrl(formData.image_url)} alt="" className="w-full h-full object-contain" />
+                    ) : (
+                      <Package className="w-6 h-6 text-gray-300" />
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0 space-y-2">
+                    <label
+                      className={`inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-purple-200 bg-purple-50 text-[#36135d] font-bold cursor-pointer hover:bg-purple-100 transition ${imageUploading ? 'opacity-60 pointer-events-none' : ''}`}
+                    >
+                      {imageUploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+                      {imageUploading ? 'Uploading...' : 'Upload photo'}
+                      <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={handleImageUpload} />
+                    </label>
+                    <p className="text-[11px] text-gray-500">JPG, PNG or WebP, up to 4 MB. Or paste a web address:</p>
+                    <input
+                      type="text"
+                      value={formData.image_url}
+                      onChange={(e) => setFormData({ ...formData, image_url: e.target.value })}
+                      placeholder="https://..."
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                    />
+                  </div>
+                </div>
               </div>
 
               <div>
@@ -1365,7 +1404,7 @@ export default function AdminProductsPage() {
                 </button>
                 <button
                   type="submit"
-                  disabled={modalLoading}
+                  disabled={modalLoading || imageUploading}
                   className="px-5 py-2 bg-[#36135d] hover:bg-[#a7144c] text-white rounded-lg font-bold transition disabled:opacity-50"
                 >
                   {modalLoading ? 'Saving...' : 'Save Product'}

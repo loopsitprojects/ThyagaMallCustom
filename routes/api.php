@@ -166,6 +166,7 @@ Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function ()
         Route::get('/products/export', [AdminProductController::class, 'export']);
         Route::get('/products/template', [AdminProductController::class, 'sampleTemplate']);
         Route::post('/products/import', [AdminProductController::class, 'import']);
+        Route::post('/products/image', [AdminProductController::class, 'uploadImage'])->middleware('throttle:30,1');
         Route::post('/products/bulk-pricing', [AdminProductController::class, 'bulkPricing']);
         Route::post('/products', [AdminProductController::class, 'store']);
         Route::put('/products/{id}', [AdminProductController::class, 'update']);

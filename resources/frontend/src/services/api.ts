@@ -933,6 +933,27 @@ export const api = {
     });
   },
 
+  /** Uploads a product photo and returns the path to save as the product's image_url. */
+  async uploadAdminProductImage(token: string, file: File): Promise<{ success: boolean; message: string; data: { image_url: string } }> {
+    const formData = new FormData();
+    formData.append('image', file);
+
+    const res = await fetch(`${API_BASE}/admin/products/image`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/json',
+      },
+      body: formData,
+    });
+    const json = await res.json();
+    if (!res.ok || json.success === false) {
+      const firstError = json.errors ? (Object.values(json.errors)[0] as string[])?.[0] : undefined;
+      throw new Error(firstError || json.message || 'Image upload failed');
+    }
+    return json;
+  },
+
   async createAdminProduct(token: string, data: Partial<Product> & { image_url?: string }): Promise<{
     success: boolean;
     message: string;
