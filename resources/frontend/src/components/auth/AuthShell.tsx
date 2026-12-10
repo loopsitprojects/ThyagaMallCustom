@@ -74,7 +74,7 @@ export default function AuthShell({
         </div>
 
         {/* Desktop & Tablet Brand Showcase Panel */}
-        <div className="hidden md:flex md:col-span-5 relative overflow-hidden bg-gradient-to-br from-[#210a3f] via-[#341164] to-[#1a0833] text-purple-100 p-8 lg:p-10 flex-col justify-between gap-8">
+        <div className="hidden md:flex md:col-span-5 relative overflow-hidden bg-gradient-to-br from-[#210a3f] via-[#341164] to-[#1a0833] text-purple-100 p-8 lg:p-10 flex-col">
           {/* Ambient glow waves */}
           <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
             <div className="absolute -top-20 -left-20 w-72 h-72 rounded-full bg-[#7c3aed]/30 blur-3xl" />
@@ -95,7 +95,7 @@ export default function AuthShell({
             />
           </Link>
 
-          <div className="relative z-10 space-y-8">
+          <div className="relative z-10 mt-10 space-y-8">
             <div>
               <h2 className="text-2xl lg:text-[1.75rem] font-black text-white leading-tight tracking-tight font-poppins">
                 {headline}
@@ -125,7 +125,7 @@ export default function AuthShell({
             </div>
           </div>
 
-          <div className="relative z-10 pt-5 border-t border-white/15 text-xs text-purple-100/75 flex items-center justify-between gap-2">
+          <div className="relative z-10 mt-auto pt-5 border-t border-white/15 text-xs text-purple-100/75 flex items-center justify-between gap-2">
             <span>Need help?</span>
             <Link href="/contact" className="font-bold text-white hover:underline">
               mall@thyaga.lk
