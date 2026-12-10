@@ -48,8 +48,8 @@ export default function AuthShell({
       : '';
 
   return (
-    <div className="py-3 sm:py-10 px-1 sm:px-4">
-      <div className="max-w-md md:max-w-4xl mx-auto bg-white rounded-2xl sm:rounded-3xl shadow-[0_18px_45px_-18px_rgba(54,19,93,0.28)] border border-gray-200/80 overflow-hidden grid grid-cols-1 md:grid-cols-12">
+    <div className="py-3 sm:py-10 md:py-14 px-1 sm:px-4">
+      <div className="max-w-md md:max-w-4xl lg:max-w-5xl mx-auto bg-white rounded-2xl sm:rounded-3xl shadow-[0_18px_45px_-18px_rgba(54,19,93,0.28)] border border-gray-200/80 overflow-hidden grid grid-cols-1 md:grid-cols-12 md:min-h-[620px]">
         {/* Mobile Brand Header Banner (< md) */}
         <div className="md:hidden relative overflow-hidden bg-gradient-to-br from-[#210a3f] via-[#341164] to-[#1a0833] px-5 pt-5 pb-4 text-white">
           <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
@@ -74,56 +74,48 @@ export default function AuthShell({
         </div>
 
         {/* Desktop & Tablet Brand Showcase Panel */}
-        <div className="hidden md:flex md:col-span-5 relative overflow-hidden bg-gradient-to-br from-[#210a3f] via-[#341164] to-[#1a0833] text-purple-100 p-8 flex-col justify-between">
+        <div className="hidden md:flex md:col-span-5 relative overflow-hidden bg-gradient-to-br from-[#210a3f] via-[#341164] to-[#1a0833] text-purple-100 p-8 lg:p-10 flex-col justify-between gap-8">
           {/* Ambient glow waves */}
           <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
             <div className="absolute -top-20 -left-20 w-72 h-72 rounded-full bg-[#7c3aed]/30 blur-3xl" />
             <div className="absolute -bottom-24 -right-16 w-72 h-72 rounded-full bg-[#be185d]/25 blur-3xl" />
-            <svg
-              className="absolute inset-x-0 bottom-0 w-full h-28 text-[#a7144c]/20"
-              viewBox="0 0 600 140"
-              preserveAspectRatio="none"
-              fill="currentColor"
-            >
-              <path d="M0,90 C160,30 340,130 600,50 L600,140 L0,140 Z" />
-            </svg>
           </div>
 
-          <div className="relative z-10 space-y-6">
-            <Link
-              href="/"
-              className="inline-flex bg-white px-3.5 py-2 rounded-xl shadow-md hover:scale-[1.02] transition-transform"
-            >
-              <Image
-                src={getAssetUrl('/logo.png')}
-                alt="Thyaga Mall"
-                width={132}
-                height={67}
-                className="h-8 w-auto object-contain"
-                priority
-              />
-            </Link>
+          <Link
+            href="/"
+            className="relative z-10 self-start inline-flex bg-white px-3.5 py-2 rounded-xl shadow-md hover:scale-[1.02] transition-transform"
+          >
+            <Image
+              src={getAssetUrl('/logo.png')}
+              alt="Thyaga Mall"
+              width={132}
+              height={67}
+              className="h-9 w-auto object-contain"
+              priority
+            />
+          </Link>
 
+          <div className="relative z-10 space-y-8">
             <div>
-              <h2 className="text-xl lg:text-2xl font-black text-white leading-snug tracking-tight font-poppins">
+              <h2 className="text-2xl lg:text-[1.75rem] font-black text-white leading-tight tracking-tight font-poppins">
                 {headline}
               </h2>
-              <p className="text-xs text-purple-100/80 mt-2 leading-relaxed">
+              <p className="text-sm text-purple-100/80 mt-3 leading-relaxed">
                 {subtext}
               </p>
             </div>
 
-            <div className="space-y-4 pt-2">
+            <div className="space-y-5">
               {PERKS.map((perk) => {
                 const Icon = perk.icon;
                 return (
-                  <div key={perk.title} className="flex items-start gap-3">
-                    <div className="w-8 h-8 rounded-lg bg-white/10 border border-white/15 flex items-center justify-center text-purple-200 shrink-0 mt-0.5">
-                      <Icon className="w-4 h-4" />
+                  <div key={perk.title} className="flex items-start gap-3.5">
+                    <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center text-purple-200 shrink-0">
+                      <Icon className="w-[18px] h-[18px]" />
                     </div>
                     <div>
-                      <div className="text-xs font-bold text-white">{perk.title}</div>
-                      <div className="text-[11px] text-purple-100/75 leading-snug mt-0.5">
+                      <div className="text-sm font-bold text-white">{perk.title}</div>
+                      <div className="text-xs text-purple-100/75 leading-relaxed mt-0.5">
                         {perk.desc}
                       </div>
                     </div>
@@ -133,7 +125,7 @@ export default function AuthShell({
             </div>
           </div>
 
-          <div className="relative z-10 pt-6 border-t border-white/15 text-[11px] text-purple-100/75 flex items-center justify-between gap-2">
+          <div className="relative z-10 pt-5 border-t border-white/15 text-xs text-purple-100/75 flex items-center justify-between gap-2">
             <span>Need help?</span>
             <Link href="/contact" className="font-bold text-white hover:underline">
               mall@thyaga.lk
@@ -142,8 +134,8 @@ export default function AuthShell({
         </div>
 
         {/* Right Form Panel */}
-        <div className="md:col-span-7 p-5 sm:p-8 lg:p-10 flex flex-col justify-between">
-          <div>
+        <div className="md:col-span-7 p-5 sm:p-8 md:px-10 lg:px-14 md:py-10 flex flex-col justify-between">
+          <div className="md:my-auto md:w-full md:max-w-md md:mx-auto">
             {/* Segmented Mode Switcher for Sign In & Create Account */}
             {mode !== 'forgot' && (
               <div className="grid grid-cols-2 p-1 rounded-xl bg-gray-100 border border-gray-200/70 mb-6">
@@ -174,7 +166,7 @@ export default function AuthShell({
           </div>
 
           {/* Compact Trust Strip */}
-          <div className="mt-6 pt-4 border-t border-gray-100 flex flex-wrap items-center justify-center md:justify-between gap-x-4 gap-y-1.5 text-[10.5px] sm:text-[11px] text-gray-400">
+          <div className="mt-6 pt-4 border-t border-gray-100 md:w-full md:max-w-md md:mx-auto flex flex-wrap items-center justify-center md:justify-between gap-x-4 gap-y-1.5 text-[10.5px] sm:text-[11px] text-gray-400">
             <span className="inline-flex items-center gap-1 whitespace-nowrap">
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
               <span>256-bit SSL Encrypted</span>
