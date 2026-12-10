@@ -73,6 +73,7 @@ export default function CheckoutPage() {
     applyVoucherCode,
     removeVoucher,
     clearCart,
+    openDrawer,
   } = useCart();
 
   const [deliveryMethod, setDeliveryMethod] = useState<DeliveryMethod>('delivery');
@@ -497,7 +498,9 @@ export default function CheckoutPage() {
       <div className="flex items-center gap-1.5 text-xs text-gray-500">
         <Link href="/" className="hover:text-[#36135d]">Home</Link>
         <ChevronRight className="w-3 h-3" />
-        <Link href="/cart" className="hover:text-[#36135d]">Cart</Link>
+        <button type="button" onClick={openDrawer} className="hover:text-[#36135d] cursor-pointer">
+          Cart
+        </button>
         <ChevronRight className="w-3 h-3" />
         <span className="font-semibold text-gray-800">Secure Checkout</span>
       </div>
