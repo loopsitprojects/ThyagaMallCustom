@@ -15,6 +15,12 @@ use Illuminate\Support\Str;
 
 class AdminProductController extends Controller
 {
+    /**
+     * Image addresses a browser can load: a path on this site or an http(s) URL.
+     * Rejects paths from someone's own computer, such as file:///C:/Users/....
+     */
+    private const IMAGE_URL_PATTERN = '#^(https?://|/(?!/))#i';
+
     public function index(Request $request): JsonResponse
     {
         $query = Product::with(['category', 'brand', 'images', 'merchant']);
@@ -72,7 +78,7 @@ class AdminProductController extends Controller
             'sku' => 'nullable|string|max:50',
             'short_description' => 'nullable|string',
             'description' => 'nullable|string',
-            'image_url' => 'nullable|string|max:500',
+            'image_url' => ['nullable', 'string', 'max:500', 'regex:'.self::IMAGE_URL_PATTERN],
             'is_featured' => 'boolean',
             'is_active' => 'boolean',
         ]);
@@ -138,7 +144,7 @@ class AdminProductController extends Controller
             'sku' => 'nullable|string|max:50',
             'short_description' => 'nullable|string',
             'description' => 'nullable|string',
-            'image_url' => 'nullable|string|max:500',
+            'image_url' => ['nullable', 'string', 'max:500', 'regex:'.self::IMAGE_URL_PATTERN],
             'is_featured' => 'boolean',
             'is_active' => 'boolean',
         ]);
@@ -489,6 +495,9 @@ class AdminProductController extends Controller
                 $shortDesc = $row['short_description'] ?? null;
                 $description = $row['description'] ?? null;
                 $imageUrl = $row['image_url'] ?? $row['image'] ?? null;
+                if (! is_string($imageUrl) || ! preg_match(self::IMAGE_URL_PATTERN, $imageUrl)) {
+                    $imageUrl = null;
+                }
                 $isFeatured = ! empty($row['is_featured']) && in_array(strval($row['is_featured']), ['1', 'true', 'yes'], true);
                 $isActive = ! isset($row['is_active']) || in_array(strval($row['is_active']), ['1', 'true', 'yes'], true);
 

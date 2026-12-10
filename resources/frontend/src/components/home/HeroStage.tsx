@@ -54,14 +54,39 @@ interface HeroStageProps {
   autoPlay?: boolean;
   /** Render a <h1> for the headline (only on the real homepage) */
   asHeading?: boolean;
+  /** Fade the whole stage in on mount (off when it replaces a matching placeholder) */
+  fadeIn?: boolean;
 }
 
-export default function HeroStage({ slides, className = '', autoPlay = true, asHeading = true }: HeroStageProps) {
+/** Wait for the intro text to finish and the browser to be idle before starting three.js, so its start-up never freezes the animation. */
+const SCENE_DELAY_MS = 900;
+
+function useSceneReady(): boolean {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let idleId: number | undefined;
+    const timer = window.setTimeout(() => {
+      if ('requestIdleCallback' in window) {
+        idleId = window.requestIdleCallback(() => setReady(true), { timeout: 1200 });
+      } else {
+        setReady(true);
+      }
+    }, SCENE_DELAY_MS);
+    return () => {
+      window.clearTimeout(timer);
+      if (idleId !== undefined) window.cancelIdleCallback(idleId);
+    };
+  }, []);
+  return ready;
+}
+
+export default function HeroStage({ slides, className = '', autoPlay = true, asHeading = true, fadeIn = true }: HeroStageProps) {
   const [index, setIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const stageRef = useRef<HTMLDivElement>(null);
   const inView = useInView(stageRef, { margin: '0px 0px -10% 0px' });
   const reduce = useReducedMotion();
+  const sceneReady = useSceneReady();
 
   const count = slides.length;
   const current = count > 0 ? index % count : 0;
@@ -90,7 +115,7 @@ export default function HeroStage({ slides, className = '', autoPlay = true, asH
   return (
     <motion.div
       ref={stageRef}
-      initial={reduce ? false : { opacity: 0, scale: 0.96 }}
+      initial={reduce || !fadeIn ? false : { opacity: 0, scale: 0.96 }}
       animate={{ opacity: 1, scale: 1 }}
       transition={{ duration: 0.8, ease: EASE }}
       className={`relative rounded-2xl overflow-hidden shadow-lg shadow-purple-900/20 flex flex-col justify-between bg-[#1a0033] text-white p-4 sm:p-7 md:p-8 group select-none isolate ${className}`}
@@ -118,9 +143,16 @@ export default function HeroStage({ slides, className = '', autoPlay = true, asH
       </div>
 
       {/* Interactive 3D gift scene */}
-      <div className="absolute inset-y-0 right-0 w-[62%] sm:w-[60%] -z-0 pointer-events-none">
-        <HeroScene color={slide.box_color} accent={slide.accent_color} paused={!inView || !!reduce} />
-      </div>
+      {sceneReady && (
+        <motion.div
+          className="absolute inset-y-0 right-0 w-[62%] sm:w-[60%] -z-0 pointer-events-none"
+          initial={reduce ? false : { opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.7, delay: 0.15 }}
+        >
+          <HeroScene color={slide.box_color} accent={slide.accent_color} paused={!inView || !!reduce} />
+        </motion.div>
+      )}
 
       {/* Scalloped Starburst Rosette Badge Top Right */}
       <AnimatePresence>

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, usePathname, useRouter } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
 import {
@@ -32,6 +32,16 @@ import StarRating from '@/components/product/StarRating';
 import ProductReviews from '@/components/product/ProductReviews';
 import { getAssetUrl } from '@/utils/assets';
 
+/** The last part of a path, decoded (left as it is if it isn't valid URL encoding). */
+function lastSegment(path: string): string {
+  const segment = path.split('/').filter(Boolean).pop() || '';
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+}
+
 export default function ProductClient() {
   const params = useParams();
   const router = useRouter();
@@ -41,14 +51,18 @@ export default function ProductClient() {
     !value || value === '[slug]' || value === '__fallback__';
 
   const rawSlug = (params?.slug as string) || '';
-  const [slug, setSlug] = useState<string>(() => {
-    if (!isPlaceholderSlug(rawSlug)) return rawSlug;
-    if (typeof window !== 'undefined') {
-      const parts = window.location.pathname.split('/').filter(Boolean);
-      return parts[parts.length - 1] || '';
-    }
-    return '';
-  });
+  // Products added after the last build are served the placeholder page, whose params say "__fallback__":
+  // the real slug then comes from the address, which usePathname keeps current during client navigation.
+  const pathname = usePathname();
+  const pathSlug = lastSegment(pathname || '');
+  const [windowSlug, setWindowSlug] = useState('');
+  const slug = !isPlaceholderSlug(rawSlug) ? rawSlug : !isPlaceholderSlug(pathSlug) ? pathSlug : windowSlug;
+
+  useEffect(() => {
+    if (!isPlaceholderSlug(slug)) return;
+    const extracted = lastSegment(window.location.pathname);
+    if (!isPlaceholderSlug(extracted)) setWindowSlug(extracted);
+  }, [slug]);
 
   const { addToCart } = useCart();
   const { isInWishlist, toggleWishlist } = useWishlist();
@@ -60,18 +74,6 @@ export default function ProductClient() {
   const [activeTab, setActiveTab] = useState<'desc' | 'specs' | 'reviews'>('desc');
   const [isLoading, setIsLoading] = useState(true);
   const [isAdded, setIsAdded] = useState(false);
-
-  useEffect(() => {
-    if (!isPlaceholderSlug(rawSlug) && rawSlug !== slug) {
-      setSlug(rawSlug);
-    } else if (typeof window !== 'undefined' && isPlaceholderSlug(slug)) {
-      const parts = window.location.pathname.split('/').filter(Boolean);
-      const extracted = parts[parts.length - 1];
-      if (!isPlaceholderSlug(extracted)) {
-        setSlug(extracted);
-      }
-    }
-  }, [rawSlug, slug]);
 
   useEffect(() => {
     async function loadProduct() {

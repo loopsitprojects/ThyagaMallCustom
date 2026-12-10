@@ -133,12 +133,13 @@ export default function HeroBanner() {
         {mode === null ? (
           <div
             aria-hidden
-            className={`${HERO_SIZE} rounded-2xl bg-linear-to-br from-[#1a0033] via-[#2e0a5c] to-[#5b1a8f] animate-pulse`}
+            className={`${HERO_SIZE} rounded-2xl shadow-lg shadow-purple-900/20`}
+            style={{ background: `linear-gradient(to bottom right, ${slides[0].gradient_from}, ${slides[0].gradient_via}, ${slides[0].gradient_to})` }}
           />
         ) : mode === 'images' && images.length > 0 ? (
           <HeroImageCarousel images={images} className={HERO_SIZE} onImageError={handleImageError} />
         ) : (
-          <HeroStage slides={slides} className={HERO_SIZE} />
+          <HeroStage slides={slides} className={HERO_SIZE} fadeIn={false} />
         )}
       </div>
     </div>

@@ -37,6 +37,8 @@ ErrorDocument 404 /Thyaga/404.html
 
     # 3. Dynamic Product detail route fallback
     RewriteRule ^product/[^/]+/?$ product/[slug]/index.html [L]
+    # Prefetch data for products added since the last build: use the placeholder page's data (the page reads the slug from the address).
+    RewriteRule ^product/[^/]+/((?:__next\.[^/]+|index)\.txt)$ product/__fallback__/$1 [L]
 
     # 4. Dynamic Order Success route fallback
     RewriteCond %{REQUEST_URI} (^/(Thyaga|thyaga))?/order-success [NC]
