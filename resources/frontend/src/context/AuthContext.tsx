@@ -82,8 +82,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return { success: true, message: res.message };
       }
       return { success: false, message: res.message || 'Login failed' };
-    } catch (err: any) {
-      return { success: false, message: err.message || 'Invalid email or password' };
+    } catch (err: unknown) {
+      return { success: false, message: (err instanceof Error && err.message) || 'Invalid email or password' };
     }
   };
 
@@ -106,8 +106,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return { success: true, message: res.message };
       }
       return { success: false, message: res.message || 'Registration failed' };
-    } catch (err: any) {
-      return { success: false, message: err.message || 'Could not complete registration' };
+    } catch (err: unknown) {
+      return { success: false, message: (err instanceof Error && err.message) || 'Could not complete registration' };
     }
   };
 

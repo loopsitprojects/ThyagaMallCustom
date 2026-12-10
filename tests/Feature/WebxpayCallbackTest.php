@@ -212,4 +212,34 @@ class WebxpayCallbackTest extends TestCase
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.order_number', $paidOrder->order_number);
     }
+
+    public function test_declined_payment_cancels_the_order_and_returns_its_stock(): void
+    {
+        $order = $this->cardOrder();
+        $product = Product::firstOrFail();
+        $this->assertSame(9, $product->stock_quantity);
+
+        $this->signedCallback("{$order->order_number}|T1| 2026-12-10 09:00:00|15| No such issuer|1");
+
+        $order->refresh();
+        $this->assertSame('cancelled', $order->order_status);
+        $this->assertNotNull($order->stock_released_at);
+        $this->assertSame(10, $product->fresh()->stock_quantity);
+    }
+
+    public function test_payment_confirmed_after_the_order_was_released_takes_the_stock_again(): void
+    {
+        $order = $this->cardOrder();
+        $this->signedCallback("{$order->order_number}|T1| 2026-12-10 09:00:00|15| No such issuer|1");
+        $this->assertSame(10, Product::firstOrFail()->stock_quantity);
+
+        $this->signedCallback("{$order->order_number}|T2| 2026-12-10 09:05:00|00| Approved|40");
+
+        $order->refresh();
+        $this->assertSame('paid', $order->payment_status);
+        $this->assertSame('processing', $order->order_status);
+        $this->assertNull($order->stock_released_at);
+        $this->assertSame(9, Product::firstOrFail()->stock_quantity);
+        $this->assertTrue(ActivityLog::where('action', 'PAYMENT_AFTER_RELEASE')->exists());
+    }
 }

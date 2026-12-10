@@ -143,7 +143,7 @@ export const api = {
 
   async customerGetOrders(token: string): Promise<{
     success: boolean;
-    data: any[];
+    data: Order[];
     pagination: {
       current_page: number;
       last_page: number;
@@ -1046,7 +1046,7 @@ export const api = {
     return json;
   },
 
-  async importAdminProductsJson(token: string, products: any[], updateExisting: boolean = false): Promise<{
+  async importAdminProductsJson(token: string, products: Record<string, unknown>[], updateExisting: boolean = false): Promise<{
     success: boolean;
     message: string;
     imported: number;

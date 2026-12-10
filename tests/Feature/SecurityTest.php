@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Admin;
+use App\Models\NewsletterSubscriber;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\ThyagaVoucherHold;
@@ -197,5 +198,26 @@ class SecurityTest extends TestCase
 
         $this->postJson('/api/admin/login', ['email' => 'x@thyaga.lk', 'password' => 'wrong'])
             ->assertStatus(429);
+    }
+
+    public function test_newsletter_csv_export_neutralises_spreadsheet_formulas(): void
+    {
+        NewsletterSubscriber::create([
+            'email' => '=HYPERLINK("http://evil.test")@example.com', 'status' => 'subscribed',
+            'source' => '+cmd', 'subscribed_at' => now(),
+        ]);
+        $token = $this->admin()->createToken('admin-token', ['admin'])->plainTextToken;
+
+        $csv = $this->withToken($token)->get('/api/admin/newsletter-subscribers?export=csv')->assertOk()->streamedContent();
+
+        $this->assertStringContainsString("'=HYPERLINK", $csv);
+        $this->assertStringContainsString("'+cmd", $csv);
+    }
+
+    public function test_public_listing_filters_sent_as_lists_are_rejected_instead_of_crashing(): void
+    {
+        $this->getJson('/api/products?search[]=x')->assertUnprocessable();
+        $this->getJson('/api/brands?category[]=x')->assertUnprocessable();
+        $this->getJson('/api/products?search=mug')->assertOk();
     }
 }

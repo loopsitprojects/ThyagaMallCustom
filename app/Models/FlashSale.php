@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -55,6 +56,18 @@ class FlashSale extends Model
         }
 
         return $this->fromDateTime(Carbon::parse($value)->setTimezone(config('app.timezone')));
+    }
+
+    /**
+     * Sales switched on whose window includes now. A missing start or end time leaves that side open.
+     */
+    public function scopeRunning(Builder $query): Builder
+    {
+        $now = now();
+
+        return $query->where('is_active', true)
+            ->where(fn (Builder $q) => $q->whereNull('start_time')->orWhere('start_time', '<=', $now))
+            ->where(fn (Builder $q) => $q->whereNull('end_time')->orWhere('end_time', '>=', $now));
     }
 
     public function getIsCurrentlyActiveAttribute(): bool

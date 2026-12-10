@@ -26,6 +26,8 @@ export default function AdminFlashSalesPage() {
   const [allProducts, setAllProducts] = useState<Product[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [feedback, setFeedback] = useState<string | null>(null);
+  // Current time for the live/upcoming/expired badge, refreshed every 30 seconds.
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
   // Add Item to Flash Sale Form State
   const [selectedProduct, setSelectedProduct] = useState('');
@@ -64,6 +66,11 @@ export default function AdminFlashSalesPage() {
       setIsLoading(false);
     }
   };
+
+  useEffect(() => {
+    const timer = setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     fetchFlashSales();
@@ -292,7 +299,6 @@ export default function AdminFlashSalesPage() {
   }
 
   // Calculate timing status
-  const nowMs = Date.now();
   const startMs = activeSale ? new Date(activeSale.start_time).getTime() : 0;
   const endMs = activeSale ? new Date(activeSale.end_time).getTime() : 0;
 

@@ -10,6 +10,8 @@ Artisan::command('inspire', function () {
 
 // Give unused Thyāga gift voucher holds back to the voucher (needs the server cron running `php artisan schedule:run`).
 Schedule::command('thyaga:release-expired-holds')->everyMinute()->withoutOverlapping();
+// Card orders left unpaid for an hour give their stock and voucher hold back (needs the same cron).
+Schedule::command('thyaga:release-unpaid-orders')->everyFiveMinutes()->withoutOverlapping();
 
 // Weekly Merchant Payment Report: every Monday 08:00 AM covering previous Sat 00:00 -> Fri 23:59 orders.
 Schedule::command('thyaga:send-merchant-payment-reports')

@@ -324,7 +324,9 @@ export default function OrderSuccessClient() {
             </h2>
             <span className="text-xs text-gray-500 flex items-center gap-1">
               <Clock className="w-3.5 h-3.5" />
-              <span>{new Date(order.created_at || Date.now()).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
+              {order.created_at && (
+                <span>{new Date(order.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
+              )}
             </span>
           </div>
 

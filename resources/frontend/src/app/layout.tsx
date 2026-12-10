@@ -4,6 +4,7 @@ import './globals.css';
 import { AuthProvider } from '@/context/AuthContext';
 import { CartProvider } from '@/context/CartContext';
 import { WishlistProvider } from '@/context/WishlistContext';
+import CartPriceSync from '@/components/cart/CartPriceSync';
 import { FlashSaleProvider } from '@/context/FlashSaleContext';
 import StorefrontShell from '@/components/layout/StorefrontShell';
 
@@ -48,6 +49,7 @@ export default function RootLayout({
           <CartProvider>
             <WishlistProvider>
               <FlashSaleProvider>
+                <CartPriceSync />
                 <StorefrontShell>
                   {children}
                 </StorefrontShell>

@@ -74,6 +74,10 @@ class AdminStaffController extends Controller
             ? AdminPermissions::sanitize($validated['permissions'])
             : null;
 
+        if ($denied = $this->escalationError($request->user(), $validated['role'], $customPermissions)) {
+            return $denied;
+        }
+
         $admin = Admin::create([
             'name' => $validated['name'],
             'email' => $validated['email'],
@@ -140,6 +144,10 @@ class AdminStaffController extends Controller
             $nextPermissions = null;
         }
 
+        if ($denied = $this->escalationError($request->user(), $nextRole, $nextPermissions, $admin)) {
+            return $denied;
+        }
+
         $updateData = [
             'name' => $validated['name'] ?? $admin->name,
             'email' => $validated['email'] ?? $admin->email,
@@ -190,6 +198,14 @@ class AdminStaffController extends Controller
 
     public function updateRolePermissions(Request $request): JsonResponse
     {
+        // Role defaults apply to every manager and editor at once, so only a super admin may change them.
+        if ($request->user()?->role !== 'super_admin') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Only a super admin can change role permissions.',
+            ], 403);
+        }
+
         $validKeys = AdminPermissions::allKeys();
 
         $validated = $request->validate([
@@ -240,6 +256,13 @@ class AdminStaffController extends Controller
             ], 403);
         }
 
+        if ($admin->role === 'super_admin' && $request->user()?->role !== 'super_admin') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Only a super admin can remove a super admin.',
+            ], 403);
+        }
+
         $adminName = $admin->name;
         $adminEmail = $admin->email;
         $admin->tokens()->delete();
@@ -258,5 +281,37 @@ class AdminStaffController extends Controller
             'success' => true,
             'message' => "Administrator {$adminName} removed successfully",
         ]);
+    }
+
+    /**
+     * Staff who manage administrators but are not super admins can't create or change super admins,
+     * and can't give anyone a page they can't open themselves. Returns the refusal, or null when allowed.
+     *
+     * @param  list<string>|null  $permissions  Custom permissions, or null for the role's defaults.
+     */
+    private function escalationError(Admin $actor, string $role, ?array $permissions, ?Admin $target = null): ?JsonResponse
+    {
+        if ($actor->role === 'super_admin') {
+            return null;
+        }
+
+        if ($role === 'super_admin' || $target?->role === 'super_admin') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Only a super admin can create, change or promote a super admin.',
+            ], 403);
+        }
+
+        $granted = (new Admin)->forceFill(['role' => $role, 'permissions' => $permissions])->resolvedPermissions();
+        $beyondOwn = array_values(array_diff($granted, $actor->resolvedPermissions()));
+
+        if ($beyondOwn !== []) {
+            return response()->json([
+                'success' => false,
+                'message' => 'You can only give permissions you have yourself. Not allowed: '.implode(', ', $beyondOwn).'.',
+            ], 403);
+        }
+
+        return null;
     }
 }

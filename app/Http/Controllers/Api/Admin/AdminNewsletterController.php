@@ -68,9 +68,9 @@ class AdminNewsletterController extends Controller
                 foreach ($subscribers as $sub) {
                     fputcsv($handle, [
                         $sub->id,
-                        $sub->email,
+                        $this->safeCsvCell($sub->email),
                         $sub->status,
-                        $sub->source,
+                        $this->safeCsvCell($sub->source),
                         $sub->subscribed_at ? $sub->subscribed_at->toDateTimeString() : '',
                         $sub->unsubscribed_at ? $sub->unsubscribed_at->toDateTimeString() : '',
                         $sub->ip_address,
@@ -201,5 +201,22 @@ class AdminNewsletterController extends Controller
             'success' => true,
             'message' => 'Subscriber removed successfully',
         ]);
+    }
+
+    /**
+     * Guard spreadsheet formulas (`=`, `+`, `-`, `@`) while keeping plain numbers intact.
+     */
+    private function safeCsvCell(?string $value): string
+    {
+        $text = (string) ($value ?? '');
+        if ($text === '') {
+            return '';
+        }
+
+        if (! is_numeric($text) && preg_match('/^[=+\-@\t\r]/', $text) === 1) {
+            return "'".$text;
+        }
+
+        return $text;
     }
 }

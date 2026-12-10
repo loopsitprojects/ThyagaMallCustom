@@ -25,12 +25,17 @@ ErrorDocument 404 /Thyaga/404.html
     RewriteRule ^checkout/?$ index.php [L,QSA]
 
     # 2. Serve real static files (Next.js export) directly
+    # Folders asked for without the trailing slash: redirect to the address the visitor typed plus "/",
+    # instead of Apache's own redirect, which exposes the internal /Thyaga/public/ path.
+    RewriteCond %{REQUEST_FILENAME} -d
+    RewriteCond %{THE_REQUEST} ^[A-Z]+\s(/[^?\s]*[^/?\s])[?\s]
+    RewriteRule ^ %1/ [R=301,L]
+
     RewriteCond %{REQUEST_FILENAME} -f [OR]
     RewriteCond %{REQUEST_FILENAME} -d
     RewriteRule ^ - [L]
 
     # 3. Dynamic Product detail route fallback
-    RewriteCond %{REQUEST_URI} ^/(Thyaga|thyaga)/product/ [NC]
     RewriteRule ^product/[^/]+/?$ product/[slug]/index.html [L]
 
     # 4. Dynamic Order Success route fallback

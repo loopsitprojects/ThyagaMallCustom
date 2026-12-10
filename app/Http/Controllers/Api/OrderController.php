@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\PublicOrderResource;
 use App\Jobs\SendOrderPlacedEmails;
+use App\Models\FlashSaleItem;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
@@ -92,20 +93,50 @@ class OrderController extends Controller
                         'items' => ["Only {$product->stock_quantity} of \"{$product->name}\" left in stock."],
                     ]);
                 }
-                $price = $product->sale_price ?: $product->regular_price;
-                $lineTotal = $price * $item['quantity'];
-                $subtotal += $lineTotal;
-
+                $regularPrice = $product->sale_price ?: $product->regular_price;
                 $primaryImg = $product->primary_image;
+                $remainingQuantity = (int) $item['quantity'];
 
-                $orderItemsData[] = [
-                    'product_id' => $product->id,
-                    'product_name' => $product->name,
-                    'product_image' => $primaryImg,
-                    'unit_price' => $price,
-                    'quantity' => $item['quantity'],
-                    'total_price' => $lineTotal,
-                ];
+                // A running flash sale sets the price for as many units as its allowance has left;
+                // any extra units are charged at the normal price on their own line.
+                $flashItem = FlashSaleItem::where('product_id', $product->id)
+                    ->whereHas('flashSale', fn ($q) => $q->running())
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($flashItem !== null && $flashItem->stock_remaining > 0) {
+                    $flashQuantity = min($remainingQuantity, $flashItem->stock_remaining);
+                    $flashLineTotal = $flashItem->flash_price * $flashQuantity;
+                    $subtotal += $flashLineTotal;
+
+                    $orderItemsData[] = [
+                        'product_id' => $product->id,
+                        'flash_sale_item_id' => $flashItem->id,
+                        'product_name' => $product->name,
+                        'product_image' => $primaryImg,
+                        'unit_price' => $flashItem->flash_price,
+                        'quantity' => $flashQuantity,
+                        'total_price' => $flashLineTotal,
+                    ];
+
+                    $flashItem->increment('quantity_sold', $flashQuantity);
+                    $remainingQuantity -= $flashQuantity;
+                }
+
+                if ($remainingQuantity > 0) {
+                    $lineTotal = $regularPrice * $remainingQuantity;
+                    $subtotal += $lineTotal;
+
+                    $orderItemsData[] = [
+                        'product_id' => $product->id,
+                        'flash_sale_item_id' => null,
+                        'product_name' => $product->name,
+                        'product_image' => $primaryImg,
+                        'unit_price' => $regularPrice,
+                        'quantity' => $remainingQuantity,
+                        'total_price' => $lineTotal,
+                    ];
+                }
 
                 // Decrement stock
                 $product->decrement('stock_quantity', $item['quantity']);

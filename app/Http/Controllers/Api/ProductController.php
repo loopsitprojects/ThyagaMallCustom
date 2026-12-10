@@ -12,6 +12,16 @@ class ProductController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
+        // Text filters must be plain values: a list (e.g. `search[]=x`) would otherwise crash the query.
+        $request->validate([
+            'search' => 'nullable|string|max:200',
+            'category' => 'nullable|string|max:200',
+            'brand' => 'nullable|string|max:1000',
+            'sort' => 'nullable|string|max:50',
+            'min_price' => 'nullable|numeric',
+            'max_price' => 'nullable|numeric',
+        ]);
+
         $query = Product::where('is_active', true)->with(['category', 'brand', 'images']);
 
         // Search query

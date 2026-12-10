@@ -46,6 +46,7 @@ class Order extends Model
         'discount' => 'decimal:2',
         'shipping_fee' => 'decimal:2',
         'total' => 'decimal:2',
+        'stock_released_at' => 'datetime',
     ];
 
     /**

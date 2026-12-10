@@ -132,4 +132,54 @@ class AdminRolePermissionTest extends TestCase
         $this->app['auth']->forgetGuards();
         $this->withToken($staffToken)->getJson('/api/admin/stats')->assertOk();
     }
+
+    public function test_staff_manager_who_is_not_super_admin_cannot_create_or_change_super_admins(): void
+    {
+        $manager = $this->createAdmin('manager', ['dashboard', 'orders', 'admins']);
+        $superAdmin = $this->createAdmin('super_admin');
+        $token = $manager->createToken('admin-token', ['admin'])->plainTextToken;
+
+        $this->withToken($token)->postJson('/api/admin/admins', [
+            'name' => 'New Boss', 'email' => 'boss@thyaga.lk', 'role' => 'super_admin', 'password' => 'long-password-1',
+        ])->assertForbidden();
+        $this->assertDatabaseMissing('admins', ['email' => 'boss@thyaga.lk']);
+
+        $this->withToken($token)->putJson("/api/admin/admins/{$superAdmin->id}", ['password' => 'taken-over-123'])
+            ->assertForbidden();
+        $this->withToken($token)->deleteJson("/api/admin/admins/{$superAdmin->id}")->assertForbidden();
+        $this->withToken($token)->putJson('/api/admin/role-permissions', ['roles' => ['manager' => ['dashboard']]])
+            ->assertForbidden();
+
+        $this->assertTrue(Hash::check('admin-pass-123', $superAdmin->fresh()->password));
+    }
+
+    public function test_staff_manager_can_only_grant_pages_they_have_themselves(): void
+    {
+        $manager = $this->createAdmin('manager', ['dashboard', 'orders', 'admins']);
+        $token = $manager->createToken('admin-token', ['admin'])->plainTextToken;
+
+        $this->withToken($token)->postJson('/api/admin/admins', [
+            'name' => 'Helper', 'email' => 'helper@thyaga.lk', 'role' => 'editor',
+            'permissions' => ['dashboard', 'email-settings'], 'password' => 'long-password-1',
+        ])->assertForbidden()->assertJsonPath('message', fn (string $message) => str_contains($message, 'email-settings'));
+
+        // Role defaults count too: a default manager can open pages this manager can't.
+        $this->withToken($token)->postJson('/api/admin/admins', [
+            'name' => 'Helper', 'email' => 'helper@thyaga.lk', 'role' => 'manager', 'password' => 'long-password-1',
+        ])->assertForbidden();
+
+        $this->withToken($token)->postJson('/api/admin/admins', [
+            'name' => 'Helper', 'email' => 'helper@thyaga.lk', 'role' => 'editor',
+            'permissions' => ['dashboard', 'orders'], 'password' => 'long-password-1',
+        ])->assertCreated();
+    }
+
+    public function test_super_admin_can_still_create_super_admins(): void
+    {
+        $token = $this->createAdmin('super_admin')->createToken('admin-token', ['admin'])->plainTextToken;
+
+        $this->withToken($token)->postJson('/api/admin/admins', [
+            'name' => 'Second Boss', 'email' => 'boss2@thyaga.lk', 'role' => 'super_admin', 'password' => 'long-password-1',
+        ])->assertCreated();
+    }
 }

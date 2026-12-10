@@ -67,7 +67,7 @@ export default function AdminProductsPage() {
   const [importFile, setImportFile] = useState<File | null>(null);
   const [importUpdateExisting, setImportUpdateExisting] = useState(false);
   const [importLoading, setImportLoading] = useState(false);
-  const [importPreviewRows, setImportPreviewRows] = useState<any[]>([]);
+  const [importPreviewRows, setImportPreviewRows] = useState<Record<string, string>[]>([]);
   const [importTotalCount, setImportTotalCount] = useState<number>(0);
   const [importResult, setImportResult] = useState<{
     success: boolean;
@@ -330,7 +330,7 @@ export default function AdminProductsPage() {
 
     setIsBulkSubmitting(true);
     try {
-      const payload: any = {
+      const payload: Parameters<typeof api.bulkPricingAdminProducts>[1] = {
         target: bulkTarget,
         round_to: bulkRoundTo,
       };
@@ -422,7 +422,7 @@ export default function AdminProductsPage() {
 
     setModalLoading(true);
     try {
-      const payload: any = {
+      const payload: Parameters<typeof api.updateAdminProduct>[2] = {
         name: formData.name,
         category_id: formData.category_id ? parseInt(formData.category_id, 10) : null,
         brand_id: formData.brand_id ? parseInt(formData.brand_id, 10) : null,
@@ -555,7 +555,7 @@ export default function AdminProductsPage() {
         h.toLowerCase().replace(/[^a-z0-9_]/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '')
       );
 
-      const preview: any[] = [];
+      const preview: Record<string, string>[] = [];
       for (let i = 1; i < Math.min(lines.length, 6); i++) {
         const values: string[] = [];
         let curr = '';
@@ -573,7 +573,7 @@ export default function AdminProductsPage() {
         }
         values.push(curr.trim());
 
-        const rowObj: any = {};
+        const rowObj: Record<string, string> = {};
         cleanHeaders.forEach((key, idx) => {
           rowObj[key] = (values[idx] || '').replace(/^["']|["']$/g, '');
         });
@@ -1486,7 +1486,7 @@ export default function AdminProductsPage() {
                       <label className="block font-semibold text-gray-700 mb-1">Adjustment Action</label>
                       <select
                         value={bulkRegularAction}
-                        onChange={(e) => setBulkRegularAction(e.target.value as any)}
+                        onChange={(e) => setBulkRegularAction(e.target.value as typeof bulkRegularAction)}
                         className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-white font-medium focus:outline-hidden focus:border-[#36135d]"
                       >
                         <option value="increase_percent">Increase Regular Price by %</option>
@@ -1616,7 +1616,7 @@ export default function AdminProductsPage() {
                       <label className="block font-semibold text-gray-700 mb-1">Discount Action</label>
                       <select
                         value={bulkDiscountAction}
-                        onChange={(e) => setBulkDiscountAction(e.target.value as any)}
+                        onChange={(e) => setBulkDiscountAction(e.target.value as typeof bulkDiscountAction)}
                         className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-white font-medium focus:outline-hidden focus:border-[#36135d]"
                       >
                         <option value="set_percent">Percentage Discount (% OFF regular price)</option>
@@ -1706,7 +1706,7 @@ export default function AdminProductsPage() {
                     <button
                       key={r.id}
                       type="button"
-                      onClick={() => setBulkRoundTo(r.id as any)}
+                      onClick={() => setBulkRoundTo(r.id as typeof bulkRoundTo)}
                       className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
                         bulkRoundTo === r.id
                           ? 'bg-[#36135d] text-white border-[#36135d]'

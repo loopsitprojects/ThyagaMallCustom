@@ -13,6 +13,7 @@ class OrderItem extends Model
     protected $fillable = [
         'order_id',
         'product_id',
+        'flash_sale_item_id',
         'product_name',
         'product_image',
         'unit_price',

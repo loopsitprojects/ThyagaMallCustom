@@ -10,6 +10,7 @@ use App\Models\OrderMerchantDispatch;
 use App\Models\Product;
 use App\Models\ThyagaVoucherHold;
 use App\Services\OrderMerchantSeparator;
+use App\Services\OrderStockService;
 use App\Services\StorePickupSettings;
 use App\Services\ThyagaVoucherService;
 use Illuminate\Http\JsonResponse;
@@ -106,6 +107,7 @@ class AdminOrderController extends Controller
         $previousPaymentStatus = $order->payment_status;
 
         $order->update(collect($validated)->except('reverse_voucher')->all());
+        $this->syncStockWithStatus($order, $previousOrderStatus);
         $order->load(['items.product.images', 'items.product.merchant', 'merchantDispatches', 'voucherHold']);
 
         $changes = [];
@@ -137,6 +139,20 @@ class AdminOrderController extends Controller
             'message' => $message,
             'data' => $order,
         ]);
+    }
+
+    /**
+     * Cancelling an order returns its stock; moving it out of "cancelled" takes the stock again.
+     */
+    private function syncStockWithStatus(Order $order, string $previousStatus): void
+    {
+        $stock = app(OrderStockService::class);
+
+        if ($order->order_status === 'cancelled' && $previousStatus !== 'cancelled') {
+            $stock->release($order);
+        } elseif ($previousStatus === 'cancelled' && $order->order_status !== 'cancelled') {
+            $stock->reclaim($order);
+        }
     }
 
     /**
@@ -196,7 +212,9 @@ class AdminOrderController extends Controller
             $lockedOrders = Order::whereIn('id', $orderIds)->lockForUpdate()->get();
 
             foreach ($lockedOrders as $order) {
+                $previousStatus = $order->order_status;
                 $order->update(['order_status' => $newStatus]);
+                $this->syncStockWithStatus($order, $previousStatus);
             }
 
             return $lockedOrders;
@@ -259,32 +277,12 @@ class AdminOrderController extends Controller
         }
 
         $result = DB::transaction(function () use ($id): array {
-            $order = Order::with('items')->lockForUpdate()->findOrFail($id);
+            $order = Order::lockForUpdate()->findOrFail($id);
             $orderNumber = $order->order_number;
             $orderId = $order->id;
-            $restoredUnits = 0;
 
-            $quantitiesByProduct = [];
-            foreach ($order->items as $item) {
-                if ($item->product_id) {
-                    $pid = (int) $item->product_id;
-                    $quantitiesByProduct[$pid] = ($quantitiesByProduct[$pid] ?? 0) + (int) $item->quantity;
-                }
-            }
-
-            ksort($quantitiesByProduct);
-
-            foreach ($quantitiesByProduct as $productId => $qty) {
-                if ($qty <= 0) {
-                    continue;
-                }
-
-                $product = Product::lockForUpdate()->find($productId);
-                if ($product) {
-                    $product->increment('stock_quantity', $qty);
-                    $restoredUnits += $qty;
-                }
-            }
+            // Orders already cancelled have had their stock returned, so nothing is added twice.
+            $restoredUnits = app(OrderStockService::class)->release($order);
 
             $order->delete();
 

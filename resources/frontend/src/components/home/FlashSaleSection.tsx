@@ -48,26 +48,29 @@ export default function FlashSaleSection({ flashSale }: FlashSaleSectionProps) {
 
   // Extract distinct categories from actual flash sale products
   const categoryTabs = useMemo(() => {
-    if (!flashSale?.items) return ['All Deals'];
-    const names = flashSale.items
+    const items = flashSale?.items;
+    if (!items) return ['All Deals'];
+    const names = items
       .map((item) => item.product?.category?.name)
       .filter((name): name is string => Boolean(name));
     return ['All Deals', ...Array.from(new Set(names))];
-  }, [flashSale?.items]);
+  }, [flashSale]);
 
   // Filter items based on activeTab
   const visibleItems = useMemo(() => {
-    if (!flashSale?.items) return [];
-    if (activeTab === 'All Deals') return flashSale.items.slice(0, 6);
-    const filtered = flashSale.items.filter(
+    const items = flashSale?.items;
+    if (!items) return [];
+    if (activeTab === 'All Deals') return items.slice(0, 6);
+    const filtered = items.filter(
       (item) => item.product?.category?.name?.toLowerCase() === activeTab.toLowerCase()
     );
-    return (filtered.length > 0 ? filtered : flashSale.items).slice(0, 6);
-  }, [flashSale?.items, activeTab]);
+    return (filtered.length > 0 ? filtered : items).slice(0, 6);
+  }, [flashSale, activeTab]);
 
   // Check expiration
-  const endTimestamp = flashSale?.end_time ? new Date(flashSale.end_time).getTime() : 0;
-  const isExpired = endTimestamp > 0 && Date.now() >= endTimestamp;
+  // The countdown reaches zero once the sale has ended.
+  const isExpired = Boolean(flashSale?.end_time) && timeLeft !== null
+    && timeLeft.hours === 0 && timeLeft.minutes === 0 && timeLeft.seconds === 0;
 
   if (isInactive || isExpired) {
     return null;

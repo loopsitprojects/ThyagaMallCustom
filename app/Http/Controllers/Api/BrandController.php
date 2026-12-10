@@ -16,6 +16,8 @@ class BrandController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
+        $request->validate(['category' => 'nullable|string|max:200']);
+
         $categorySlug = trim((string) $request->query('category', ''));
         $categoryIds = null;
 

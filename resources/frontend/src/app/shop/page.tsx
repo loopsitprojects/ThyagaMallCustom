@@ -56,7 +56,7 @@ function ShopContent() {
 
   useEffect(() => {
     let cancelled = false;
-    api.getBrands({ category: currentCategory || undefined })
+    api.getBrands({ category: currentCategory || undefined, hasProducts: true })
       .then((res) => {
         if (!cancelled && res.success && Array.isArray(res.data)) {
           setBrands(res.data);

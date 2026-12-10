@@ -32,6 +32,32 @@ interface CartContextType {
   removeVoucher: () => void;
   toastMessage: string | null;
   showToast: (msg: string) => void;
+  repriceItems: (flashOffers: FlashOffers) => void;
+}
+
+/** Running flash-sale offers by product id: the flash price and how many units are left at it. */
+export type FlashOffers = Record<number, { price: number; remaining: number }>;
+
+function normalPrice(product: Product): number {
+  return product.sale_price ? Number(product.sale_price) : Number(product.regular_price);
+}
+
+/**
+ * Matches the server: the flash price covers up to the units the sale has left, the rest are
+ * charged at the normal price. The unit price shown is the average, so the line total is right.
+ */
+function priceFor(product: Product, quantity: number, flashOffers: FlashOffers): { unitPrice: number; isFlashDeal: boolean } {
+  const regular = normalPrice(product);
+  const offer = flashOffers[product.id];
+
+  if (!offer || offer.remaining <= 0 || quantity <= 0) {
+    return { unitPrice: regular, isFlashDeal: false };
+  }
+
+  const flashUnits = Math.min(quantity, offer.remaining);
+  const lineTotal = offer.price * flashUnits + regular * (quantity - flashUnits);
+
+  return { unitPrice: Math.round((lineTotal / quantity) * 100) / 100, isFlashDeal: true };
 }
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
@@ -121,6 +147,22 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     setIsDrawerOpen(true);
   };
 
+  // Stable identity: CartPriceSync calls it from an effect whenever the flash sale or cart changes.
+  const repriceItems = useCallback((flashOffers: FlashOffers) => {
+    setItems((prev) => {
+      let changed = false;
+      const next = prev.map((item) => {
+        const { unitPrice, isFlashDeal } = priceFor(item.product, item.quantity, flashOffers);
+        if (unitPrice === item.unitPrice && Boolean(item.isFlashDeal) === isFlashDeal) {
+          return item;
+        }
+        changed = true;
+        return { ...item, unitPrice, isFlashDeal };
+      });
+      return changed ? next : prev;
+    });
+  }, []);
+
   const removeFromCart = (productId: number) => {
     setItems((prev) => prev.filter((item) => item.product.id !== productId));
   };
@@ -201,6 +243,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         removeVoucher,
         toastMessage,
         showToast,
+        repriceItems,
       }}
     >
       {children}

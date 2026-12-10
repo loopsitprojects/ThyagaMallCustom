@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Jobs\SendOrderPlacedEmails;
 use App\Models\ActivityLog;
 use App\Models\Order;
+use App\Services\OrderStockService;
 use App\Services\ThyagaVoucherService;
 use App\Services\WebxpayService;
 use Illuminate\Http\Request;
@@ -68,9 +69,23 @@ class WebxpayController extends Controller
                 return redirect()->away($this->webxpayService->getFrontendRedirectUrl($order->order_number, false, 'We could not confirm your payment amount. Please contact us with your order number.'));
             }
 
+            // Paid after the order was given up on (failed or abandoned): take its stock again.
+            $wasReleased = $order->stock_released_at !== null;
+            if ($wasReleased) {
+                app(OrderStockService::class)->reclaim($order);
+                ActivityLog::record(
+                    'PAYMENT_AFTER_RELEASE',
+                    "WebXpay confirmed {$order->order_number} after its stock had been returned. Stock was taken again; check it before dispatch.",
+                    'Order',
+                    $order->id,
+                    null,
+                    $request,
+                );
+            }
+
             $order->update([
                 'payment_status' => 'paid',
-                'order_status' => $order->order_status === 'pending' ? 'processing' : $order->order_status,
+                'order_status' => in_array($order->order_status, ['pending', 'cancelled'], true) ? 'processing' : $order->order_status,
                 'notes' => trim(($order->notes ? $order->notes."\n" : '')."[WebXpay Transaction ID: {$result['transaction_id']}]"),
             ]);
 
@@ -106,8 +121,12 @@ class WebxpayController extends Controller
         if (($result['is_signed'] ?? false) && $order->payment_status === 'pending') {
             $order->update([
                 'payment_status' => 'failed',
+                'order_status' => $order->order_status === 'pending' ? 'cancelled' : $order->order_status,
                 'notes' => trim(($order->notes ? $order->notes."\n" : '')."[WebXpay Payment Failed: {$result['message']}]"),
             ]);
+
+            // The customer checks out again for a new order, so this one's stock goes back on sale.
+            app(OrderStockService::class)->release($order);
 
             ActivityLog::record(
                 'PAYMENT_FAILED',

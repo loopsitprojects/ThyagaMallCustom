@@ -22,13 +22,14 @@ import {
 } from 'lucide-react';
 import { useFlashSale } from '@/context/FlashSaleContext';
 import { getPaymentStatusMeta } from '@/utils/paymentStatus';
+import type { Order } from '@/types';
 
 export default function AccountPage() {
   const router = useRouter();
   const { user, token, isAuthenticated, isLoading, logout, refreshProfile } = useAuth();
   const { isActive: hasFlashDeals } = useFlashSale();
 
-  const [orders, setOrders] = useState<any[]>([]);
+  const [orders, setOrders] = useState<Order[]>([]);
   const [ordersLoading, setOrdersLoading] = useState(true);
   const [ordersError, setOrdersError] = useState<string | null>(null);
 
@@ -301,7 +302,7 @@ export default function AccountPage() {
                     {/* Order Items Preview */}
                     {order.items && order.items.length > 0 && (
                       <div className="bg-gray-50 rounded-xl p-3 border border-gray-100 text-xs text-gray-700 space-y-1.5">
-                        {order.items.map((item: any, idx: number) => (
+                        {order.items.map((item, idx) => (
                           <div key={idx} className="flex justify-between items-center text-[11px]">
                             <span className="truncate pr-4 text-gray-800">
                               {item.quantity}x {item.product_name}
