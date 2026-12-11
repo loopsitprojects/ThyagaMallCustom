@@ -7,7 +7,9 @@ use App\Models\Category;
 use App\Models\Product;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class CategoryManagementTest extends TestCase
@@ -191,5 +193,50 @@ class CategoryManagementTest extends TestCase
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.id', $game->id);
+    }
+
+    public function test_uploaded_tile_photo_is_saved_and_its_path_works_as_the_category_image(): void
+    {
+        Storage::fake('public_uploads');
+        $token = $this->adminToken();
+
+        $imageUrl = $this->withToken($token)
+            ->post('/api/admin/categories/image', ['image' => UploadedFile::fake()->image('kitchen.jpg')], ['Accept' => 'application/json'])
+            ->assertOk()
+            ->json('data.image_url');
+
+        $this->assertStringStartsWith('/uploads/categories/', $imageUrl);
+        Storage::disk('public_uploads')->assertExists(substr($imageUrl, strlen('/uploads/')));
+
+        $this->withToken($token)->postJson('/api/admin/categories', ['name' => 'Kitchen', 'image' => $imageUrl])->assertCreated();
+        $this->assertDatabaseHas('categories', ['name' => 'Kitchen', 'image' => $imageUrl]);
+    }
+
+    public function test_tile_photo_upload_rejects_files_that_are_not_photos(): void
+    {
+        Storage::fake('public_uploads');
+
+        $this->withToken($this->adminToken())
+            ->post('/api/admin/categories/image', ['image' => UploadedFile::fake()->create('logo.svg', 10, 'image/svg+xml')], ['Accept' => 'application/json'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('image');
+
+        $this->assertEmpty(Storage::disk('public_uploads')->allFiles());
+    }
+
+    public function test_tile_photo_upload_needs_the_categories_page(): void
+    {
+        Storage::fake('public_uploads');
+
+        $ordersOnly = Admin::create([
+            'name' => 'Support', 'email' => 'support@thyaga.lk', 'password' => Hash::make('admin-pass-123'),
+            'role' => 'editor', 'status' => 'active', 'permissions' => ['orders'],
+        ])->createToken('admin-token', ['admin'])->plainTextToken;
+
+        $this->withToken($ordersOnly)
+            ->post('/api/admin/categories/image', ['image' => UploadedFile::fake()->image('kitchen.jpg')], ['Accept' => 'application/json'])
+            ->assertForbidden();
+
+        $this->assertEmpty(Storage::disk('public_uploads')->allFiles());
     }
 }

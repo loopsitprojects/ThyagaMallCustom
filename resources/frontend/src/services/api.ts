@@ -73,6 +73,27 @@ async function fetcher<T>(endpoint: string, options: RequestInit = {}): Promise<
 }
 
 // Public API
+/** Sends one photo to an admin upload endpoint; the reply carries the saved path as data.image_url. */
+async function uploadAdminImage(path: string, token: string, file: File): Promise<{ success: boolean; message: string; data: { image_url: string } }> {
+  const formData = new FormData();
+  formData.append('image', file);
+
+  const res = await fetch(`${API_BASE}${path}`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: 'application/json',
+    },
+    body: formData,
+  });
+  const json = await res.json();
+  if (!res.ok || json.success === false) {
+    const firstError = json.errors ? (Object.values(json.errors)[0] as string[])?.[0] : undefined;
+    throw new Error(firstError || json.message || 'Image upload failed');
+  }
+  return json;
+}
+
 export const api = {
   // Customer Authentication APIs
   async customerRegister(data: {
@@ -935,23 +956,12 @@ export const api = {
 
   /** Uploads a product photo and returns the path to save as the product's image_url. */
   async uploadAdminProductImage(token: string, file: File): Promise<{ success: boolean; message: string; data: { image_url: string } }> {
-    const formData = new FormData();
-    formData.append('image', file);
+    return uploadAdminImage('/admin/products/image', token, file);
+  },
 
-    const res = await fetch(`${API_BASE}/admin/products/image`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        Accept: 'application/json',
-      },
-      body: formData,
-    });
-    const json = await res.json();
-    if (!res.ok || json.success === false) {
-      const firstError = json.errors ? (Object.values(json.errors)[0] as string[])?.[0] : undefined;
-      throw new Error(firstError || json.message || 'Image upload failed');
-    }
-    return json;
+  /** Uploads a category tile photo and returns the path to save as the category's image. */
+  async uploadAdminCategoryImage(token: string, file: File): Promise<{ success: boolean; message: string; data: { image_url: string } }> {
+    return uploadAdminImage('/admin/categories/image', token, file);
   },
 
   async createAdminProduct(token: string, data: Omit<Partial<Product>, 'images'> & { image_url?: string; images?: string[] }): Promise<{

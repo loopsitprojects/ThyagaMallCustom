@@ -36,6 +36,29 @@ class AdminCategoryController extends Controller
         ]);
     }
 
+    /**
+     * Saves a category tile photo under public/uploads/categories and returns the path to put in image.
+     */
+    public function uploadImage(Request $request): JsonResponse
+    {
+        $request->validate([
+            // SVG is excluded on purpose: it can carry script.
+            'image' => 'required|file|mimes:jpg,jpeg,png,webp|max:4096',
+        ]);
+
+        $path = $request->file('image')->store('categories', 'public_uploads');
+
+        if ($path === false) {
+            return response()->json(['success' => false, 'message' => 'Could not save the image. Please try again.'], 500);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Image uploaded',
+            'data' => ['image_url' => '/uploads/'.$path],
+        ]);
+    }
+
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate($this->rules());

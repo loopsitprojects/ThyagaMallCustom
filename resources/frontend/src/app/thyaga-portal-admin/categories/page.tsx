@@ -25,6 +25,7 @@ import CategoryIcon, { CATEGORY_ICONS } from '@/components/common/CategoryIcon';
 import { categoryGradient, flattenCategoryTree } from '@/hooks/useCategories';
 import { getAssetUrl } from '@/utils/assets';
 import Spinner from '@/components/common/Spinner';
+import ImageUploadField from '@/components/admin/ImageUploadField';
 
 type FormState = Required<Pick<CategoryInput, 'name' | 'slug' | 'subtitle' | 'description' | 'icon' | 'color_from' | 'color_to' | 'image'>> & {
   parent_id: number | null;
@@ -489,8 +490,14 @@ export default function AdminCategoriesPage() {
                 </div>
 
                 <div>
-                  <label className="block font-bold text-gray-700 mb-1">Tile image link <span className="font-normal text-gray-400">(optional — the icon is shown if empty)</span></label>
-                  <input maxLength={500} value={form.image ?? ''} onChange={(e) => update('image', e.target.value)} placeholder="https://… or /banners/kitchen.jpg" pattern="^(/(?!/)\S*|https://\S+)$" title="A full https:// link or a site path starting with /" className={inputClass} />
+                  <label className="block font-bold text-gray-700 mb-1">Tile image <span className="font-normal text-gray-400">(optional — the icon is shown if empty)</span></label>
+                  <ImageUploadField
+                    value={form.image ?? ''}
+                    onChange={(value) => update('image', value)}
+                    onUpload={async (file) => (await api.uploadAdminCategoryImage(token(), file)).data.image_url}
+                    placeholder="Or paste a link: https://… or /banners/kitchen.jpg"
+                    inputClassName={inputClass}
+                  />
                 </div>
 
                 <div className="space-y-2 pt-1">

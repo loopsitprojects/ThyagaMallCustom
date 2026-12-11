@@ -198,6 +198,7 @@ Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function ()
     Route::get('/categories', [AdminCategoryController::class, 'index'])->middleware('admin.permission:categories,products,reports');
     Route::middleware('admin.permission:categories')->group(function () {
         Route::post('/categories', [AdminCategoryController::class, 'store']);
+        Route::post('/categories/image', [AdminCategoryController::class, 'uploadImage'])->middleware('throttle:30,1');
         Route::put('/categories/reorder', [AdminCategoryController::class, 'reorder']);
         Route::put('/categories/{id}', [AdminCategoryController::class, 'update']);
         Route::delete('/categories/{id}', [AdminCategoryController::class, 'destroy']);
