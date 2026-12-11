@@ -959,6 +959,16 @@ export const api = {
     return uploadAdminImage('/admin/products/image', token, file);
   },
 
+  /** Uploads a brand logo and returns the path to save as the brand's logo. */
+  async uploadAdminBrandLogo(token: string, file: File): Promise<{ success: boolean; message: string; data: { image_url: string } }> {
+    return uploadAdminImage('/admin/brands/logo', token, file);
+  },
+
+  /** Uploads a merchant logo and returns the path to save as the merchant's logo_url. */
+  async uploadAdminMerchantLogo(token: string, file: File): Promise<{ success: boolean; message: string; data: { image_url: string } }> {
+    return uploadAdminImage('/admin/merchants/logo', token, file);
+  },
+
   /** Uploads a category tile photo and returns the path to save as the category's image. */
   async uploadAdminCategoryImage(token: string, file: File): Promise<{ success: boolean; message: string; data: { image_url: string } }> {
     return uploadAdminImage('/admin/categories/image', token, file);

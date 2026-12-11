@@ -177,6 +177,7 @@ Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function ()
     Route::get('/merchants', [AdminMerchantController::class, 'index'])->middleware('admin.permission:merchants,products,reports');
     Route::middleware('admin.permission:merchants')->group(function () {
         Route::post('/merchants', [AdminMerchantController::class, 'store']);
+        Route::post('/merchants/logo', [AdminMerchantController::class, 'uploadLogo'])->middleware('throttle:30,1');
         Route::get('/merchants/{id}', [AdminMerchantController::class, 'show']);
         Route::put('/merchants/{id}', [AdminMerchantController::class, 'update']);
         Route::delete('/merchants/{id}', [AdminMerchantController::class, 'destroy']);
@@ -208,6 +209,7 @@ Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function ()
     Route::get('/brands', [AdminBrandController::class, 'index'])->middleware('admin.permission:brands,products');
     Route::middleware('admin.permission:brands')->group(function () {
         Route::post('/brands', [AdminBrandController::class, 'store']);
+        Route::post('/brands/logo', [AdminBrandController::class, 'uploadLogo'])->middleware('throttle:30,1');
         Route::put('/brands/reorder', [AdminBrandController::class, 'reorder']);
         Route::get('/brands/{id}', [AdminBrandController::class, 'show']);
         Route::put('/brands/{id}', [AdminBrandController::class, 'update']);

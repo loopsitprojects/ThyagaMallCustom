@@ -111,6 +111,29 @@ class AdminMerchantController extends Controller
         ]);
     }
 
+    /**
+     * Saves a merchant logo under public/uploads/merchants and returns the path to put in logo_url.
+     */
+    public function uploadLogo(Request $request): JsonResponse
+    {
+        $request->validate([
+            // SVG is excluded on purpose: it can carry script.
+            'image' => 'required|file|mimes:jpg,jpeg,png,webp|max:4096',
+        ]);
+
+        $path = $request->file('image')->store('merchants', 'public_uploads');
+
+        if ($path === false) {
+            return response()->json(['success' => false, 'message' => 'Could not save the image. Please try again.'], 500);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Logo uploaded',
+            'data' => ['image_url' => '/uploads/'.$path],
+        ]);
+    }
+
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
@@ -123,7 +146,7 @@ class AdminMerchantController extends Controller
             'city' => 'nullable|string|max:100',
             'address' => 'nullable|string|max:500',
             'commission_rate' => 'nullable|numeric|min:0|max:100',
-            'logo_url' => 'nullable|url',
+            'logo_url' => ['nullable', 'string', 'max:500', 'regex:#^(https?://|/(?!/))#i'],
             'banner_url' => 'nullable|url',
             'website' => 'nullable|url',
             'description' => 'nullable|string',
@@ -190,7 +213,7 @@ class AdminMerchantController extends Controller
             'city' => 'nullable|string|max:100',
             'address' => 'nullable|string|max:500',
             'commission_rate' => 'nullable|numeric|min:0|max:100',
-            'logo_url' => 'nullable|url',
+            'logo_url' => ['nullable', 'string', 'max:500', 'regex:#^(https?://|/(?!/))#i'],
             'banner_url' => 'nullable|url',
             'website' => 'nullable|url',
             'description' => 'nullable|string',

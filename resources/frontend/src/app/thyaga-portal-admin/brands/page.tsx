@@ -30,6 +30,7 @@ import { Brand, BrandInput } from '@/types';
 import { getAssetUrl } from '@/utils/assets';
 import Spinner from '@/components/common/Spinner';
 import BrandLoader from '@/components/common/BrandLoader';
+import ImageUploadField from '@/components/admin/ImageUploadField';
 
 type FormState = {
   name: string;
@@ -711,14 +712,14 @@ export default function AdminBrandsPage() {
 
               <div>
                 <label className="block text-xs font-bold text-gray-700 mb-1">
-                  Logo URL or Upload Path
+                  Logo <span className="font-normal text-gray-400">(optional)</span>
                 </label>
-                <input
-                  type="text"
+                <ImageUploadField
                   value={formData.logo}
-                  onChange={(e) => setFormData((prev) => ({ ...prev, logo: e.target.value }))}
-                  placeholder="/uploads/brands/samsung.png or https://example.com/logo.png"
-                  className={inputClass}
+                  onChange={(value) => setFormData((prev) => ({ ...prev, logo: value }))}
+                  onUpload={async (file) => (await api.uploadAdminBrandLogo(localStorage.getItem('thyaga_admin_token') || '', file)).data.image_url}
+                  placeholder="Or paste a link: https://example.com/logo.png"
+                  inputClassName={inputClass}
                 />
                 <p className="text-[11px] text-gray-400 mt-1">
                   Leave blank to show the brand as high-contrast styled text.

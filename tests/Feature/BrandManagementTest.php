@@ -8,7 +8,9 @@ use App\Models\Category;
 use App\Models\Product;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class BrandManagementTest extends TestCase
@@ -271,5 +273,54 @@ class BrandManagementTest extends TestCase
             ->assertJsonPath('data.0.products_count', 1);
 
         $this->getJson('/api/brands')->assertJsonCount(3, 'data');
+    }
+
+    public function test_uploaded_logo_is_saved_and_its_path_works_as_the_brand_logo(): void
+    {
+        Storage::fake('public_uploads');
+        $token = $this->adminToken();
+
+        $logo = $this->withToken($token)
+            ->post('/api/admin/brands/logo', ['image' => UploadedFile::fake()->image('samsung.png')], ['Accept' => 'application/json'])
+            ->assertOk()
+            ->json('data.image_url');
+
+        $this->assertStringStartsWith('/uploads/brands/', $logo);
+        Storage::disk('public_uploads')->assertExists(substr($logo, strlen('/uploads/')));
+
+        $this->withToken($token)->postJson('/api/admin/brands', ['name' => 'Samsung', 'logo' => $logo])->assertCreated();
+        $this->assertDatabaseHas('brands', ['name' => 'Samsung', 'logo' => $logo]);
+    }
+
+    public function test_logo_upload_rejects_files_that_are_not_photos(): void
+    {
+        Storage::fake('public_uploads');
+
+        $this->withToken($this->adminToken())
+            ->post('/api/admin/brands/logo', ['image' => UploadedFile::fake()->create('logo.svg', 10, 'image/svg+xml')], ['Accept' => 'application/json'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('image');
+
+        $this->assertEmpty(Storage::disk('public_uploads')->allFiles());
+    }
+
+    public function test_logo_upload_needs_the_brands_page(): void
+    {
+        $ordersOnly = Admin::create([
+            'name' => 'Support', 'email' => 'support@thyaga.lk', 'password' => Hash::make('admin-pass-123'),
+            'role' => 'editor', 'status' => 'active', 'permissions' => ['orders'],
+        ])->createToken('admin-token', ['admin'])->plainTextToken;
+
+        $this->withToken($ordersOnly)
+            ->post('/api/admin/brands/logo', ['image' => UploadedFile::fake()->image('samsung.png')], ['Accept' => 'application/json'])
+            ->assertForbidden();
+    }
+
+    public function test_brand_logo_cannot_be_a_file_on_someones_computer(): void
+    {
+        $this->withToken($this->adminToken())
+            ->postJson('/api/admin/brands', ['name' => 'Samsung', 'logo' => 'file:///C:/Users/Joy/Downloads/samsung.png'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('logo');
     }
 }

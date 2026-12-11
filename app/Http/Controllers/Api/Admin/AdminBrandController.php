@@ -57,12 +57,35 @@ class AdminBrandController extends Controller
     /**
      * Store a newly created brand in storage.
      */
+    /**
+     * Saves a brand logo under public/uploads/brands and returns the path to put in logo.
+     */
+    public function uploadLogo(Request $request): JsonResponse
+    {
+        $request->validate([
+            // SVG is excluded on purpose: it can carry script.
+            'image' => 'required|file|mimes:jpg,jpeg,png,webp|max:4096',
+        ]);
+
+        $path = $request->file('image')->store('brands', 'public_uploads');
+
+        if ($path === false) {
+            return response()->json(['success' => false, 'message' => 'Could not save the image. Please try again.'], 500);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Logo uploaded',
+            'data' => ['image_url' => '/uploads/'.$path],
+        ]);
+    }
+
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
             'name' => 'required|string|max:100',
             'slug' => 'nullable|string|max:100|unique:brands,slug',
-            'logo' => 'nullable|string|max:500',
+            'logo' => ['nullable', 'string', 'max:500', 'regex:#^(https?://|/(?!/))#i'],
             'website_url' => 'nullable|string|max:500',
             'description' => 'nullable|string|max:1000',
             'is_featured' => 'boolean',
@@ -134,7 +157,7 @@ class AdminBrandController extends Controller
         $validated = $request->validate([
             'name' => 'sometimes|required|string|max:100',
             'slug' => ['nullable', 'string', 'max:100', Rule::unique('brands', 'slug')->ignore($brand->id)],
-            'logo' => 'nullable|string|max:500',
+            'logo' => ['nullable', 'string', 'max:500', 'regex:#^(https?://|/(?!/))#i'],
             'website_url' => 'nullable|string|max:500',
             'description' => 'nullable|string|max:1000',
             'is_featured' => 'boolean',

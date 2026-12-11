@@ -34,6 +34,7 @@ import { Merchant, Product } from '@/types';
 import { getAssetUrl } from '@/utils/assets';
 import Spinner from '@/components/common/Spinner';
 import BrandLoader from '@/components/common/BrandLoader';
+import ImageUploadField from '@/components/admin/ImageUploadField';
 
 export default function AdminMerchantsPage() {
   const [merchants, setMerchants] = useState<Merchant[]>([]);
@@ -521,7 +522,7 @@ export default function AdminMerchantsPage() {
                     <div className="w-12 h-12 rounded-xl bg-gray-100 border border-gray-200 overflow-hidden relative shrink-0 flex items-center justify-center text-sm font-extrabold text-[#36135d]">
                       {m.logo_url ? (
                         <Image
-                          src={m.logo_url}
+                          src={getAssetUrl(m.logo_url)}
                           alt={m.name}
                           fill
                           className="object-cover"
@@ -676,7 +677,7 @@ export default function AdminMerchantsPage() {
                       <div className="flex items-center gap-2.5">
                         <div className="w-9 h-9 rounded-lg bg-gray-100 border border-gray-200 overflow-hidden relative shrink-0 flex items-center justify-center font-bold text-xs text-[#36135d]">
                           {m.logo_url ? (
-                            <Image src={m.logo_url} alt="" fill className="object-cover" />
+                            <Image src={getAssetUrl(m.logo_url)} alt="" fill className="object-cover" />
                           ) : (
                             <span>{m.name.slice(0, 2).toUpperCase()}</span>
                           )}
@@ -959,18 +960,19 @@ export default function AdminMerchantsPage() {
                 />
               </div>
 
-              {/* Row 6: Logo URL & Status */}
+              {/* Row 6: Logo & Status */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
+                <div className="sm:col-span-2">
                   <label className="block font-semibold text-gray-700 mb-1">
-                    Logo Image URL
+                    Logo <span className="font-normal text-gray-400">(optional — leave empty for an avatar with their initials)</span>
                   </label>
-                  <input
-                    type="url"
-                    placeholder="https://... (or leave empty for auto-generated avatar)"
+                  <ImageUploadField
                     value={formData.logo_url}
-                    onChange={(e) => setFormData({ ...formData, logo_url: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-hidden focus:border-[#36135d]"
+                    onChange={(value) => setFormData((prev) => ({ ...prev, logo_url: value }))}
+                    onUpload={async (file) =>
+                      (await api.uploadAdminMerchantLogo(localStorage.getItem('thyaga_admin_token') || '', file)).data.image_url
+                    }
+                    inputClassName="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-hidden focus:border-[#36135d]"
                   />
                 </div>
 
@@ -1052,7 +1054,7 @@ export default function AdminMerchantsPage() {
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-gray-100 border border-gray-200 overflow-hidden relative shrink-0 flex items-center justify-center font-bold text-xs text-[#36135d]">
                   {viewProductsMerchant.logo_url ? (
-                    <Image src={viewProductsMerchant.logo_url} alt="" fill className="object-cover" />
+                    <Image src={getAssetUrl(viewProductsMerchant.logo_url)} alt="" fill className="object-cover" />
                   ) : (
                     <span>{viewProductsMerchant.name.slice(0, 2).toUpperCase()}</span>
                   )}
