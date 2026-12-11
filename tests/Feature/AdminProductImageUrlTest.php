@@ -120,4 +120,74 @@ class AdminProductImageUrlTest extends TestCase
         $this->post('/api/admin/products/image', ['image' => UploadedFile::fake()->image('a.jpg')], ['Accept' => 'application/json'])->assertUnauthorized();
         $this->withToken($token)->post('/api/admin/products/image', ['image' => UploadedFile::fake()->image('a.jpg')], ['Accept' => 'application/json'])->assertForbidden();
     }
+
+    public function test_product_keeps_several_photos_in_the_chosen_order_with_the_first_as_main(): void
+    {
+        $token = $this->adminToken();
+        $photos = ['/uploads/products/front.jpg', '/uploads/products/side.jpg', 'https://cdn.example.com/back.jpg'];
+
+        $productId = $this->withToken($token)->postJson('/api/admin/products', [
+            'name' => 'Baby Care Set', 'regular_price' => 3000, 'stock_quantity' => 5, 'images' => $photos,
+        ])->assertCreated()->json('data.id');
+
+        $this->assertSame($photos, Product::find($productId)->images->pluck('image_url')->all());
+        $this->assertSame('/uploads/products/front.jpg', Product::find($productId)->primary_image);
+
+        $reordered = ['https://cdn.example.com/back.jpg', '/uploads/products/front.jpg'];
+        $this->withToken($token)->putJson("/api/admin/products/{$productId}", ['images' => $reordered])->assertOk();
+
+        $images = Product::find($productId)->images;
+        $this->assertSame($reordered, $images->pluck('image_url')->all());
+        $this->assertSame([true, false], $images->pluck('is_primary')->all());
+        $this->assertSame('https://cdn.example.com/back.jpg', Product::find($productId)->primary_image);
+    }
+
+    public function test_saving_an_empty_photo_list_removes_all_photos(): void
+    {
+        $product = Product::create([
+            'name' => 'Baby Care Set', 'slug' => 'baby-care-set', 'sku' => 'THY-1', 'regular_price' => 3000, 'stock_quantity' => 5,
+        ]);
+        $product->images()->create(['image_url' => '/uploads/products/front.jpg', 'is_primary' => true, 'sort_order' => 0]);
+
+        $this->withToken($this->adminToken())->putJson("/api/admin/products/{$product->id}", ['images' => []])->assertOk();
+
+        $this->assertDatabaseCount('product_images', 0);
+    }
+
+    public function test_updating_other_fields_leaves_the_photos_alone(): void
+    {
+        $product = Product::create([
+            'name' => 'Baby Care Set', 'slug' => 'baby-care-set', 'sku' => 'THY-1', 'regular_price' => 3000, 'stock_quantity' => 5,
+        ]);
+        $product->images()->create(['image_url' => '/uploads/products/front.jpg', 'is_primary' => true, 'sort_order' => 0]);
+
+        $this->withToken($this->adminToken())->putJson("/api/admin/products/{$product->id}", ['stock_quantity' => 9])->assertOk();
+
+        $this->assertDatabaseHas('product_images', ['product_id' => $product->id, 'image_url' => '/uploads/products/front.jpg']);
+    }
+
+    /**
+     * @return array<string, array{array<int, string>}>
+     */
+    public static function invalidPhotoLists(): array
+    {
+        return [
+            'too many' => [array_map(fn (int $i): string => "/uploads/products/{$i}.jpg", range(1, 11))],
+            'file on a computer' => [['/uploads/products/front.jpg', self::LOCAL_FILE]],
+            'same photo twice' => [['/uploads/products/front.jpg', '/uploads/products/front.jpg']],
+        ];
+    }
+
+    /**
+     * @param  array<int, string>  $photos
+     */
+    #[DataProvider('invalidPhotoLists')]
+    public function test_invalid_photo_lists_are_rejected(array $photos): void
+    {
+        $this->withToken($this->adminToken())->postJson('/api/admin/products', [
+            'name' => 'Baby Care Set', 'regular_price' => 3000, 'stock_quantity' => 5, 'images' => $photos,
+        ])->assertUnprocessable();
+
+        $this->assertDatabaseCount('products', 0);
+    }
 }

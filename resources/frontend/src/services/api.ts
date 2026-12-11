@@ -954,7 +954,7 @@ export const api = {
     return json;
   },
 
-  async createAdminProduct(token: string, data: Partial<Product> & { image_url?: string }): Promise<{
+  async createAdminProduct(token: string, data: Omit<Partial<Product>, 'images'> & { image_url?: string; images?: string[] }): Promise<{
     success: boolean;
     message: string;
     data: Product;
@@ -966,7 +966,7 @@ export const api = {
     });
   },
 
-  async updateAdminProduct(token: string, id: number, data: Partial<Product> & { image_url?: string }): Promise<{
+  async updateAdminProduct(token: string, id: number, data: Omit<Partial<Product>, 'images'> & { image_url?: string; images?: string[] }): Promise<{
     success: boolean;
     message: string;
     data: Product;

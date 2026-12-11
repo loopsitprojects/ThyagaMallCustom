@@ -3,7 +3,6 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import Image from 'next/image';
 import {
-  Package,
   Store,
   Plus,
   Search,
@@ -32,6 +31,19 @@ import { getAssetUrl } from '@/utils/assets';
 import SearchableSelect, { SearchableSelectOption } from '@/components/admin/SearchableSelect';
 import Spinner from '@/components/common/Spinner';
 import BrandLoader from '@/components/common/BrandLoader';
+
+/** Most photos one product can have (the API enforces the same limit). */
+const MAX_PRODUCT_IMAGES = 10;
+
+/** A product's saved photos in display order, main photo first. Products without photos report a placeholder, which is left out. */
+function productImageUrls(product: Product): string[] {
+  const saved = [...(product.images ?? [])]
+    .sort((a, b) => Number(b.is_primary) - Number(a.is_primary) || a.sort_order - b.sort_order)
+    .map((image) => image.image_url);
+  if (saved.length > 0) return Array.from(new Set(saved));
+  const primary = product.primary_image;
+  return primary && !primary.startsWith('https://placehold.co/') ? [primary] : [];
+}
 
 export default function AdminProductsPage() {
   const [products, setProducts] = useState<Product[]>([]);
@@ -95,10 +107,12 @@ export default function AdminProductsPage() {
     stock_quantity: '50',
     short_description: '',
     description: '',
-    image_url: '',
   });
   const [modalLoading, setModalLoading] = useState(false);
   const [imageUploading, setImageUploading] = useState(false);
+  /** The product's photos in order; the first is the main photo shown in lists. */
+  const [images, setImages] = useState<string[]>([]);
+  const [imageUrlDraft, setImageUrlDraft] = useState('');
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const fetchProducts = async (page = 1) => {
@@ -393,8 +407,9 @@ export default function AdminProductsPage() {
       stock_quantity: '50',
       short_description: '',
       description: '',
-      image_url: '',
     });
+    setImages([]);
+    setImageUrlDraft('');
     setIsModalOpen(true);
   };
 
@@ -412,9 +427,9 @@ export default function AdminProductsPage() {
       stock_quantity: p.stock_quantity.toString(),
       short_description: p.short_description || '',
       description: p.description || '',
-      // Products without a photo report a placeholder address: don't save it as their image.
-      image_url: p.primary_image && !p.primary_image.startsWith('https://placehold.co/') ? p.primary_image : '',
     });
+    setImages(productImageUrls(p));
+    setImageUrlDraft('');
     setIsModalOpen(true);
   };
 
@@ -437,7 +452,7 @@ export default function AdminProductsPage() {
         stock_quantity: parseInt(formData.stock_quantity, 10),
         short_description: formData.short_description || undefined,
         description: formData.description || undefined,
-        image_url: formData.image_url || undefined,
+        images,
       };
 
       if (editingProduct) {
@@ -458,22 +473,71 @@ export default function AdminProductsPage() {
     }
   };
 
-  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
+  const uploadImages = async (files: File[]) => {
     const token = localStorage.getItem('thyaga_admin_token') || '';
-    if (!file || !token) return;
+    if (!token || files.length === 0) return;
+
+    const room = MAX_PRODUCT_IMAGES - images.length;
+    if (room <= 0) {
+      alert(`A product can have up to ${MAX_PRODUCT_IMAGES} photos. Remove one to add another.`);
+      return;
+    }
+    if (files.length > room) {
+      alert(`Only the first ${room} photo(s) will be added: a product can have up to ${MAX_PRODUCT_IMAGES}.`);
+    }
 
     setImageUploading(true);
-    try {
-      const res = await api.uploadAdminProductImage(token, file);
-      setFormData((prev) => ({ ...prev, image_url: res.data.image_url }));
-    } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'Image upload failed');
-    } finally {
-      setImageUploading(false);
+    const failed: string[] = [];
+    for (const file of files.slice(0, room)) {
+      try {
+        const res = await api.uploadAdminProductImage(token, file);
+        setImages((prev) => (prev.length < MAX_PRODUCT_IMAGES && !prev.includes(res.data.image_url) ? [...prev, res.data.image_url] : prev));
+      } catch (err: unknown) {
+        failed.push(`${file.name}: ${err instanceof Error ? err.message : 'upload failed'}`);
+      }
     }
+    setImageUploading(false);
+    if (failed.length > 0) alert(`Some photos could not be uploaded:\n${failed.join('\n')}`);
   };
+
+  const handleImageInput = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = '';
+    void uploadImages(files);
+  };
+
+  const handleImageDrop = (e: React.DragEvent<HTMLLabelElement>) => {
+    e.preventDefault();
+    if (imageUploading) return;
+    void uploadImages(Array.from(e.dataTransfer.files).filter((file) => file.type.startsWith('image/')));
+  };
+
+  const addImageUrl = () => {
+    const url = imageUrlDraft.trim();
+    if (!url) return;
+    if (!/^(https?:\/\/|\/(?!\/))/i.test(url)) {
+      alert('Use a web address starting with https:// (or upload the photo instead).');
+      return;
+    }
+    if (images.length >= MAX_PRODUCT_IMAGES) {
+      alert(`A product can have up to ${MAX_PRODUCT_IMAGES} photos.`);
+      return;
+    }
+    setImages((prev) => (prev.includes(url) ? prev : [...prev, url]));
+    setImageUrlDraft('');
+  };
+
+  const moveImage = (from: number, to: number) => {
+    setImages((prev) => {
+      if (to < 0 || to >= prev.length) return prev;
+      const next = [...prev];
+      const [moved] = next.splice(from, 1);
+      next.splice(to, 0, moved);
+      return next;
+    });
+  };
+
+  const removeImage = (index: number) => setImages((prev) => prev.filter((_, i) => i !== index));
 
   const handleDelete = async (id: number) => {
     if (!confirm('Are you sure you want to remove this product?')) return;
@@ -1354,33 +1418,101 @@ export default function AdminProductsPage() {
               </div>
 
               <div>
-                <label className="block font-semibold text-gray-700 mb-1">Product Image</label>
-                <div className="flex items-start gap-3">
-                  <div className="w-20 h-20 shrink-0 rounded-lg border border-gray-200 bg-gray-50 overflow-hidden flex items-center justify-center">
-                    {formData.image_url ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={getAssetUrl(formData.image_url)} alt="" className="w-full h-full object-contain" />
-                    ) : (
-                      <Package className="w-6 h-6 text-gray-300" />
-                    )}
-                  </div>
-                  <div className="flex-1 min-w-0 space-y-2">
-                    <label
-                      className={`inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-purple-200 bg-purple-50 text-[#36135d] font-bold cursor-pointer hover:bg-purple-100 transition ${imageUploading ? 'opacity-60 pointer-events-none' : ''}`}
+                <div className="flex items-baseline justify-between mb-1">
+                  <label className="block font-semibold text-gray-700">Product Photos</label>
+                  <span className="text-[11px] text-gray-400">
+                    {images.length}/{MAX_PRODUCT_IMAGES} · the first is the main photo
+                  </span>
+                </div>
+                <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+                  {images.map((url, index) => (
+                    <div
+                      key={url}
+                      className={`relative aspect-square rounded-lg border bg-gray-50 overflow-hidden ${index === 0 ? 'border-[#36135d] ring-2 ring-purple-200' : 'border-gray-200'}`}
                     >
-                      {imageUploading ? <Spinner className="w-4 h-4" /> : <Upload className="w-4 h-4" />}
-                      {imageUploading ? 'Uploading...' : 'Upload photo'}
-                      <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={handleImageUpload} />
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={getAssetUrl(url)} alt={`Photo ${index + 1}`} className="w-full h-full object-contain" />
+                      {index === 0 && (
+                        <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-[#36135d] text-white text-[9px] font-bold uppercase tracking-wide">
+                          Main
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => removeImage(index)}
+                        className="absolute top-1 right-1 w-6 h-6 rounded-full bg-white/95 shadow text-gray-600 hover:text-red-600 flex items-center justify-center"
+                        aria-label={`Remove photo ${index + 1}`}
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                      <div className="absolute inset-x-1 bottom-1 flex items-center justify-between gap-1">
+                        <button
+                          type="button"
+                          onClick={() => moveImage(index, index - 1)}
+                          disabled={index === 0}
+                          className="w-6 h-6 rounded-full bg-white/95 shadow text-gray-600 hover:text-[#36135d] flex items-center justify-center disabled:invisible"
+                          aria-label={`Move photo ${index + 1} left`}
+                        >
+                          <ChevronLeft className="w-3.5 h-3.5" />
+                        </button>
+                        {index !== 0 && (
+                          <button
+                            type="button"
+                            onClick={() => moveImage(index, 0)}
+                            className="px-1.5 h-6 rounded-full bg-white/95 shadow text-[10px] font-bold text-[#36135d] hover:bg-purple-50"
+                          >
+                            Make main
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => moveImage(index, index + 1)}
+                          disabled={index === images.length - 1}
+                          className="w-6 h-6 rounded-full bg-white/95 shadow text-gray-600 hover:text-[#36135d] flex items-center justify-center disabled:invisible"
+                          aria-label={`Move photo ${index + 1} right`}
+                        >
+                          <ChevronRight className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                  {images.length < MAX_PRODUCT_IMAGES && (
+                    <label
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={handleImageDrop}
+                      className={`aspect-square rounded-lg border-2 border-dashed border-purple-200 bg-purple-50/50 text-[#36135d] flex flex-col items-center justify-center gap-1 text-center cursor-pointer hover:bg-purple-50 hover:border-purple-300 transition ${imageUploading ? 'opacity-60 pointer-events-none' : ''}`}
+                    >
+                      {imageUploading ? <Spinner className="w-5 h-5" /> : <Upload className="w-5 h-5" />}
+                      <span className="text-[11px] font-bold leading-tight px-1">{imageUploading ? 'Uploading...' : 'Upload photos'}</span>
+                      <input type="file" multiple accept="image/jpeg,image/png,image/webp" className="hidden" onChange={handleImageInput} />
                     </label>
-                    <p className="text-[11px] text-gray-500">JPG, PNG or WebP, up to 4 MB. Or paste a web address:</p>
-                    <input
-                      type="text"
-                      value={formData.image_url}
-                      onChange={(e) => setFormData({ ...formData, image_url: e.target.value })}
-                      placeholder="https://..."
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-                    />
-                  </div>
+                  )}
+                </div>
+                <p className="text-[11px] text-gray-500 mt-2">
+                  Choose several at once, or drag them onto the box. JPG, PNG or WebP, up to 4 MB each.
+                </p>
+                <div className="flex gap-2 mt-2">
+                  <input
+                    type="text"
+                    value={imageUrlDraft}
+                    onChange={(e) => setImageUrlDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        addImageUrl();
+                      }
+                    }}
+                    placeholder="Or paste a photo's web address (https://...)"
+                    className="flex-1 min-w-0 px-3 py-2 border border-gray-300 rounded-lg"
+                  />
+                  <button
+                    type="button"
+                    onClick={addImageUrl}
+                    disabled={!imageUrlDraft.trim() || images.length >= MAX_PRODUCT_IMAGES}
+                    className="px-3 py-2 rounded-lg border border-gray-200 font-bold text-gray-700 hover:bg-gray-50 disabled:opacity-40"
+                  >
+                    Add
+                  </button>
                 </div>
               </div>
 

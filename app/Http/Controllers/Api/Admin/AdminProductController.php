@@ -10,6 +10,7 @@ use App\Models\Product;
 use App\Models\ProductImage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -19,6 +20,9 @@ class AdminProductController extends Controller
      * Image addresses a browser can load: a path on this site or an http(s) URL.
      * Rejects paths from someone's own computer, such as file:///C:/Users/....
      */
+    /** Most photos one product can have. */
+    private const MAX_IMAGES = 10;
+
     private const IMAGE_URL_PATTERN = '#^(https?://|/(?!/))#i';
 
     public function index(Request $request): JsonResponse
@@ -102,6 +106,8 @@ class AdminProductController extends Controller
             'short_description' => 'nullable|string',
             'description' => 'nullable|string',
             'image_url' => ['nullable', 'string', 'max:500', 'regex:'.self::IMAGE_URL_PATTERN],
+            'images' => 'sometimes|array|max:'.self::MAX_IMAGES,
+            'images.*' => ['required', 'string', 'max:255', 'distinct', 'regex:'.self::IMAGE_URL_PATTERN],
             'is_featured' => 'boolean',
             'is_active' => 'boolean',
         ]);
@@ -126,7 +132,9 @@ class AdminProductController extends Controller
             'is_active' => $validated['is_active'] ?? true,
         ]);
 
-        if (! empty($validated['image_url'])) {
+        if (array_key_exists('images', $validated)) {
+            $this->syncImages($product, $validated['images']);
+        } elseif (! empty($validated['image_url'])) {
             ProductImage::create([
                 'product_id' => $product->id,
                 'image_url' => $validated['image_url'],
@@ -168,13 +176,17 @@ class AdminProductController extends Controller
             'short_description' => 'nullable|string',
             'description' => 'nullable|string',
             'image_url' => ['nullable', 'string', 'max:500', 'regex:'.self::IMAGE_URL_PATTERN],
+            'images' => 'sometimes|array|max:'.self::MAX_IMAGES,
+            'images.*' => ['required', 'string', 'max:255', 'distinct', 'regex:'.self::IMAGE_URL_PATTERN],
             'is_featured' => 'boolean',
             'is_active' => 'boolean',
         ]);
 
-        $product->update($validated);
+        $product->update(Arr::except($validated, ['image_url', 'images']));
 
-        if (! empty($validated['image_url'])) {
+        if (array_key_exists('images', $validated)) {
+            $this->syncImages($product, $validated['images']);
+        } elseif (! empty($validated['image_url'])) {
             $primaryImg = $product->images()->where('is_primary', true)->first();
             if ($primaryImg) {
                 $primaryImg->update(['image_url' => $validated['image_url']]);
@@ -201,6 +213,26 @@ class AdminProductController extends Controller
             'message' => 'Product updated successfully',
             'data' => $product->load('images', 'category', 'brand', 'merchant')->makeVisible('cost_price'),
         ]);
+    }
+
+    /**
+     * Replaces a product's photos with the given list, in order; the first is the main photo.
+     *
+     * @param  list<string>  $imageUrls
+     */
+    private function syncImages(Product $product, array $imageUrls): void
+    {
+        DB::transaction(function () use ($product, $imageUrls): void {
+            $product->images()->delete();
+
+            foreach (array_values($imageUrls) as $position => $imageUrl) {
+                $product->images()->create([
+                    'image_url' => $imageUrl,
+                    'is_primary' => $position === 0,
+                    'sort_order' => $position,
+                ]);
+            }
+        });
     }
 
     public function destroy(Request $request, int $id): JsonResponse
