@@ -15,6 +15,7 @@ import {
   CreditCard,
 } from 'lucide-react';
 import { getAssetUrl } from '@/utils/assets';
+import { SHOW_BANK_TRANSFER } from '@/utils/paymentMethods';
 import { useFlashSale } from '@/context/FlashSaleContext';
 import { useCategories, categoryHref } from '@/hooks/useCategories';
 
@@ -300,10 +301,12 @@ export default function Footer() {
               <div className="bg-white rounded-lg px-2 py-1.5 flex items-center justify-center h-9 shadow-sm hover:shadow-md transition-all hover:-translate-y-0.5 group" title="Mastercard">
                 <img src={getAssetUrl('/payments/mastercard.svg')} alt="Mastercard" className="max-h-6 max-w-full object-contain group-hover:scale-105 transition-transform" />
               </div>
-              <div className="bg-white rounded-lg px-2 py-1.5 flex items-center justify-center h-9 shadow-sm hover:shadow-md transition-all hover:-translate-y-0.5 group" title="Cash / Bank Transfer">
-                <img src={getAssetUrl('/payments/bank-transfer.svg')} alt="Cash / Bank Transfer" className="max-h-6 max-w-full object-contain group-hover:scale-105 transition-transform" />
-              </div>
-              <div className="bg-white rounded-lg px-2 py-1.5 flex items-center justify-center h-9 shadow-sm hover:shadow-md transition-all hover:-translate-y-0.5 group" title="Cash on Delivery (COD)">
+              {SHOW_BANK_TRANSFER && (
+                <div className="bg-white rounded-lg px-2 py-1.5 flex items-center justify-center h-9 shadow-sm hover:shadow-md transition-all hover:-translate-y-0.5 group" title="Cash / Bank Transfer">
+                  <img src={getAssetUrl('/payments/bank-transfer.svg')} alt="Cash / Bank Transfer" className="max-h-6 max-w-full object-contain group-hover:scale-105 transition-transform" />
+                </div>
+              )}
+              <div className={`${SHOW_BANK_TRANSFER ? '' : 'col-span-2 '}bg-white rounded-lg px-2 py-1.5 flex items-center justify-center h-9 shadow-sm hover:shadow-md transition-all hover:-translate-y-0.5 group`} title="Cash on Delivery (COD)">
                 <img src={getAssetUrl('/payments/cod.svg')} alt="Cash on Delivery" className="max-h-6 max-w-full object-contain group-hover:scale-105 transition-transform" />
               </div>
             </div>

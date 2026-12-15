@@ -9,6 +9,7 @@ import { useAuth } from '@/context/AuthContext';
 import { rememberLastOrder } from '@/utils/lastOrder';
 import { api } from '@/services/api';
 import { getAssetUrl } from '@/utils/assets';
+import { SHOW_BANK_TRANSFER } from '@/utils/paymentMethods';
 import {
   ShieldCheck,
   Truck,
@@ -105,15 +106,17 @@ export default function CheckoutPage() {
         if (!cancelled) setStorePickup(res.success ? res.data : null);
       })
       .catch((err) => console.error('Failed to load store pickup details:', err));
-    api.getBankTransferDetails()
-      .then((res) => {
-        if (!cancelled && res.success && res.data) {
-          setBankDetails(res.data);
-        }
-      })
-      .catch(() => {
-        // Fallback defaults remain active
-      });
+    if (SHOW_BANK_TRANSFER) {
+      api.getBankTransferDetails()
+        .then((res) => {
+          if (!cancelled && res.success && res.data) {
+            setBankDetails(res.data);
+          }
+        })
+        .catch(() => {
+          // Fallback defaults remain active
+        });
+    }
     return () => {
       cancelled = true;
     };
@@ -899,91 +902,93 @@ export default function CheckoutPage() {
                   </label>
 
                   {/* Option 3: Cash / Bank Transfer (Mention Product for Concierge Purchase) */}
-                  <div
-                    className={`rounded-xl border-2 transition ${
-                      formData.payment_method === 'cash_transfer'
-                        ? 'border-[#36135d] bg-purple-50/40'
-                        : 'border-gray-200 hover:border-gray-300'
-                    }`}
-                  >
-                    <label className="flex items-start gap-3 p-3.5 cursor-pointer">
-                      <input
-                        type="radio"
-                        name="payment_method"
-                        value="cash_transfer"
-                        checked={formData.payment_method === 'cash_transfer'}
-                        onChange={() => setFormData({ ...formData, payment_method: 'cash_transfer' })}
-                        className="mt-0.5 text-[#36135d] focus:ring-[#36135d]"
-                      />
-                      <div className="flex-1">
-                        <div className="flex flex-wrap items-center justify-between gap-1.5">
-                          <span className="text-xs font-bold text-gray-900">
-                            Cash / Bank Transfer (Mention Product)
-                          </span>
-                          <div className="flex items-center gap-1.5 bg-gray-50 px-2 py-0.5 rounded border border-gray-200/60">
-                            <img src={getAssetUrl('/payments/bank-transfer.svg')} alt="Bank Transfer" className="h-3.5 object-contain" />
-                          </div>
-                        </div>
-                        <p className="text-[11px] text-gray-500 mt-0.5">
-                          Pay via cash or bank transfer mentioning the product name, and our team will purchase and arrange delivery for you.
-                        </p>
-                      </div>
-                    </label>
-
-                    {formData.payment_method === 'cash_transfer' && (
-                      <div className="px-3.5 pb-3.5 pt-1 space-y-2.5 text-[11px]">
-                        <div className="bg-white border border-purple-200/80 rounded-lg p-3 space-y-2 text-gray-700">
-                          <p className="font-bold text-[#36135d]">
-                            How Cash / Bank Transfer Works
-                          </p>
-                          <p className="leading-relaxed">
-                            Please transfer{' '}
-                            <strong className="text-gray-900">
-                              Rs. {effectiveTotal.toLocaleString('en-US', { minimumFractionDigits: 2 })}
-                            </strong>{' '}
-                            and include the product name in your payment remarks/reference so we can purchase it for you right away:
-                          </p>
-                          <div className="bg-purple-50/80 border border-purple-100 rounded-md px-2.5 py-1.5 font-semibold text-[#36135d]">
-                            Product(s): {items.map((item) => item.product.name).join(', ')}
-                          </div>
-
-                          {(bankDetails.bank_name || bankDetails.account_number) && (
-                            <div className="bg-gray-50 border border-gray-200 rounded-md p-2.5 space-y-0.5 text-gray-800">
-                              {bankDetails.bank_name && (
-                                <div><strong>Bank:</strong> {bankDetails.bank_name}{bankDetails.branch ? ` (${bankDetails.branch})` : ''}</div>
-                              )}
-                              {bankDetails.account_name && (
-                                <div><strong>Account Name:</strong> {bankDetails.account_name}</div>
-                              )}
-                              {bankDetails.account_number && (
-                                <div><strong>Account Number:</strong> <span className="font-mono font-bold">{bankDetails.account_number}</span></div>
-                              )}
+                  {SHOW_BANK_TRANSFER && (
+                    <div
+                      className={`rounded-xl border-2 transition ${
+                        formData.payment_method === 'cash_transfer'
+                          ? 'border-[#36135d] bg-purple-50/40'
+                          : 'border-gray-200 hover:border-gray-300'
+                      }`}
+                    >
+                      <label className="flex items-start gap-3 p-3.5 cursor-pointer">
+                        <input
+                          type="radio"
+                          name="payment_method"
+                          value="cash_transfer"
+                          checked={formData.payment_method === 'cash_transfer'}
+                          onChange={() => setFormData({ ...formData, payment_method: 'cash_transfer' })}
+                          className="mt-0.5 text-[#36135d] focus:ring-[#36135d]"
+                        />
+                        <div className="flex-1">
+                          <div className="flex flex-wrap items-center justify-between gap-1.5">
+                            <span className="text-xs font-bold text-gray-900">
+                              Cash / Bank Transfer (Mention Product)
+                            </span>
+                            <div className="flex items-center gap-1.5 bg-gray-50 px-2 py-0.5 rounded border border-gray-200/60">
+                              <img src={getAssetUrl('/payments/bank-transfer.svg')} alt="Bank Transfer" className="h-3.5 object-contain" />
                             </div>
-                          )}
-
-                          <p className="text-gray-600 leading-relaxed">
-                            Share your transfer receipt/slip via WhatsApp on{' '}
-                            <strong className="text-gray-900">{bankDetails.whatsapp || '+94 70 685 0414'}</strong>{' '}
-                            or email <strong className="text-gray-900">{bankDetails.email || 'mall@thyaga.lk'}</strong>.
+                          </div>
+                          <p className="text-[11px] text-gray-500 mt-0.5">
+                            Pay via cash or bank transfer mentioning the product name, and our team will purchase and arrange delivery for you.
                           </p>
                         </div>
+                      </label>
 
-                        <div>
-                          <label className="block font-semibold text-gray-700 mb-1">
-                            Transfer Reference / Depositor Note (Optional)
-                          </label>
-                          <input
-                            type="text"
-                            maxLength={160}
-                            placeholder="e.g. Ref #482910 - Product name"
-                            value={transferReference}
-                            onChange={(e) => setTransferReference(e.target.value)}
-                            className="w-full px-3 py-2 bg-white border border-gray-300 rounded-lg text-xs focus:outline-hidden focus:border-[#36135d]"
-                          />
+                      {formData.payment_method === 'cash_transfer' && (
+                        <div className="px-3.5 pb-3.5 pt-1 space-y-2.5 text-[11px]">
+                          <div className="bg-white border border-purple-200/80 rounded-lg p-3 space-y-2 text-gray-700">
+                            <p className="font-bold text-[#36135d]">
+                              How Cash / Bank Transfer Works
+                            </p>
+                            <p className="leading-relaxed">
+                              Please transfer{' '}
+                              <strong className="text-gray-900">
+                                Rs. {effectiveTotal.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                              </strong>{' '}
+                              and include the product name in your payment remarks/reference so we can purchase it for you right away:
+                            </p>
+                            <div className="bg-purple-50/80 border border-purple-100 rounded-md px-2.5 py-1.5 font-semibold text-[#36135d]">
+                              Product(s): {items.map((item) => item.product.name).join(', ')}
+                            </div>
+
+                            {(bankDetails.bank_name || bankDetails.account_number) && (
+                              <div className="bg-gray-50 border border-gray-200 rounded-md p-2.5 space-y-0.5 text-gray-800">
+                                {bankDetails.bank_name && (
+                                  <div><strong>Bank:</strong> {bankDetails.bank_name}{bankDetails.branch ? ` (${bankDetails.branch})` : ''}</div>
+                                )}
+                                {bankDetails.account_name && (
+                                  <div><strong>Account Name:</strong> {bankDetails.account_name}</div>
+                                )}
+                                {bankDetails.account_number && (
+                                  <div><strong>Account Number:</strong> <span className="font-mono font-bold">{bankDetails.account_number}</span></div>
+                                )}
+                              </div>
+                            )}
+
+                            <p className="text-gray-600 leading-relaxed">
+                              Share your transfer receipt/slip via WhatsApp on{' '}
+                              <strong className="text-gray-900">{bankDetails.whatsapp || '+94 70 685 0414'}</strong>{' '}
+                              or email <strong className="text-gray-900">{bankDetails.email || 'mall@thyaga.lk'}</strong>.
+                            </p>
+                          </div>
+
+                          <div>
+                            <label className="block font-semibold text-gray-700 mb-1">
+                              Transfer Reference / Depositor Note (Optional)
+                            </label>
+                            <input
+                              type="text"
+                              maxLength={160}
+                              placeholder="e.g. Ref #482910 - Product name"
+                              value={transferReference}
+                              onChange={(e) => setTransferReference(e.target.value)}
+                              className="w-full px-3 py-2 bg-white border border-gray-300 rounded-lg text-xs focus:outline-hidden focus:border-[#36135d]"
+                            />
+                          </div>
                         </div>
-                      </div>
-                    )}
-                  </div>
+                      )}
+                    </div>
+                  )}
                 </>
               )}
             </div>
