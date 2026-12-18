@@ -16,6 +16,7 @@ import {
 import { api } from '@/services/api';
 import { MerchantWaybill } from '@/types';
 import BrandLoader from '@/components/common/BrandLoader';
+import { getAssetUrl } from '@/utils/assets';
 
 interface MerchantWaybillModalProps {
   orderId: number;
@@ -331,7 +332,7 @@ export default function MerchantWaybillModal({
                       {/* Logo */}
                       <div className="flex justify-center mb-1">
                         <img
-                          src="/thyaga/logo.png"
+                          src={getAssetUrl('/logo.png')}
                           alt="Thyaga Mall"
                           className="h-12 w-auto object-contain mx-auto"
                           onError={(e) => {

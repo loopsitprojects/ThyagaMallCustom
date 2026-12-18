@@ -1,0 +1,106 @@
+#!/usr/bin/env bash
+#
+# Production deploy for mall.thyaga.lk: `git push production main` runs this on the server.
+# Installed as hooks/post-receive in the bare repo /home/ubuntu/thyaga-mall.git (install-hook.sh copies it).
+#
+# Each push to main is built in its own folder under releases/. The site only switches to it when every
+# step has passed, and switches back if the site does not answer afterwards.
+#
+#   /var/www/thyaga-mall/current          -> releases/<time>-<commit>   (Apache serves current/public)
+#   /var/www/thyaga-mall/shared/.env         secrets, never in Git
+#   /var/www/thyaga-mall/shared/build.env    storefront build settings (address and path)
+#   /var/www/thyaga-mall/shared/storage      logs, sessions, cache
+#   /var/www/thyaga-mall/shared/files/public/uploads   product images: Git's plus admin uploads
+#
+set -Eeuo pipefail
+
+APP=/var/www/thyaga-mall
+SHARED=$APP/shared
+REPO=$(git rev-parse --absolute-git-dir)
+KEEP_RELEASES=5
+SITE_CHECK=(curl -sk -o /dev/null -w '%{http_code}' -m 30 --resolve mall.thyaga.lk:443:127.0.0.1)
+
+step() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
+
+deploy() {
+    local sha=$1 release
+    release=$APP/releases/$(date +%Y%m%d-%H%M%S)-${sha:0:7}
+
+    step "Deploying ${sha:0:7} to $release"
+    mkdir -p "$release"
+    trap 'echo; echo "DEPLOY FAILED: the live site was not changed."; rm -rf "$release"' ERR
+    git --git-dir="$REPO" archive "$sha" -- . ':(exclude)public/uploads' | tar -x -C "$release"
+    echo "$sha" > "$release/REVISION"
+
+    step "Product images (new ones from Git are added; admin uploads are kept)"
+    GIT_INDEX_FILE=$SHARED/files.index git --git-dir="$REPO" --work-tree="$SHARED/files" checkout -f "$sha" -- public/uploads
+    chgrp -R www-data "$SHARED/files/public/uploads" 2>/dev/null || true
+
+    step "PHP libraries"
+    cd "$release"
+    ln -s "$SHARED/.env" .env
+    rm -rf storage && ln -s "$SHARED/storage" storage
+    composer install --no-dev --optimize-autoloader --no-interaction --no-progress 2>&1 | tail -3
+
+    step "Storefront build (a few minutes)"
+    cd "$release/resources/frontend"
+    rm -f public/uploads
+    npm ci --no-audit --no-fund --loglevel=error
+    set -a; . "$SHARED/build.env"; set +a
+    npm run build 2>&1 | sed -E '/^[[:space:]]+[├└│]/d' | tail -8
+    rsync -a --delete --exclude=/index.php --exclude=/.htaccess out/ "$release/public/"
+    mkdir -p "$release/public/order-success/[orderNumber]" "$release/public/product/[slug]"
+    cp "$release/public/order-success/index.html" "$release/public/order-success/[orderNumber]/index.html"
+    cp "$release/public/product/__fallback__/index.html" "$release/public/product/[slug]/index.html"
+    rm -rf node_modules .next out
+    cd "$release"
+
+    # The committed .htaccess is written for the UAT folder; this site is at the domain root.
+    sed -i -e '/^\s*RewriteBase /d' -e 's#^ErrorDocument 404 .*#ErrorDocument 404 /404.html#' public/.htaccess
+    ln -s "$SHARED/files/public/uploads" public/uploads
+    chgrp -R www-data bootstrap/cache && chmod -R 2775 bootstrap/cache
+
+    step "Checks before going live"
+    php artisan about --only=environment | grep -E 'Environment|Debug|URL'
+    if php artisan migrate:status --pending 2>/dev/null | grep -q Pending; then
+        echo "NOTE: there are database migrations that have not run. Run them yourself if this release needs them:"
+        echo "      cd $APP/current && php artisan migrate --force"
+    fi
+
+    step "Going live"
+    local previous
+    previous=$(readlink -f "$APP/current" 2>/dev/null || true)
+    ln -sfn "$release" "$APP/current.new" && mv -Tf "$APP/current.new" "$APP/current"
+    sudo systemctl reload php8.3-fpm
+    trap - ERR
+
+    local home api
+    home=$("${SITE_CHECK[@]}" https://mall.thyaga.lk/)
+    api=$("${SITE_CHECK[@]}" https://mall.thyaga.lk/api/categories)
+    if [ "$home" != 200 ] || [ "$api" != 200 ]; then
+        echo "Site check failed (home $home, api $api)."
+        if [ -n "$previous" ] && [ -d "$previous" ]; then
+            ln -sfn "$previous" "$APP/current.new" && mv -Tf "$APP/current.new" "$APP/current"
+            sudo systemctl reload php8.3-fpm
+            echo "Switched back to $(basename "$previous"). The failed release is kept at $release for inspection."
+        fi
+        exit 1
+    fi
+
+    step "Done: ${sha:0:7} is live (home $home, api $api)"
+    ls -1dt "$APP"/releases/*/ | tail -n +$((KEEP_RELEASES + 1)) | xargs -r rm -rf
+}
+
+exec 9>"$APP/.deploy.lock"
+flock -n 9 || { echo "Another deploy is running; try again in a few minutes."; exit 1; }
+
+while read -r _old new ref; do
+    if [ "$ref" != refs/heads/main ]; then
+        echo "Received $ref. Only main is deployed."
+        continue
+    fi
+    if [ "$new" = 0000000000000000000000000000000000000000 ]; then
+        continue
+    fi
+    deploy "$new"
+done

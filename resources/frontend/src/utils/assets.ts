@@ -1,4 +1,4 @@
-export const BASE_PATH = '/thyaga';
+export const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? '/thyaga';
 
 /**
  * Returns the proper subpath URL for public assets when hosted under a subfolder

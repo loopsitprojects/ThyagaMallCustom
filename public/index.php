@@ -1,7 +1,7 @@
 <?php
 
-ini_set('display_errors', '1');
-ini_set('display_startup_errors', '1');
+ini_set('display_errors', '0');
+ini_set('display_startup_errors', '0');
 error_reporting(E_ALL);
 
 use Illuminate\Foundation\Application;
@@ -69,12 +69,8 @@ try {
 
     $app->handleRequest(Request::capture());
 } catch (Throwable $e) {
+    // Details go to the server's PHP error log; visitors only see a generic message.
+    error_log((string) $e);
     header('Content-Type: application/json', true, 500);
-    echo json_encode([
-        'error' => true,
-        'message' => $e->getMessage(),
-        'file' => $e->getFile(),
-        'line' => $e->getLine(),
-        'trace' => explode("\n", $e->getTraceAsString()),
-    ], JSON_PRETTY_PRINT);
+    echo json_encode(['error' => true, 'message' => 'Server error.']);
 }

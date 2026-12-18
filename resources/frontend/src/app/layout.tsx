@@ -7,6 +7,7 @@ import { WishlistProvider } from '@/context/WishlistContext';
 import CartPriceSync from '@/components/cart/CartPriceSync';
 import { FlashSaleProvider } from '@/context/FlashSaleContext';
 import StorefrontShell from '@/components/layout/StorefrontShell';
+import { getAssetUrl } from '@/utils/assets';
 
 const inter = Inter({
   variable: '--font-inter',
@@ -26,14 +27,14 @@ export const metadata: Metadata = {
   description: 'Shop authentic electronics, home essentials, beauty, and food products with Thyaga Gift Vouchers. Enjoy 24H flash deals and free Colombo 1–15 shipping on orders over Rs. 2,999.',
   icons: {
     icon: [
-      { url: '/thyaga/favicon.ico', sizes: 'any' },
-      { url: '/thyaga/favicon.png', type: 'image/png', sizes: '32x32' },
-      { url: '/thyaga/icon-192.png', type: 'image/png', sizes: '192x192' },
+      { url: getAssetUrl('/favicon.ico'), sizes: 'any' },
+      { url: getAssetUrl('/favicon.png'), type: 'image/png', sizes: '32x32' },
+      { url: getAssetUrl('/icon-192.png'), type: 'image/png', sizes: '192x192' },
     ],
     apple: [
-      { url: '/thyaga/apple-touch-icon.png', sizes: '180x180' },
+      { url: getAssetUrl('/apple-touch-icon.png'), sizes: '180x180' },
     ],
-    shortcut: ['/thyaga/favicon.ico'],
+    shortcut: [getAssetUrl('/favicon.ico')],
   },
 };
 

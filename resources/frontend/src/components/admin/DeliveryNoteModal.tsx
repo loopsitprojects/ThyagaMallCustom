@@ -17,6 +17,7 @@ import { api } from '@/services/api';
 import { DeliveryNote } from '@/types';
 import Spinner from '@/components/common/Spinner';
 import BrandLoader from '@/components/common/BrandLoader';
+import { getAssetUrl } from '@/utils/assets';
 
 interface DeliveryNoteModalProps {
   orderId: number;
@@ -307,7 +308,7 @@ export default function DeliveryNoteModal({ orderId, orderNumber, onClose }: Del
                 {/* Header */}
                 <div className="flex items-center justify-between gap-3 px-3 py-2 border-b-2 border-black">
                   <img
-                    src="/thyaga/logo.png"
+                    src={getAssetUrl('/logo.png')}
                     alt="Thyaga Mall"
                     className="h-7 w-auto object-contain"
                     onError={(e) => {

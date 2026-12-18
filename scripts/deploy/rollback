@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+#
+# Switch the production site back to the previous release (or to a named one).
+# On the server: ~/thyaga-mall.git/hooks/rollback [release-folder-name]
+#
+set -euo pipefail
+APP=/var/www/thyaga-mall
+current=$(basename "$(readlink -f "$APP/current")")
+if [ $# -gt 0 ]; then
+    target=$1
+else
+    target=$(ls -1t "$APP/releases" | grep -vx "$current" | head -1)
+fi
+[ -n "$target" ] && [ -d "$APP/releases/$target" ] || { echo "No such release. Available:"; ls -1t "$APP/releases"; exit 1; }
+ln -sfn "$APP/releases/$target" "$APP/current.new" && mv -Tf "$APP/current.new" "$APP/current"
+sudo systemctl reload php8.3-fpm
+echo "Live release: $target (was $current)"
