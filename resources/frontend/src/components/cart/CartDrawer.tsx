@@ -15,16 +15,11 @@ export default function CartDrawer() {
     updateQuantity,
     removeFromCart,
     subtotal,
-    shippingFee,
-    freeShippingThreshold,
-    freeShippingRemaining,
     voucherDiscount,
     total,
   } = useCart();
 
   if (!isDrawerOpen) return null;
-
-  const progressPercent = Math.min(100, Math.round((subtotal / freeShippingThreshold) * 100));
 
   return (
     <div className="fixed inset-0 z-50 overflow-hidden">
@@ -48,29 +43,6 @@ export default function CartDrawer() {
             >
               <X className="w-5 h-5" />
             </button>
-          </div>
-
-          {/* Free Shipping Progress Indicator */}
-          <div className="bg-purple-50 p-3 border-b border-purple-100">
-            <div className="flex items-center gap-2 text-xs font-semibold text-[#36135d] mb-1.5">
-              <Truck className="w-4 h-4 text-[#a7144c]" />
-              {freeShippingRemaining > 0 ? (
-                <span>
-                  Add <strong className="text-[#a7144c]">Rs. {freeShippingRemaining.toLocaleString()}</strong> more for <strong>FREE delivery (Colombo 1–15)!</strong>
-                </span>
-              ) : (
-                <span className="text-emerald-700 font-bold flex items-center gap-1">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                  Unlocked FREE delivery in Colombo 1–15!
-                </span>
-              )}
-            </div>
-            <div className="w-full bg-gray-200 rounded-full h-2 overflow-hidden">
-              <div
-                className="bg-linear-to-r from-[#36135d] to-[#a7144c] h-2 transition-all duration-500 rounded-full"
-                style={{ width: `${progressPercent}%` }}
-              />
-            </div>
           </div>
 
           {/* Cart Item List */}
@@ -186,17 +158,6 @@ export default function CartDrawer() {
                     <span>- Rs. {voucherDiscount.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
                   </div>
                 )}
-
-                <div className="flex justify-between">
-                  <span>Shipping Fee</span>
-                  {shippingFee === 0 ? (
-                    <span className="font-bold text-emerald-600 uppercase">Free (Colombo 1–15)</span>
-                  ) : (
-                    <span className="font-semibold text-gray-800">
-                      Rs. {shippingFee.toLocaleString('en-US', { minimumFractionDigits: 2 })}
-                    </span>
-                  )}
-                </div>
 
                 <div className="flex justify-between text-sm font-bold text-gray-900 pt-2 border-t border-gray-200">
                   <span>Estimated Total</span>

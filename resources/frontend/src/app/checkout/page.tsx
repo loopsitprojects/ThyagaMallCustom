@@ -9,7 +9,7 @@ import { useAuth } from '@/context/AuthContext';
 import { rememberLastOrder } from '@/utils/lastOrder';
 import { api } from '@/services/api';
 import { getAssetUrl } from '@/utils/assets';
-import { SHOW_BANK_TRANSFER } from '@/utils/paymentMethods';
+import { SHOW_BANK_TRANSFER, SHOW_CASH_ON_DELIVERY } from '@/utils/paymentMethods';
 import {
   ShieldCheck,
   Truck,
@@ -32,9 +32,6 @@ import {
 import { ThyagaVoucherDetails, ThyagaRedemption, StorePickup } from '@/types';
 import {
   COLOMBO_1_TO_15_ZONES,
-  STANDARD_SHIPPING_FEE,
-  calculateShippingFee,
-  isColombo1To15,
   type DeliveryMethod,
 } from '@/utils/shipping';
 import Spinner from '@/components/common/Spinner';
@@ -129,24 +126,9 @@ export default function CheckoutPage() {
     shipping_address: '',
     shipping_city: 'Colombo 05',
     shipping_postal_code: '00500',
-    payment_method: 'cod',
+    payment_method: SHOW_CASH_ON_DELIVERY ? 'cod' : 'card',
     notes: '',
   });
-
-  // Delivery fee (Colombo 1–15 is free from Rs. 2,999; outside Colombo 1–15 or under Rs. 2,999 is Rs. 350; pickup is free).
-  const homeDeliveryFee = calculateShippingFee({
-    subtotal,
-    deliveryMethod: 'delivery',
-    shippingCity: formData.shipping_city,
-    shippingPostalCode: formData.shipping_postal_code,
-  });
-  const orderShippingFee = calculateShippingFee({
-    subtotal,
-    deliveryMethod: isPickup ? 'pickup' : 'delivery',
-    shippingCity: formData.shipping_city,
-    shippingPostalCode: formData.shipping_postal_code,
-  });
-  const qualifiesColomboFree = isColombo1To15(formData.shipping_city, formData.shipping_postal_code);
 
   useEffect(() => {
     if (user) {
@@ -207,18 +189,18 @@ export default function CheckoutPage() {
   // Calculated effective discount and order total
   // Capped at the order value, as the server does, e.g. when switching to pickup after a voucher hold.
   const effectiveDiscount = Math.min(
-    subtotal + orderShippingFee,
+    subtotal,
     thyagaRedemption ? thyagaRedemption.amount : (appliedVoucher ? voucherDiscount : 0)
   );
 
-  const effectiveTotal = Math.max(0, (subtotal - effectiveDiscount) + orderShippingFee);
+  const effectiveTotal = Math.max(0, subtotal - effectiveDiscount);
 
   // Auto-switch payment method if voucher covers 100% of order
   useEffect(() => {
     if (effectiveTotal === 0 && (thyagaRedemption || appliedVoucher)) {
       setFormData((prev) => ({ ...prev, payment_method: 'voucher' }));
     } else if (formData.payment_method === 'voucher' && effectiveTotal > 0) {
-      setFormData((prev) => ({ ...prev, payment_method: 'cod' }));
+      setFormData((prev) => ({ ...prev, payment_method: SHOW_CASH_ON_DELIVERY ? 'cod' : 'card' }));
     }
   }, [effectiveTotal, thyagaRedemption, appliedVoucher]);
 
@@ -282,7 +264,7 @@ export default function CheckoutPage() {
       const res = await api.getThyagaVoucherDetails(code);
       if (res.success && res.data) {
         setThyagaDetails(res.data);
-        const maxRedeemable = Math.min(res.data.amount, subtotal + orderShippingFee);
+        const maxRedeemable = Math.min(res.data.amount, subtotal);
         setRedeemAmountInput(maxRedeemable);
         setVoucherStep('details');
       } else {
@@ -320,7 +302,7 @@ export default function CheckoutPage() {
       return;
     }
 
-    const maxRedeemable = Math.min(thyagaDetails.amount, subtotal + orderShippingFee);
+    const maxRedeemable = Math.min(thyagaDetails.amount, subtotal);
     if (amountNum > maxRedeemable) {
       setVoucherError(`Amount cannot exceed Rs. ${maxRedeemable.toLocaleString('en-US', { minimumFractionDigits: 2 })}`);
       return;
@@ -516,7 +498,7 @@ export default function CheckoutPage() {
             <strong className="font-bold text-sm block text-amber-950">Payment Unsuccessful or Cancelled</strong>
             <p className="text-amber-800">{paymentError}</p>
             <p className="text-[11px] text-amber-700">
-              Your items are still safely saved. You can retry with WebXpay or choose Cash on Delivery (COD) below.
+              Your items are still safely saved. You can retry your card payment below.
             </p>
           </div>
         </div>
@@ -606,10 +588,7 @@ export default function CheckoutPage() {
                     value: 'delivery',
                     icon: Truck,
                     title: 'Home Delivery',
-                    detail:
-                      homeDeliveryFee === 0
-                        ? 'Free delivery (Colombo 1–15)'
-                        : `Islandwide courier · Rs. ${homeDeliveryFee.toLocaleString()}`,
+                    detail: 'Islandwide courier to your door',
                   },
                   {
                     value: 'pickup',
@@ -684,9 +663,7 @@ export default function CheckoutPage() {
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
                   <label className="block text-xs font-semibold text-gray-700">Delivery Area *</label>
-                  <span className="text-[11px] font-semibold text-emerald-700">
-                    Free over Rs. 2,999 in Colombo 1–15
-                  </span>
+                  <span className="text-[11px] font-semibold text-emerald-700">Free islandwide delivery</span>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <button
@@ -790,12 +767,6 @@ export default function CheckoutPage() {
                   />
                 </div>
               </div>
-
-              {!qualifiesColomboFree && subtotal >= 2999 && (
-                <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-                  Free shipping on orders over Rs. 2,999 applies only within <strong>Colombo 1–15</strong>. Standard islandwide courier fee of <strong>Rs. {STANDARD_SHIPPING_FEE}</strong> applies for other areas.
-                </p>
-              )}
             </div>
             </>
             )}
@@ -832,12 +803,13 @@ export default function CheckoutPage() {
                     <span>Order 100% Covered by Thyāga Gift Voucher</span>
                   </div>
                   <p className="text-[11px] text-emerald-800 leading-relaxed">
-                    Your redeemed voucher balance completely covers the subtotal and delivery. No credit card or cash payment is required!
+                    Your redeemed voucher balance covers the whole order, so no card payment is needed.
                   </p>
                 </div>
               ) : (
                 <>
                   {/* Option 1: Cash on Delivery */}
+                  {SHOW_CASH_ON_DELIVERY && (
                   <label
                     className={`flex items-start gap-3 p-3.5 rounded-xl border-2 transition cursor-pointer ${
                       formData.payment_method === 'cod' ? 'border-[#36135d] bg-purple-50/50' : 'border-gray-200 hover:border-gray-300'
@@ -865,6 +837,7 @@ export default function CheckoutPage() {
                       </p>
                     </div>
                   </label>
+                  )}
 
                   {/* Option 2: Card Payment (WebXpay) */}
                   <label
@@ -1148,17 +1121,17 @@ export default function CheckoutPage() {
                       <input
                         type="number"
                         min="1"
-                        max={Math.min(thyagaDetails.amount, subtotal + orderShippingFee)}
+                        max={Math.min(thyagaDetails.amount, subtotal)}
                         value={redeemAmountInput}
                         onChange={(e) => setRedeemAmountInput(e.target.value)}
                         className="w-full px-3 py-1.5 text-xs bg-white border border-gray-300 rounded-lg font-bold text-gray-900 focus:outline-hidden focus:border-[#36135d]"
                       />
                       <button
                         type="button"
-                        onClick={() => setRedeemAmountInput(Math.min(thyagaDetails.amount, subtotal + orderShippingFee))}
+                        onClick={() => setRedeemAmountInput(Math.min(thyagaDetails.amount, subtotal))}
                         className="text-[10px] font-bold text-[#36135d] hover:underline whitespace-nowrap px-1"
                       >
-                        Max (Rs. {Math.min(thyagaDetails.amount, subtotal + orderShippingFee).toLocaleString()})
+                        Max (Rs. {Math.min(thyagaDetails.amount, subtotal).toLocaleString()})
                       </button>
                     </div>
                   </div>
@@ -1316,17 +1289,6 @@ export default function CheckoutPage() {
                   <span>- Rs. {effectiveDiscount.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
                 </div>
               )}
-
-              <div className="flex justify-between">
-                <span>{isPickup ? 'Store Pickup' : 'Shipping Fee'}</span>
-                {orderShippingFee === 0 ? (
-                  <span className="font-bold text-emerald-600 uppercase">{isPickup ? 'FREE' : 'FREE DELIVERY'}</span>
-                ) : (
-                  <span className="font-semibold text-gray-900">
-                    Rs. {orderShippingFee.toLocaleString('en-US', { minimumFractionDigits: 2 })}
-                  </span>
-                )}
-              </div>
 
               <div className="flex justify-between text-base font-black text-gray-900 pt-3 border-t border-gray-200">
                 <span>Total Amount</span>

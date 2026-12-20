@@ -1,8 +1,5 @@
-// Delivery pricing — shared by the cart, checkout, and Shipping Information page.
-// Keep in sync with App\Services\ShippingCalculator on the backend.
-export const FREE_SHIPPING_THRESHOLD = 2999;
-export const STANDARD_SHIPPING_FEE = 350;
-
+// Colombo 1–15 areas offered as quick picks for the delivery city at checkout.
+// Delivery itself is free everywhere.
 export type DeliveryMethod = 'delivery' | 'pickup';
 
 export const COLOMBO_1_TO_15_ZONES = [
@@ -22,37 +19,3 @@ export const COLOMBO_1_TO_15_ZONES = [
   { city: 'Colombo 14', area: 'Grandpass', postalCode: '01400' },
   { city: 'Colombo 15', area: 'Modara / Mutwal', postalCode: '01500' },
 ] as const;
-
-export function isColombo1To15(city?: string | null, postalCode?: string | null): boolean {
-  const digits = (postalCode ?? '').replace(/\D/g, '');
-  if (/^0(?:0[1-9]|1[0-5])\d{2}$/.test(digits)) {
-    return true;
-  }
-
-  const normalizedCity = (city ?? '').trim();
-  if (!normalizedCity) {
-    return false;
-  }
-
-  return /\bcolombo[\s\-\/]*(?:0?[1-9]|1[0-5])\b/i.test(normalizedCity);
-}
-
-export function calculateShippingFee(params: {
-  subtotal: number;
-  deliveryMethod: DeliveryMethod;
-  shippingCity?: string | null;
-  shippingPostalCode?: string | null;
-}): number {
-  if (params.deliveryMethod === 'pickup' || params.subtotal <= 0) {
-    return 0;
-  }
-
-  if (
-    params.subtotal >= FREE_SHIPPING_THRESHOLD &&
-    isColombo1To15(params.shippingCity, params.shippingPostalCode)
-  ) {
-    return 0;
-  }
-
-  return STANDARD_SHIPPING_FEE;
-}

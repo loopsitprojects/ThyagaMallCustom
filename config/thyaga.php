@@ -49,6 +49,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Cash on Delivery
+    |--------------------------------------------------------------------------
+    |
+    | Whether shoppers may pay cash on delivery (or at the store for pickup).
+    | When off, orders are paid by card unless a Thyāga voucher covers the
+    | whole amount.
+    |
+    */
+
+    'cash_on_delivery' => (bool) env('THYAGA_CASH_ON_DELIVERY', false),
+
+    /*
+    |--------------------------------------------------------------------------
     | Cash / Bank Transfer Payment Details
     |--------------------------------------------------------------------------
     */

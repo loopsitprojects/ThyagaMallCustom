@@ -444,16 +444,15 @@ export default function OrderSuccessClient() {
               </div>
             )}
 
-            <div className="flex justify-between text-gray-600">
-              <span>{order.delivery_method === 'pickup' ? 'Store Pickup:' : 'Shipping & Delivery Fee:'}</span>
-              <span className="font-semibold text-gray-900">
-                {Number(order.shipping_fee) === 0 ? (
-                  <span className="text-emerald-600 font-bold">FREE</span>
-                ) : (
-                  `Rs. ${Number(order.shipping_fee).toLocaleString('en-US', { minimumFractionDigits: 2 })}`
-                )}
-              </span>
-            </div>
+            {/* Delivery is free now; only older orders carry a delivery charge. */}
+            {Number(order.shipping_fee) > 0 && (
+              <div className="flex justify-between text-gray-600">
+                <span>Delivery Fee:</span>
+                <span className="font-semibold text-gray-900">
+                  Rs. {Number(order.shipping_fee).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                </span>
+              </div>
+            )}
 
             <div className="border-t border-gray-200 pt-3 flex justify-between items-baseline">
               <span className="text-sm font-bold text-gray-900">

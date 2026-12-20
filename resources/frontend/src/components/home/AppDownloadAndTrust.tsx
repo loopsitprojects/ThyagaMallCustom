@@ -12,8 +12,8 @@ import {
 const TRUST_BADGES = [
   {
     icon: Truck,
-    title: 'Free Colombo 1–15 Shipping',
-    subtitle: 'Orders over Rs. 2,999',
+    title: 'Free Islandwide Delivery',
+    subtitle: 'On every order',
   },
   {
     icon: ShieldCheck,
@@ -28,7 +28,7 @@ const TRUST_BADGES = [
   {
     icon: CreditCard,
     title: 'Secure Payments',
-    subtitle: 'Card, Wallets & COD',
+    subtitle: 'Visa & Mastercard',
   },
   {
     icon: Headphones,

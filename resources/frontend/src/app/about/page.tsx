@@ -36,7 +36,7 @@ export default function AboutPage() {
       <InfoSection title="Who we are">
         <p>
           Thyaga Mall brings together a carefully chosen selection of products from trusted merchants, so that everyone who receives a Thyaga
-          gift voucher has a simple, reliable place to use it. You can also shop without a voucher and pay by card or cash on delivery.
+          gift voucher has a simple, reliable place to use it. You can also shop without a voucher and pay by card.
         </p>
       </InfoSection>
 
@@ -44,8 +44,8 @@ export default function AboutPage() {
         <ol className="list-decimal pl-6 space-y-1.5">
           <li>Browse the store and add the products you like to your cart.</li>
           <li>At checkout, enter your Thyaga voucher to apply its value.</li>
-          <li>Pay any remaining balance by credit/debit card, or choose cash on delivery.</li>
-          <li>We deliver your order anywhere in Sri Lanka — delivery charges are shown at checkout.</li>
+          <li>Pay any remaining balance by credit/debit card.</li>
+          <li>We deliver your order anywhere in Sri Lanka, free of charge.</li>
         </ol>
       </InfoSection>
 

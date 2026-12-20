@@ -124,10 +124,12 @@ export default function OrderReceipt({ order, isPaid }: { order: Order; isPaid: 
                   <td className="py-1 text-right text-emerald-700">− {money(order.discount)}</td>
                 </tr>
               )}
-              <tr>
-                <td className="py-1 text-gray-600">{order.delivery_method === 'pickup' ? 'Store pickup' : 'Delivery'}</td>
-                <td className="py-1 text-right">{Number(order.shipping_fee) === 0 ? 'Free' : money(order.shipping_fee)}</td>
-              </tr>
+              {Number(order.shipping_fee) > 0 && (
+                <tr>
+                  <td className="py-1 text-gray-600">Delivery</td>
+                  <td className="py-1 text-right">{money(order.shipping_fee)}</td>
+                </tr>
+              )}
               <tr className="border-t-2 border-gray-900">
                 <td className="pt-2 font-black text-[11pt]">{isPaid ? 'Total paid' : 'Total payable'}</td>
                 <td className="pt-2 text-right font-black text-[12pt] text-[#36135d]">{money(order.total)}</td>

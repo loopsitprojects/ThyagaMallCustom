@@ -29,94 +29,29 @@ class ShippingFeeTest extends TestCase
         ]);
     }
 
-    public function test_colombo_1_to_15_over_2999_receives_free_shipping(): void
+    public function test_delivery_is_free_for_every_order_amount_and_location(): void
     {
-        $product = $this->createProduct(3500);
-
-        $this->postJson('/api/orders', [
-            'customer_name' => 'Kasun Perera',
-            'customer_email' => 'kasun@example.com',
-            'customer_phone' => '0771234567',
-            'shipping_address' => '10 Havelock Road',
-            'shipping_city' => 'Colombo 05',
-            'shipping_postal_code' => '00500',
-            'items' => [['product_id' => $product->id, 'quantity' => 1]],
-            'payment_method' => 'cod',
-        ])
-            ->assertCreated()
-            ->assertJsonPath('data.shipping_fee', '0.00');
-
-        $this->postJson('/api/orders', [
-            'customer_name' => 'Kasun Perera',
-            'customer_email' => 'kasun2@example.com',
-            'customer_phone' => '0771234567',
-            'shipping_address' => '22 Baseline Road',
-            'shipping_city' => 'Colombo',
-            'shipping_postal_code' => '01500',
-            'items' => [['product_id' => $product->id, 'quantity' => 1]],
-            'payment_method' => 'cod',
-        ])
-            ->assertCreated()
-            ->assertJsonPath('data.shipping_fee', '0.00');
-
-        $this->postJson('/api/orders', [
-            'customer_name' => 'Kasun Perera',
-            'customer_email' => 'kasun3@example.com',
-            'customer_phone' => '0771234567',
-            'shipping_address' => '5 York Street',
-            'shipping_city' => 'Colombo 1',
-            'items' => [['product_id' => $product->id, 'quantity' => 1]],
-            'payment_method' => 'cod',
-        ])
-            ->assertCreated()
-            ->assertJsonPath('data.shipping_fee', '0.00');
-    }
-
-    public function test_outside_colombo_1_to_15_over_2999_is_still_charged_standard_shipping(): void
-    {
-        $product = $this->createProduct(4500);
-
         foreach ([
-            ['city' => 'Kandy', 'postal' => '20000'],
-            ['city' => 'Nugegoda', 'postal' => '10250'],
-            ['city' => 'Dehiwala', 'postal' => '10350'],
-            ['city' => 'Colombo 16', 'postal' => ''],
-            ['city' => 'Colombo', 'postal' => ''],
-        ] as $idx => $location) {
-            $payload = [
-                'customer_name' => 'Kamal Silva',
-                'customer_email' => "kamal{$idx}@example.com",
+            ['price' => 3500, 'city' => 'Colombo 05', 'postal' => '00500'],
+            ['price' => 2500, 'city' => 'Colombo 03', 'postal' => '00300'],
+            ['price' => 4500, 'city' => 'Kandy', 'postal' => '20000'],
+            ['price' => 900, 'city' => 'Jaffna', 'postal' => '40000'],
+        ] as $idx => $order) {
+            $product = $this->createProduct($order['price']);
+
+            $this->postJson('/api/orders', [
+                'customer_name' => 'Kasun Perera',
+                'customer_email' => "kasun{$idx}@example.com",
                 'customer_phone' => '0771234567',
-                'shipping_address' => '45 Main Street',
-                'shipping_city' => $location['city'],
+                'shipping_address' => '10 Main Street',
+                'shipping_city' => $order['city'],
+                'shipping_postal_code' => $order['postal'],
                 'items' => [['product_id' => $product->id, 'quantity' => 1]],
                 'payment_method' => 'cod',
-            ];
-            if ($location['postal'] !== '') {
-                $payload['shipping_postal_code'] = $location['postal'];
-            }
-
-            $this->postJson('/api/orders', $payload)
+            ])
                 ->assertCreated()
-                ->assertJsonPath('data.shipping_fee', '350.00');
+                ->assertJsonPath('data.shipping_fee', '0.00')
+                ->assertJsonPath('data.total', number_format($order['price'], 2, '.', ''));
         }
-    }
-
-    public function test_colombo_1_to_15_below_2999_is_charged_standard_shipping(): void
-    {
-        $product = $this->createProduct(2500);
-
-        $this->postJson('/api/orders', [
-            'customer_name' => 'Nimali Perera',
-            'customer_email' => 'nimali@example.com',
-            'customer_phone' => '0771234567',
-            'shipping_address' => '10 Galle Road',
-            'shipping_city' => 'Colombo 03',
-            'shipping_postal_code' => '00300',
-            'items' => [['product_id' => $product->id, 'quantity' => 1]],
-            'payment_method' => 'cod',
-        ])
-            ->assertCreated()
-            ->assertJsonPath('data.shipping_fee', '350.00');
     }
 }

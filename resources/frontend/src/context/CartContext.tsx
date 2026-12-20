@@ -1,7 +1,6 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { FREE_SHIPPING_THRESHOLD, STANDARD_SHIPPING_FEE } from '@/utils/shipping';
 import { CartItem, Product } from '@/types';
 import { api } from '@/services/api';
 
@@ -19,9 +18,6 @@ interface CartContextType {
   clearCart: () => void;
   cartCount: number;
   subtotal: number;
-  shippingFee: number;
-  freeShippingThreshold: number;
-  freeShippingRemaining: number;
   appliedVoucher: AppliedVoucher | null;
   voucherDiscount: number;
   total: number;
@@ -190,11 +186,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const cartCount = items.reduce((acc, item) => acc + item.quantity, 0);
   const subtotal = items.reduce((acc, item) => acc + item.unitPrice * item.quantity, 0);
 
-  const shippingFee = subtotal >= FREE_SHIPPING_THRESHOLD || subtotal === 0 ? 0 : STANDARD_SHIPPING_FEE;
-  const freeShippingRemaining = Math.max(0, FREE_SHIPPING_THRESHOLD - subtotal);
-
   const voucherDiscount = appliedVoucher ? appliedVoucher.discount : 0;
-  const total = Math.max(0, subtotal - voucherDiscount + shippingFee);
+  const total = Math.max(0, subtotal - voucherDiscount);
 
   const applyVoucherCode = async (code: string): Promise<{ success: boolean; message: string }> => {
     try {
@@ -230,9 +223,6 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         clearCart,
         cartCount,
         subtotal,
-        shippingFee,
-        freeShippingThreshold: FREE_SHIPPING_THRESHOLD,
-        freeShippingRemaining,
         appliedVoucher,
         voucherDiscount,
         total,

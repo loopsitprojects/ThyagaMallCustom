@@ -30,7 +30,7 @@ const FAQ_LIST: FAQItem[] = [
     icon: Truck,
     question: 'How much does delivery cost?',
     answer:
-      'Delivery charges are calculated at checkout. Standard islandwide delivery is Rs. 350. Orders of Rs. 2,999 or more within Colombo 1–15 qualify for free delivery.',
+      'Nothing. Delivery is free on every order, anywhere in Sri Lanka.',
   },
   {
     id: 'islandwide-delivery',

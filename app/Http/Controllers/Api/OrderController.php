@@ -13,7 +13,6 @@ use App\Models\ThyagaVoucherHold;
 use App\Models\User;
 use App\Models\Voucher;
 use App\Services\OrderNumberSettings;
-use App\Services\ShippingCalculator;
 use App\Services\StorePickupSettings;
 use App\Services\ThyagaVoucherService;
 use App\Services\WebxpayService;
@@ -57,6 +56,12 @@ class OrderController extends Controller
             $refNote = 'Cash Transfer Ref: '.trim((string) $validated['transfer_reference']);
             $existingNotes = trim((string) ($validated['notes'] ?? ''));
             $validated['notes'] = $existingNotes !== '' ? $existingNotes."\n".$refNote : $refNote;
+        }
+
+        if (! config('thyaga.cash_on_delivery') && in_array($validated['payment_method'], ['cod', 'voucher_cod'], true)) {
+            throw ValidationException::withMessages([
+                'payment_method' => ['Cash on delivery is not available. Please pay by card.'],
+            ]);
         }
 
         $isPickup = ($validated['delivery_method'] ?? 'delivery') === 'pickup';
@@ -142,13 +147,8 @@ class OrderController extends Controller
                 $product->decrement('stock_quantity', $item['quantity']);
             }
 
-            // Shipping fee: free for store pickup or orders of Rs. 2,999+ within Colombo 1–15
-            $shippingFee = ShippingCalculator::calculate(
-                $subtotal,
-                $isPickup,
-                $validated['shipping_city'] ?? null,
-                $validated['shipping_postal_code'] ?? null,
-            );
+            // Delivery is free for every order, home delivery and store pickup alike.
+            $shippingFee = 0.00;
 
             // Calculate voucher discount (Thyāga API or local DB)
             $discount = 0.00;
@@ -182,6 +182,13 @@ class OrderController extends Controller
             }
 
             $total = max(0, ($subtotal - $discount) + $shippingFee);
+
+            // Without cash on delivery, a voucher-only order must be fully covered by the voucher.
+            if (! config('thyaga.cash_on_delivery') && $validated['payment_method'] === 'voucher' && $total > 0) {
+                throw ValidationException::withMessages([
+                    'payment_method' => ['Your voucher does not cover the full amount. Please pay the remaining balance by card.'],
+                ]);
+            }
             $orderNumber = app(OrderNumberSettings::class)->allocate();
             // Sequential numbers can be guessed, so those orders also get a private key.
             $accessKey = $orderNumber === null ? null : Str::random(32);
