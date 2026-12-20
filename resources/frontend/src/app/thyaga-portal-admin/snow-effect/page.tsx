@@ -3,11 +3,16 @@
 import React, { useEffect, useState } from 'react';
 import { Snowflake, CheckCircle2, AlertCircle } from 'lucide-react';
 import { api } from '@/services/api';
+import { SnowEffect } from '@/types';
 import Spinner from '@/components/common/Spinner';
+import ChristmasHat from '@/components/common/ChristmasHat';
+import { getAssetUrl } from '@/utils/assets';
 
-export default function AdminSnowEffectPage() {
-  const [enabled, setEnabled] = useState<boolean | null>(null);
-  const [isSaving, setIsSaving] = useState(false);
+type EffectKey = keyof SnowEffect;
+
+export default function AdminChristmasEffectsPage() {
+  const [effects, setEffects] = useState<SnowEffect | null>(null);
+  const [savingKey, setSavingKey] = useState<EffectKey | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   const token = () => localStorage.getItem('thyaga_admin_token') || '';
@@ -21,75 +26,75 @@ export default function AdminSnowEffectPage() {
     let cancelled = false;
     api.getAdminSnowEffect(token())
       .then((res) => {
-        if (!cancelled && res.success) setEnabled(res.data.enabled);
+        if (!cancelled && res.success) setEffects(res.data);
       })
       .catch((err) => {
-        if (!cancelled) notify('error', err instanceof Error ? err.message : 'Failed to load the snow effect setting');
+        if (!cancelled) notify('error', err instanceof Error ? err.message : 'Failed to load the Christmas effects');
       });
     return () => {
       cancelled = true;
     };
   }, []);
 
-  if (enabled === null) {
+  if (!effects) {
     return (
       <div className="py-24 flex items-center justify-center text-gray-400 text-xs gap-2">
         {feedback?.type === 'error' ? (
           <span className="text-red-600">{feedback.message}</span>
         ) : (
           <>
-            <Spinner className="w-4 h-4" /> Loading snow effect...
+            <Spinner className="w-4 h-4" /> Loading Christmas effects...
           </>
         )}
       </div>
     );
   }
 
-  const toggle = async () => {
-    setIsSaving(true);
+  const toggle = async (key: EffectKey) => {
+    setSavingKey(key);
     try {
-      const res = await api.updateAdminSnowEffect(token(), { enabled: !enabled });
-      setEnabled(res.data.enabled);
+      const res = await api.updateAdminSnowEffect(token(), { ...effects, [key]: !effects[key] });
+      setEffects(res.data);
       notify('success', res.message);
     } catch (err) {
-      notify('error', err instanceof Error ? err.message : 'Could not save the snow effect setting');
+      notify('error', err instanceof Error ? err.message : 'Could not save the Christmas effects');
     } finally {
-      setIsSaving(false);
+      setSavingKey(null);
     }
+  };
+
+  const switchButton = (key: EffectKey, onLabel: string) => {
+    const on = effects[key];
+    return (
+      <button
+        type="button"
+        role="switch"
+        aria-checked={on}
+        disabled={savingKey !== null}
+        onClick={() => toggle(key)}
+        className={`shrink-0 flex items-center gap-3 px-4 py-2.5 rounded-xl border-2 text-xs font-bold transition cursor-pointer disabled:cursor-wait ${
+          on ? 'border-emerald-500 bg-emerald-50 text-emerald-800' : 'border-gray-300 bg-white text-gray-700'
+        }`}
+      >
+        <span className={`relative w-10 h-6 rounded-full transition ${on ? 'bg-emerald-500' : 'bg-gray-300'}`}>
+          <span className={`absolute top-1 w-4 h-4 rounded-full bg-white shadow transition-all ${on ? 'left-5' : 'left-1'}`} />
+        </span>
+        {savingKey === key ? 'Saving...' : on ? onLabel : 'Off — turn on'}
+      </button>
+    );
   };
 
   return (
     <div className="space-y-6">
-      <div className="bg-white rounded-2xl border border-gray-200/80 p-6 shadow-xs flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="bg-sky-100 text-sky-800 font-extrabold text-[10px] px-2 py-0.5 rounded-full flex items-center gap-1 uppercase tracking-wider">
-              <Snowflake className="w-3 h-3" />
-              <span>Seasonal</span>
-            </span>
-            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${enabled ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-200 text-gray-600'}`}>
-              {enabled ? 'ON' : 'OFF'}
-            </span>
-          </div>
-          <h1 className="text-xl sm:text-2xl font-black text-gray-900">Snow Effect</h1>
-          <p className="text-xs text-gray-500">Gentle falling snow across every storefront page for the Christmas season</p>
-        </div>
-
-        <button
-          type="button"
-          role="switch"
-          aria-checked={enabled}
-          disabled={isSaving}
-          onClick={toggle}
-          className={`flex items-center gap-3 px-4 py-2.5 rounded-xl border-2 text-xs font-bold transition cursor-pointer disabled:cursor-wait ${
-            enabled ? 'border-emerald-500 bg-emerald-50 text-emerald-800' : 'border-gray-300 bg-white text-gray-700'
-          }`}
-        >
-          <span className={`relative w-10 h-6 rounded-full transition ${enabled ? 'bg-emerald-500' : 'bg-gray-300'}`}>
-            <span className={`absolute top-1 w-4 h-4 rounded-full bg-white shadow transition-all ${enabled ? 'left-5' : 'left-1'}`} />
+      <div className="bg-white rounded-2xl border border-gray-200/80 p-6 shadow-xs">
+        <div className="flex items-center gap-2 mb-1">
+          <span className="bg-sky-100 text-sky-800 font-extrabold text-[10px] px-2 py-0.5 rounded-full flex items-center gap-1 uppercase tracking-wider">
+            <Snowflake className="w-3 h-3" />
+            <span>Seasonal</span>
           </span>
-          {isSaving ? 'Saving...' : enabled ? 'Snowing on the storefront' : 'Off — turn on'}
-        </button>
+        </div>
+        <h1 className="text-xl sm:text-2xl font-black text-gray-900">Christmas Effects</h1>
+        <p className="text-xs text-gray-500">Festive touches for the storefront. Shoppers see changes on their next page load.</p>
       </div>
 
       {feedback && (
@@ -103,16 +108,35 @@ export default function AdminSnowEffectPage() {
         </div>
       )}
 
-      <section className="bg-white rounded-2xl border border-gray-200/80 p-5 shadow-xs space-y-2 text-xs text-gray-600">
-        <h2 className="text-sm font-black text-gray-900">How it works</h2>
-        <ul className="list-disc pl-4 space-y-1">
-          <li>Shoppers see the snow on their next page load after you switch it on or off.</li>
-          <li>Snow floats over the page but never blocks clicks, and it stays below the cart and pop-ups.</li>
-          <li>Phones get fewer flakes than large screens, and the animation pauses when the tab is in the background.</li>
-          <li>Visitors whose device is set to reduce motion see still snowflakes instead of moving ones.</li>
-          <li>The admin portal never shows snow.</li>
-        </ul>
+      <section className="bg-white rounded-2xl border border-gray-200/80 p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-1.5 text-xs text-gray-600">
+          <h2 className="text-sm font-black text-gray-900 flex items-center gap-2">
+            <Snowflake className="w-4 h-4 text-sky-500" /> Falling snow
+          </h2>
+          <p>Gentle snow across every storefront page. It never blocks clicks and stays below the cart and pop-ups.</p>
+          <p className="text-[11px] text-gray-400">Phones get fewer flakes, it pauses in background tabs, and visitors who reduce motion see still flakes.</p>
+        </div>
+        {switchButton('enabled', 'Snowing on the storefront')}
       </section>
+
+      <section className="bg-white rounded-2xl border border-gray-200/80 p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-5">
+          <div className="relative shrink-0 pt-3 pl-2">
+            {effects.logo_hat && (
+              <ChristmasHat className="absolute pointer-events-none z-10 w-[30%] left-[-1%] top-[-2%] -rotate-[18deg] drop-shadow-sm" />
+            )}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={getAssetUrl('/logo.png')} alt="Logo preview" className="h-12 w-auto" />
+          </div>
+          <div className="space-y-1.5 text-xs text-gray-600">
+            <h2 className="text-sm font-black text-gray-900">Santa hat on the logo</h2>
+            <p>Puts a Santa hat on the gift box in the storefront header logo. The preview shows how it looks.</p>
+          </div>
+        </div>
+        {switchButton('logo_hat', 'Hat on the logo')}
+      </section>
+
+      <p className="text-[11px] text-gray-400">The admin portal never shows these effects.</p>
     </div>
   );
 }

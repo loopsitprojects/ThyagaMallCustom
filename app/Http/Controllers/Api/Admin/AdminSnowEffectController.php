@@ -9,7 +9,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
- * Admin → Snow Effect: switch the storefront's falling snow on or off.
+ * Admin → Christmas Effects: switch the storefront's falling snow and the Santa hat on the logo on or off.
  */
 class AdminSnowEffectController extends Controller
 {
@@ -26,14 +26,15 @@ class AdminSnowEffectController extends Controller
     public function update(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'enabled' => 'required|boolean',
+            'enabled' => 'required_without:logo_hat|boolean',
+            'logo_hat' => 'required_without:enabled|boolean',
         ]);
 
-        $snow = $this->settings->update(['enabled' => (bool) $validated['enabled']]);
+        $snow = $this->settings->update(array_map(fn ($value) => (bool) $value, $validated));
 
         ActivityLog::record(
             'UPDATE_SNOW_EFFECT',
-            $snow['enabled'] ? 'Switched the storefront snow effect on' : 'Switched the storefront snow effect off',
+            sprintf('Christmas effects: snow %s, logo hat %s', $snow['enabled'] ? 'on' : 'off', $snow['logo_hat'] ? 'on' : 'off'),
             'SiteSetting',
             null,
             $request->user(),
@@ -42,7 +43,7 @@ class AdminSnowEffectController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => $snow['enabled'] ? 'Snow is now falling on the storefront' : 'Snow effect switched off',
+            'message' => sprintf('Saved: snow is %s and the logo hat is %s', $snow['enabled'] ? 'on' : 'off', $snow['logo_hat'] ? 'on' : 'off'),
             'data' => $snow,
         ]);
     }

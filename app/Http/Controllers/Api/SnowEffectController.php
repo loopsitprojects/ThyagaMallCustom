@@ -10,7 +10,7 @@ use Illuminate\Http\JsonResponse;
 class SnowEffectController extends Controller
 {
     /**
-     * Whether the storefront shows falling snow. Falls back to off if the setting can't be read.
+     * Which Christmas effects the storefront shows. Falls back to all off if the setting can't be read.
      */
     public function show(SnowEffectSettings $settings): JsonResponse
     {

@@ -5,27 +5,28 @@ namespace App\Services;
 use App\Models\SiteSetting;
 
 /**
- * The storefront's Christmas snowfall, switched on and off in Admin → Snow Effect
- * and stored as JSON in site_settings.
+ * The storefront's Christmas touches, switched on and off in Admin → Christmas Effects
+ * and stored as JSON in site_settings: falling snow and a Santa hat on the header logo.
  */
 class SnowEffectSettings
 {
     public const KEY = 'snow_effect';
 
     /**
-     * @return array{enabled: bool}
+     * @return array{enabled: bool, logo_hat: bool}
      */
     public function defaults(): array
     {
         return [
             'enabled' => false,
+            'logo_hat' => false,
         ];
     }
 
     /**
      * Saved settings merged over the defaults.
      *
-     * @return array{enabled: bool}
+     * @return array{enabled: bool, logo_hat: bool}
      */
     public function get(): array
     {
@@ -36,7 +37,7 @@ class SnowEffectSettings
 
     /**
      * @param  array<string, mixed>  $changes
-     * @return array{enabled: bool}
+     * @return array{enabled: bool, logo_hat: bool}
      */
     public function update(array $changes): array
     {

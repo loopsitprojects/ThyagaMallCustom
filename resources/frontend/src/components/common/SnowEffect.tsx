@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
-import { api } from '@/services/api';
+import React, { useEffect, useRef } from 'react';
+import { useChristmasEffects } from '@/hooks/useChristmasEffects';
 
 interface Flake {
   x: number;
@@ -31,27 +31,13 @@ function makeFlake(width: number, height: number, startAbove = false): Flake {
 }
 
 /**
- * Christmas snowfall over the storefront, switched on and off in Admin → Snow Effect.
+ * Christmas snowfall over the storefront, switched on and off in Admin → Christmas Effects.
  * It never blocks clicks, pauses while the tab is hidden and stays off for visitors
  * who ask their device to reduce motion.
  */
 export default function SnowEffect() {
-  const [enabled, setEnabled] = useState(false);
+  const { enabled } = useChristmasEffects();
   const canvasRef = useRef<HTMLCanvasElement>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    api.getSnowEffect()
-      .then((res) => {
-        if (!cancelled && res.success) setEnabled(Boolean(res.data?.enabled));
-      })
-      .catch(() => {
-        // Decoration only: if the setting can't be loaded, the store simply shows no snow.
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   useEffect(() => {
     if (!enabled) return;

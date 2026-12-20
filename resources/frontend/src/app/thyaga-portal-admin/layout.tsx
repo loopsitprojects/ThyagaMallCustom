@@ -192,7 +192,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     { label: 'Hero Slides', href: '/thyaga-portal-admin/hero-slides', icon: GalleryHorizontalEnd, permission: 'hero-slides' },
     { label: 'Homepage Sections', href: '/thyaga-portal-admin/home-sections', icon: Flame, permission: 'home-sections' },
     { label: 'Onboarding Ad', href: '/thyaga-portal-admin/onboarding-ad', icon: Megaphone, permission: 'onboarding-ad' },
-    { label: 'Snow Effect', href: '/thyaga-portal-admin/snow-effect', icon: Snowflake, permission: 'snow-effect' },
+    { label: 'Christmas Effects', href: '/thyaga-portal-admin/snow-effect', icon: Snowflake, permission: 'snow-effect' },
     { label: 'Orders', href: '/thyaga-portal-admin/orders', icon: ShoppingBag, permission: 'orders' },
     { label: 'Store Pickup', href: '/thyaga-portal-admin/store-pickup', icon: MapPin, permission: 'store-pickup' },
     { label: 'Reviews', href: '/thyaga-portal-admin/reviews', icon: MessageSquareText, permission: 'reviews' },

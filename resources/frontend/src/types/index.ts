@@ -716,7 +716,10 @@ export interface OrderEmailRecipient {
 
 /** The store customers collect "Store pickup" orders from (Admin → Store Pickup). */
 export interface SnowEffect {
+  /** Falling snow over the storefront. */
   enabled: boolean;
+  /** Santa hat on the header logo. */
+  logo_hat: boolean;
 }
 
 export interface StorePickup {

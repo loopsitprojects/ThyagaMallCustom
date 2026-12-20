@@ -9,6 +9,8 @@ import { useCart } from '@/context/CartContext';
 import { useWishlist } from '@/context/WishlistContext';
 import { useAuth } from '@/context/AuthContext';
 import { getAssetUrl } from '@/utils/assets';
+import { useChristmasEffects } from '@/hooks/useChristmasEffects';
+import ChristmasHat from '@/components/common/ChristmasHat';
 
 export default function Header() {
   const router = useRouter();
@@ -16,6 +18,7 @@ export default function Header() {
   const { wishlistCount } = useWishlist();
   const { user, isAuthenticated, logout } = useAuth();
   const [searchTerm, setSearchTerm] = useState('');
+  const { logo_hat: logoHat } = useChristmasEffects();
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -29,7 +32,10 @@ export default function Header() {
     <header className="bg-white border-b border-gray-200 sticky top-0 z-40 shadow-xs">
       <div className="max-w-site mx-auto px-4 lg:px-6 py-3 flex items-center justify-between gap-4 md:gap-8">
         {/* Official Thyaga Mall Logo */}
-        <Link href="/" className="shrink-0 flex items-center group">
+        <Link href="/" className="shrink-0 flex items-center group relative">
+          {logoHat && (
+            <ChristmasHat className="absolute pointer-events-none z-10 w-[30%] -left-[7%] -top-[30%] -rotate-[18deg] drop-shadow-sm transition-transform group-hover:scale-[1.02]" />
+          )}
           <Image
             src={getAssetUrl('/logo.png')}
             alt="thyāga mall"
