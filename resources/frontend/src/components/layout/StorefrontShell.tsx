@@ -11,6 +11,7 @@ import CartDrawer from '@/components/cart/CartDrawer';
 import Toast from '@/components/common/Toast';
 import ScrollProgress from '@/components/motion/ScrollProgress';
 import OnboardingAdPopup from '@/components/common/OnboardingAd';
+import SnowEffect from '@/components/common/SnowEffect';
 
 export default function StorefrontShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -38,6 +39,7 @@ export default function StorefrontShell({ children }: { children: React.ReactNod
         <CartDrawer />
         <Toast />
         <OnboardingAdPopup />
+        <SnowEffect />
       </div>
     </>
   );

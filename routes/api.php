@@ -19,6 +19,7 @@ use App\Http\Controllers\Api\Admin\AdminProductController;
 use App\Http\Controllers\Api\Admin\AdminReportController;
 use App\Http\Controllers\Api\Admin\AdminRestockRequestController;
 use App\Http\Controllers\Api\Admin\AdminReviewController;
+use App\Http\Controllers\Api\Admin\AdminSnowEffectController;
 use App\Http\Controllers\Api\Admin\AdminStaffController;
 use App\Http\Controllers\Api\Admin\AdminStorePickupController;
 use App\Http\Controllers\Api\Admin\AdminUserController;
@@ -36,6 +37,7 @@ use App\Http\Controllers\Api\Payment\WebxpayController;
 use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\ProductReviewController;
 use App\Http\Controllers\Api\RestockRequestController;
+use App\Http\Controllers\Api\SnowEffectController;
 use App\Http\Controllers\Api\StorePickupController;
 use App\Http\Controllers\Api\ThyagaVoucherController;
 use App\Http\Controllers\Api\VoucherController;
@@ -119,6 +121,7 @@ Route::get('/home-sections/{section}', [HomeSectionController::class, 'show'])->
 Route::get('/hero-banner', [HeroSlideController::class, 'banner']);
 Route::get('/onboarding-ad', [OnboardingAdController::class, 'show']);
 Route::get('/store-pickup', [StorePickupController::class, 'show']);
+Route::get('/snow-effect', [SnowEffectController::class, 'show']);
 Route::get('/payment/bank-details', [OrderController::class, 'bankTransferDetails']);
 
 Route::post('/vouchers/apply', [VoucherController::class, 'apply'])->middleware('throttle:20,1');
@@ -269,6 +272,12 @@ Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function ()
     });
 
     // Checkout store pickup location
+    // Storefront Christmas snowfall
+    Route::middleware('admin.permission:snow-effect')->group(function () {
+        Route::get('/snow-effect', [AdminSnowEffectController::class, 'show']);
+        Route::put('/snow-effect', [AdminSnowEffectController::class, 'update']);
+    });
+
     Route::middleware('admin.permission:store-pickup')->group(function () {
         Route::get('/store-pickup', [AdminStorePickupController::class, 'show']);
         Route::put('/store-pickup', [AdminStorePickupController::class, 'update']);

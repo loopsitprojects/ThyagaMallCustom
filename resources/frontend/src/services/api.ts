@@ -26,6 +26,7 @@ import {
   OnboardingAd,
   OnboardingAdInput,
   StorePickup,
+  SnowEffect,
   CategoryInput,
   ProductReview,
   ReviewSummary,
@@ -776,6 +777,25 @@ export const api = {
     return fetcher('/admin/onboarding-ad/image', {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${token}` },
+    });
+  },
+
+  // Storefront Christmas snowfall
+  async getSnowEffect(): Promise<{ success: boolean; data: SnowEffect }> {
+    return fetcher('/snow-effect');
+  },
+
+  async getAdminSnowEffect(token: string): Promise<{ success: boolean; data: SnowEffect }> {
+    return fetcher('/admin/snow-effect', {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  },
+
+  async updateAdminSnowEffect(token: string, data: SnowEffect): Promise<{ success: boolean; message: string; data: SnowEffect }> {
+    return fetcher('/admin/snow-effect', {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify(data),
     });
   },
 

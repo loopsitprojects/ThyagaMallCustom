@@ -349,6 +349,7 @@ export type AdminPermissionKey =
   | 'hero-slides'
   | 'home-sections'
   | 'onboarding-ad'
+  | 'snow-effect'
   | 'reviews'
   | 'restock-alerts'
   | 'users'
@@ -714,6 +715,10 @@ export interface OrderEmailRecipient {
 }
 
 /** The store customers collect "Store pickup" orders from (Admin → Store Pickup). */
+export interface SnowEffect {
+  enabled: boolean;
+}
+
 export interface StorePickup {
   enabled: boolean;
   name: string;
