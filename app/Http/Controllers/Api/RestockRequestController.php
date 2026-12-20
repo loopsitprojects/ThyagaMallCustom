@@ -22,7 +22,7 @@ class RestockRequestController extends Controller
             'email' => 'required|email|max:255',
         ]);
 
-        if ($product->stock_quantity > 0) {
+        if ($product->is_in_stock) {
             return response()->json([
                 'success' => false,
                 'message' => 'Good news: this product is back in stock.',

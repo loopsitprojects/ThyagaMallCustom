@@ -27,6 +27,7 @@ class Product extends Model
         'sale_price',
         'cost_price',
         'stock_quantity',
+        'min_order_quantity',
         'low_stock_threshold',
         'rating_avg',
         'reviews_count',
@@ -41,6 +42,8 @@ class Product extends Model
         'rating_avg' => 'decimal:2',
         'is_featured' => 'boolean',
         'is_active' => 'boolean',
+        'stock_quantity' => 'integer',
+        'min_order_quantity' => 'integer',
     ];
 
     /** What the merchant charges us: never part of public API responses. */
@@ -150,11 +153,18 @@ class Product extends Model
     /** Visible in the shop and in stock. */
     public function isAvailable(): bool
     {
-        return $this->is_active && $this->stock_quantity > 0;
+        return $this->is_active && $this->is_in_stock;
     }
 
+    /** Fewest units a customer must buy in one order (1 = no minimum). */
+    public function minimumOrderQuantity(): int
+    {
+        return max(1, (int) $this->min_order_quantity);
+    }
+
+    /** In stock means enough units for the minimum purchase. */
     public function getIsInStockAttribute(): bool
     {
-        return $this->stock_quantity > 0;
+        return $this->stock_quantity >= $this->minimumOrderQuantity();
     }
 }

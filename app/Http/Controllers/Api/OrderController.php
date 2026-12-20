@@ -93,6 +93,13 @@ class OrderController extends Controller
                     ]);
                 }
 
+                $minimumQuantity = $product->minimumOrderQuantity();
+                if ($item['quantity'] < $minimumQuantity) {
+                    throw ValidationException::withMessages([
+                        'items' => ["\"{$product->name}\" must be bought in a quantity of at least {$minimumQuantity}."],
+                    ]);
+                }
+
                 if ($product->stock_quantity < $item['quantity']) {
                     throw ValidationException::withMessages([
                         'items' => ["Only {$product->stock_quantity} of \"{$product->name}\" left in stock."],

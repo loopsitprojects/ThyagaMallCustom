@@ -64,6 +64,8 @@ export interface Product {
   /** Admin product endpoints only. */
   cost_price?: number | string | null;
   stock_quantity: number;
+  /** Fewest units a customer must buy in one order; 1 means no minimum. */
+  min_order_quantity?: number;
   low_stock_threshold: number;
   rating_avg: number | string;
   reviews_count: number;

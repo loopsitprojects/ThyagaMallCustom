@@ -30,6 +30,7 @@ import { sanitizeHtml } from '@/utils/sanitizeHtml';
 import StarRating from '@/components/product/StarRating';
 import ProductReviews from '@/components/product/ProductReviews';
 import { getAssetUrl } from '@/utils/assets';
+import { isPurchasable, minimumQuantity } from '@/utils/stock';
 import BrandLoader from '@/components/common/BrandLoader';
 
 /** The last part of a path, decoded (left as it is if it isn't valid URL encoding). */
@@ -138,8 +139,13 @@ export default function ProductClient() {
   const discountAmount = regularPrice > currentPrice ? regularPrice - currentPrice : 0;
   const discountPercent = regularPrice > 0 ? Math.round((discountAmount / regularPrice) * 100) : 0;
 
+  const minimum = minimumQuantity(product);
+  const inStock = isPurchasable(product);
+  // Never below the product's minimum purchase.
+  const chosenQuantity = Math.max(quantity, minimum);
+
   const handleAddToCart = () => {
-    addToCart(product, quantity);
+    addToCart(product, chosenQuantity);
     setIsAdded(true);
     setTimeout(() => setIsAdded(false), 2000);
   };
@@ -150,7 +156,7 @@ export default function ProductClient() {
   };
 
   const handleBuyNow = () => {
-    addToCart(product, quantity);
+    addToCart(product, chosenQuantity);
     router.push('/checkout');
   };
 
@@ -179,7 +185,7 @@ export default function ProductClient() {
             src={getAssetUrl(activeImage || product.primary_image || 'https://placehold.co/600x600/f3f4f6/36135d?text=Thyaga+Mall')}
             alt={product.name}
           >
-            {product.stock_quantity <= 0 ? (
+            {!inStock ? (
               <OutOfStockBadge className="top-4 left-4 text-xs px-2.5 py-1 rounded-md" />
             ) : discountPercent > 0 && (
               <div className="absolute top-4 left-4 bg-[#dc2626] text-white font-black text-xs px-2.5 py-1 rounded-md shadow-xs flex items-center gap-1">
@@ -238,7 +244,7 @@ export default function ProductClient() {
               </button>
               <span className="text-gray-300 hidden sm:inline">|</span>
               <div className="whitespace-nowrap">
-                {product.stock_quantity > 0 ? (
+                {inStock ? (
                   <span className="text-emerald-700 font-bold flex items-center gap-1">
                     <Check className="w-3.5 h-3.5 shrink-0" />
                     In Stock ({product.stock_quantity} available)
@@ -293,35 +299,38 @@ export default function ProductClient() {
             </div>
 
             {/* Out of stock: leave an email to hear when it returns */}
-            {product.stock_quantity <= 0 && <RestockNotifyForm key={product.id} productSlug={product.slug} />}
+            {!inStock && <RestockNotifyForm key={product.id} productSlug={product.slug} />}
 
             {/* Quantity Selector */}
             <div className="flex items-center justify-between sm:justify-start gap-4 mb-4 sm:mb-6">
               <span className="text-xs font-bold text-gray-700 uppercase tracking-wider">Quantity:</span>
               <div className="flex items-center border border-gray-300 rounded-lg overflow-hidden bg-white">
                 <button
-                  onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                  className="p-2 hover:bg-gray-100 text-gray-600 transition cursor-pointer"
-                  disabled={quantity <= 1}
+                  onClick={() => setQuantity(Math.max(minimum, chosenQuantity - 1))}
+                  className="p-2 hover:bg-gray-100 text-gray-600 transition cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+                  disabled={chosenQuantity <= minimum}
                 >
                   <Minus className="w-3.5 h-3.5" />
                 </button>
-                <span className="px-4 py-1.5 text-xs font-bold text-gray-800">{quantity}</span>
+                <span className="px-4 py-1.5 text-xs font-bold text-gray-800">{chosenQuantity}</span>
                 <button
-                  onClick={() => setQuantity(quantity + 1)}
-                  className="p-2 hover:bg-gray-100 text-gray-600 transition cursor-pointer"
-                  disabled={quantity >= product.stock_quantity}
+                  onClick={() => setQuantity(chosenQuantity + 1)}
+                  className="p-2 hover:bg-gray-100 text-gray-600 transition cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+                  disabled={chosenQuantity >= product.stock_quantity}
                 >
                   <Plus className="w-3.5 h-3.5" />
                 </button>
               </div>
+              {minimum > 1 && (
+                <span className="text-[11px] font-semibold text-[#a7144c]">Minimum order: {minimum}</span>
+              )}
             </div>
 
             {/* CTA Buttons */}
             <div className="grid grid-cols-[1fr_auto] sm:flex sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3 mb-5 sm:mb-6">
               <button
                 onClick={handleAddToCart}
-                disabled={product.stock_quantity <= 0}
+                disabled={!inStock}
                 className="sm:flex-1 w-full bg-[#36135d] hover:bg-[#250b42] text-white py-3.5 px-4 rounded-xl font-bold text-xs uppercase tracking-wider transition flex items-center justify-center gap-2 shadow-md cursor-pointer disabled:opacity-50"
               >
                 {isAdded ? <Check className="w-4 h-4 text-emerald-400" /> : <ShoppingBag className="w-4 h-4" />}
@@ -330,7 +339,7 @@ export default function ProductClient() {
 
               <button
                 onClick={handleBuyNow}
-                disabled={product.stock_quantity <= 0}
+                disabled={!inStock}
                 className="col-span-2 sm:col-span-1 order-3 sm:order-2 sm:flex-1 w-full bg-[#a7144c] hover:bg-[#8c0f3f] text-white py-3.5 px-4 rounded-xl font-bold text-xs uppercase tracking-wider transition flex items-center justify-center gap-2 shadow-md cursor-pointer disabled:opacity-50"
               >
                 <Zap className="w-4 h-4" />

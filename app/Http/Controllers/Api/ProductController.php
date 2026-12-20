@@ -138,6 +138,34 @@ class ProductController extends Controller
         ]);
     }
 
+    /**
+     * Live stock for the products in a shopper's cart, so a cart saved earlier can flag what ran out.
+     * Products that are hidden or deleted come back as unavailable.
+     */
+    public function stock(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'ids' => 'required|array|max:100',
+            'ids.*' => 'integer',
+        ]);
+
+        $products = Product::whereIn('id', $validated['ids'])->get(['id', 'is_active', 'stock_quantity', 'min_order_quantity'])->keyBy('id');
+
+        return response()->json([
+            'success' => true,
+            'data' => collect($validated['ids'])->unique()->values()->map(function (int $id) use ($products) {
+                $product = $products->get($id);
+
+                return [
+                    'id' => $id,
+                    'available' => $product !== null && $product->is_active,
+                    'stock_quantity' => $product?->stock_quantity ?? 0,
+                    'min_order_quantity' => $product?->minimumOrderQuantity() ?? 1,
+                ];
+            }),
+        ]);
+    }
+
     public function featured(): JsonResponse
     {
         $featured = Product::where('is_active', true)

@@ -3,8 +3,9 @@
 import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { X, Trash2, Plus, Minus, ShoppingBag, ArrowRight, Truck, CheckCircle2, Ticket } from 'lucide-react';
-import { useCart } from '@/context/CartContext';
+import { X, Trash2, Plus, Minus, ShoppingBag, ArrowRight, Ticket, AlertCircle } from 'lucide-react';
+import { cartLineProblem, useCart } from '@/context/CartContext';
+import { minimumQuantity } from '@/utils/stock';
 import { getAssetUrl } from '@/utils/assets';
 
 export default function CartDrawer() {
@@ -17,6 +18,7 @@ export default function CartDrawer() {
     subtotal,
     voucherDiscount,
     total,
+    hasUnavailableItems,
   } = useCart();
 
   if (!isDrawerOpen) return null;
@@ -64,7 +66,10 @@ export default function CartDrawer() {
                 </button>
               </div>
             ) : (
-              items.map((item) => (
+              items.map((item) => {
+                const problem = cartLineProblem(item);
+                const minimum = minimumQuantity(item.product);
+                return (
                 <div
                   key={item.product.id}
                   className="flex gap-3 pb-4 border-b border-gray-100 last:border-b-0"
@@ -105,6 +110,14 @@ export default function CartDrawer() {
                       <div className="text-xs font-bold text-[#36135d] mt-1">
                         Rs. {item.unitPrice.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                       </div>
+                      {problem ? (
+                        <div className="mt-1 text-[11px] font-bold text-red-600 flex items-center gap-1">
+                          <AlertCircle className="w-3 h-3 shrink-0" />
+                          {problem === 'Out of stock' ? 'Out of stock: please remove it' : problem}
+                        </div>
+                      ) : minimum > 1 ? (
+                        <div className="mt-1 text-[11px] text-gray-500">Minimum {minimum} per order</div>
+                      ) : null}
                     </div>
 
                     <div className="flex items-center justify-between mt-2">
@@ -112,7 +125,8 @@ export default function CartDrawer() {
                       <div className="flex items-center border border-gray-200 rounded-md overflow-hidden">
                         <button
                           onClick={() => updateQuantity(item.product.id, item.quantity - 1)}
-                          className="p-1 hover:bg-gray-100 text-gray-600 transition cursor-pointer"
+                          disabled={item.quantity <= minimum}
+                          className="p-1 hover:bg-gray-100 text-gray-600 transition cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
                           aria-label="Decrease quantity"
                         >
                           <Minus className="w-3 h-3" />
@@ -122,7 +136,8 @@ export default function CartDrawer() {
                         </span>
                         <button
                           onClick={() => updateQuantity(item.product.id, item.quantity + 1)}
-                          className="p-1 hover:bg-gray-100 text-gray-600 transition cursor-pointer"
+                          disabled={item.quantity >= item.product.stock_quantity}
+                          className="p-1 hover:bg-gray-100 text-gray-600 transition cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
                           aria-label="Increase quantity"
                         >
                           <Plus className="w-3 h-3" />
@@ -136,7 +151,8 @@ export default function CartDrawer() {
                     </div>
                   </div>
                 </div>
-              ))
+                );
+              })
             )}
           </div>
 
@@ -166,6 +182,12 @@ export default function CartDrawer() {
                   </span>
                 </div>
               </div>
+
+              {hasUnavailableItems && (
+                <p className="text-[11px] font-semibold text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+                  Some items can&apos;t be ordered as they are. Remove or adjust the items marked in red to check out.
+                </p>
+              )}
 
               {/* Checkout CTA */}
               <div className="pt-2 space-y-2">

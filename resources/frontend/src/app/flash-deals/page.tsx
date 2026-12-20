@@ -19,6 +19,7 @@ import { useCart } from '@/context/CartContext';
 import { useFlashSale } from '@/context/FlashSaleContext';
 import { getAssetUrl } from '@/utils/assets';
 import BrandLoader from '@/components/common/BrandLoader';
+import { isPurchasable } from '@/utils/stock';
 
 export default function FlashDealsPage() {
   const { addToCart } = useCart();
@@ -201,7 +202,7 @@ export default function FlashDealsPage() {
           const soldCount = item.quantity_sold ?? Math.floor(((item.percentage_sold ?? 60) * (item.quantity_limit ?? 50)) / 100);
           const limitCount = item.quantity_limit && item.quantity_limit > 0 ? item.quantity_limit : (soldCount + 20);
           const percentSold = item.percentage_sold ?? Math.min(100, Math.round((soldCount / limitCount) * 100));
-          const isOutOfStock = product.stock_quantity <= 0;
+          const isOutOfStock = !isPurchasable(product);
 
           return (
             <div

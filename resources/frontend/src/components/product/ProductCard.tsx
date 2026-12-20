@@ -11,6 +11,7 @@ import { useCart } from '@/context/CartContext';
 import { useWishlist } from '@/context/WishlistContext';
 import TiltCard from '@/components/motion/TiltCard';
 import { getAssetUrl } from '@/utils/assets';
+import { isPurchasable } from '@/utils/stock';
 
 interface ProductCardProps {
   product: Product;
@@ -70,7 +71,7 @@ export default function ProductCard({ product, flashPrice }: ProductCardProps) {
           />
 
           {/* Out of Stock or Discount Badge */}
-          {product.stock_quantity <= 0 ? (
+          {!isPurchasable(product) ? (
             <OutOfStockBadge className="top-2.5 left-2.5 text-[10px] px-2 py-0.5 rounded-full" />
           ) : discountPercent && discountPercent > 0 && (
             <div className={`absolute top-2.5 left-2.5 text-white font-extrabold text-[11px] px-2 py-0.5 rounded-full shadow-xs ${
@@ -146,13 +147,14 @@ export default function ProductCard({ product, flashPrice }: ProductCardProps) {
               whileHover={{ scale: 1.12, rotate: -6 }}
               whileTap={{ scale: 0.82 }}
               onClick={handleAddToCart}
-              className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors cursor-pointer shadow-xs ${
+              disabled={!isPurchasable(product)}
+              className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors cursor-pointer shadow-xs disabled:opacity-40 disabled:cursor-not-allowed disabled:pointer-events-none ${
                 isAdded
                   ? 'bg-emerald-600 text-white'
                   : 'bg-purple-100 text-[#36135d] hover:bg-[#36135d] hover:text-white'
               }`}
-              title="Add to cart"
-              aria-label="Add to cart"
+              title={isPurchasable(product) ? 'Add to cart' : 'Out of stock'}
+              aria-label={isPurchasable(product) ? 'Add to cart' : 'Out of stock'}
             >
               <AnimatePresence mode="wait" initial={false}>
                 <motion.span

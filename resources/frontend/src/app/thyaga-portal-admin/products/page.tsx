@@ -105,6 +105,7 @@ export default function AdminProductsPage() {
     sale_price: '',
     cost_price: '',
     stock_quantity: '50',
+    min_order_quantity: '1',
     short_description: '',
     description: '',
   });
@@ -405,6 +406,7 @@ export default function AdminProductsPage() {
       sale_price: '',
       cost_price: '',
       stock_quantity: '50',
+      min_order_quantity: '1',
       short_description: '',
       description: '',
     });
@@ -425,6 +427,7 @@ export default function AdminProductsPage() {
       sale_price: p.sale_price ? p.sale_price.toString() : '',
       cost_price: p.cost_price != null ? p.cost_price.toString() : '',
       stock_quantity: p.stock_quantity.toString(),
+      min_order_quantity: String(p.min_order_quantity ?? 1),
       short_description: p.short_description || '',
       description: p.description || '',
     });
@@ -450,6 +453,7 @@ export default function AdminProductsPage() {
         sale_price: formData.sale_price ? parseFloat(formData.sale_price) : null,
         cost_price: formData.cost_price ? parseFloat(formData.cost_price) : null,
         stock_quantity: parseInt(formData.stock_quantity, 10),
+        min_order_quantity: Math.max(1, parseInt(formData.min_order_quantity, 10) || 1),
         short_description: formData.short_description || undefined,
         description: formData.description || undefined,
         images,
@@ -1414,6 +1418,21 @@ export default function AdminProductsPage() {
                     onChange={(e) => setFormData({ ...formData, stock_quantity: e.target.value })}
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg"
                   />
+                </div>
+
+                <div>
+                  <label htmlFor="product-min-order-quantity" className="block font-semibold text-gray-700 mb-1">Minimum Purchase Qty</label>
+                  <input
+                    id="product-min-order-quantity"
+                    type="number"
+                    min="1"
+                    max="100"
+                    step="1"
+                    value={formData.min_order_quantity}
+                    onChange={(e) => setFormData({ ...formData, min_order_quantity: e.target.value })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                  />
+                  <p className="mt-1 text-[11px] text-gray-400">Customers must buy at least this many. 1 = no minimum.</p>
                 </div>
               </div>
 

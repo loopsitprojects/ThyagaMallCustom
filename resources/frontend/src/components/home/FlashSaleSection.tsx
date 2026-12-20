@@ -9,6 +9,7 @@ import { FlashSale } from '@/types';
 import { useCart } from '@/context/CartContext';
 import { useWishlist } from '@/context/WishlistContext';
 import { getAssetUrl } from '@/utils/assets';
+import { isPurchasable } from '@/utils/stock';
 
 interface FlashSaleSectionProps {
   flashSale?: FlashSale | null;
@@ -193,7 +194,7 @@ export default function FlashSaleSection({ flashSale }: FlashSaleSectionProps) {
                 />
 
                 {/* Out of Stock or Red Discount Tag */}
-                {product.stock_quantity <= 0 ? (
+                {!isPurchasable(product) ? (
                   <OutOfStockBadge className="top-2 left-2 text-[9px] px-1.5 py-0.5 rounded" />
                 ) : discountPercent > 0 && (
                   <div className="absolute top-2 left-2 bg-[#dc2626] text-white text-[10px] font-black px-1.5 py-0.5 rounded shadow-2xs">
@@ -256,10 +257,11 @@ export default function FlashSaleSection({ flashSale }: FlashSaleSectionProps) {
                 <button
                   type="button"
                   onClick={() => addToCart(product, 1, flashPrice)}
-                  className="w-full bg-[#6d28d9] hover:bg-[#5b21b6] text-white py-1.5 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer active:scale-95"
+                  disabled={!isPurchasable(product)}
+                  className="w-full bg-[#6d28d9] hover:bg-[#5b21b6] disabled:bg-gray-200 disabled:text-gray-500 disabled:cursor-not-allowed text-white py-1.5 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer active:scale-95"
                 >
                   <ShoppingBag className="w-3.5 h-3.5" />
-                  <span>Add to Cart</span>
+                  <span>{isPurchasable(product) ? 'Add to Cart' : 'Out of Stock'}</span>
                 </button>
               </div>
             </div>

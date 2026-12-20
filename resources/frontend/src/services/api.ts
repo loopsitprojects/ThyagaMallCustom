@@ -435,6 +435,15 @@ export const api = {
     return fetcher(`/products${qs ? `?${qs}` : ''}`);
   },
 
+  /** Live stock for the products in the cart. Hidden or deleted products come back as unavailable. */
+  async getCartStock(ids: number[]): Promise<{
+    success: boolean;
+    data: { id: number; available: boolean; stock_quantity: number; min_order_quantity: number }[];
+  }> {
+    const query = ids.map((id) => `ids[]=${encodeURIComponent(id)}`).join('&');
+    return fetcher(`/products/stock?${query}`);
+  },
+
   async getFeaturedProducts(): Promise<{ success: boolean; data: Product[] }> {
     return fetcher('/products/featured');
   },

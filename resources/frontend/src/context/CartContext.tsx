@@ -3,6 +3,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { CartItem, Product } from '@/types';
 import { api } from '@/services/api';
+import { isPurchasable, minimumQuantity } from '@/utils/stock';
 
 interface AppliedVoucher {
   code: string;
@@ -29,6 +30,24 @@ interface CartContextType {
   toastMessage: string | null;
   showToast: (msg: string) => void;
   repriceItems: (flashOffers: FlashOffers) => void;
+  /** Re-reads live stock for the cart, e.g. after checkout reports something ran out. */
+  refreshStock: () => Promise<void>;
+  /** Some cart lines can't be bought as they stand (sold out, hidden, or more than is left). */
+  hasUnavailableItems: boolean;
+}
+
+/** Why a cart line can't be ordered as it stands, or null when it can. */
+export function cartLineProblem(item: CartItem): string | null {
+  if (!isPurchasable(item.product)) {
+    return 'Out of stock';
+  }
+  if (item.quantity > item.product.stock_quantity) {
+    return `Only ${item.product.stock_quantity} left`;
+  }
+  if (item.quantity < minimumQuantity(item.product)) {
+    return `Buy at least ${minimumQuantity(item.product)}`;
+  }
+  return null;
 }
 
 /** Running flash-sale offers by product id: the flash price and how many units are left at it. */
@@ -115,31 +134,38 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   };
 
   const addToCart = (product: Product, quantity = 1, flashPrice?: number) => {
-    setItems((prev) => {
-      const existing = prev.find((item) => item.product.id === product.id);
-      const unitPrice = flashPrice !== undefined
-        ? flashPrice
-        : (product.sale_price ? Number(product.sale_price) : Number(product.regular_price));
+    const shortName = product.name.length > 30 ? `${product.name.slice(0, 30)}...` : product.name;
+    if (!isPurchasable(product)) {
+      showToast(`Sorry, "${shortName}" is out of stock.`);
+      return;
+    }
 
-      if (existing) {
-        return prev.map((item) =>
-          item.product.id === product.id
-            ? { ...item, quantity: item.quantity + quantity, unitPrice }
-            : item
-        );
-      }
-      return [
-        ...prev,
-        {
-          product,
-          quantity,
-          unitPrice,
-          isFlashDeal: flashPrice !== undefined,
-        },
-      ];
-    });
+    const existing = items.find((item) => item.product.id === product.id);
+    const alreadyInCart = existing?.quantity ?? 0;
+    // At least the product's minimum, and never more than the stock left.
+    const wanted = Math.max(alreadyInCart + quantity, minimumQuantity(product));
+    const newQuantity = Math.min(wanted, product.stock_quantity);
 
-    showToast(`Added "${product.name.slice(0, 30)}..." to your cart!`);
+    if (newQuantity <= alreadyInCart) {
+      showToast(`Only ${product.stock_quantity} of "${shortName}" in stock, and they're all in your cart.`);
+      setIsDrawerOpen(true);
+      return;
+    }
+
+    const unitPrice = flashPrice !== undefined ? flashPrice : normalPrice(product);
+    setItems((prev) =>
+      existing
+        ? prev.map((item) => (item.product.id === product.id ? { ...item, product, quantity: newQuantity, unitPrice } : item))
+        : [...prev, { product, quantity: newQuantity, unitPrice, isFlashDeal: flashPrice !== undefined }]
+    );
+
+    if (newQuantity < wanted) {
+      showToast(`Only ${product.stock_quantity} of "${shortName}" in stock: your cart has all of them.`);
+    } else if (newQuantity - alreadyInCart > quantity) {
+      showToast(`"${shortName}" is sold in quantities of at least ${minimumQuantity(product)}, so ${newQuantity} were added.`);
+    } else {
+      showToast(`Added "${shortName}" to your cart!`);
+    }
     setIsDrawerOpen(true);
   };
 
@@ -168,12 +194,54 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       removeFromCart(productId);
       return;
     }
+    // Kept between the product's minimum and the stock left (when there is enough stock at all).
     setItems((prev) =>
-      prev.map((item) =>
-        item.product.id === productId ? { ...item, quantity } : item
-      )
+      prev.map((item) => {
+        if (item.product.id !== productId) return item;
+        const lowest = minimumQuantity(item.product);
+        const highest = Math.max(lowest, item.product.stock_quantity);
+        return { ...item, quantity: Math.min(Math.max(quantity, lowest), highest) };
+      })
     );
   };
+
+  // Cart lines carry a copy of each product from when it was added, so check live stock.
+  const refreshStock = useCallback(async () => {
+    const ids = items.map((item) => item.product.id);
+    if (ids.length === 0) return;
+    try {
+      const res = await api.getCartStock(ids);
+      if (!res.success) return;
+      const live = new Map(res.data.map((row) => [row.id, row]));
+      setItems((prev) => {
+        let changed = false;
+        const next = prev.map((item) => {
+          const row = live.get(item.product.id);
+          if (!row) return item;
+          const stock = row.available ? row.stock_quantity : 0;
+          if (stock === item.product.stock_quantity && row.min_order_quantity === minimumQuantity(item.product)) {
+            return item;
+          }
+          changed = true;
+          return { ...item, product: { ...item.product, stock_quantity: stock, min_order_quantity: row.min_order_quantity } };
+        });
+        return changed ? next : prev;
+      });
+    } catch {
+      // Offline or server busy: checkout still re-checks stock when the order is placed.
+    }
+  }, [items]);
+
+  const cartProductIds = items.map((item) => item.product.id).join(',');
+  useEffect(() => {
+    if (isLoaded && cartProductIds) {
+      void refreshStock();
+    }
+    // Only when the set of products changes, not on every quantity change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isLoaded, cartProductIds]);
+
+  const hasUnavailableItems = items.some((item) => cartLineProblem(item) !== null);
 
   // Stable identity: the order-success page clears the cart from an effect that depends on it.
   const clearCart = useCallback(() => {
@@ -234,6 +302,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         toastMessage,
         showToast,
         repriceItems,
+        refreshStock,
+        hasUnavailableItems,
       }}
     >
       {children}

@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
-import { useCart } from '@/context/CartContext';
+import { cartLineProblem, useCart } from '@/context/CartContext';
 import { useAuth } from '@/context/AuthContext';
 import { rememberLastOrder } from '@/utils/lastOrder';
 import { api } from '@/services/api';
@@ -72,6 +72,9 @@ export default function CheckoutPage() {
     removeVoucher,
     clearCart,
     openDrawer,
+    removeFromCart,
+    refreshStock,
+    hasUnavailableItems,
   } = useCart();
 
   const [deliveryMethod, setDeliveryMethod] = useState<DeliveryMethod>('delivery');
@@ -410,6 +413,10 @@ export default function CheckoutPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (hasUnavailableItems) {
+      setError('Some items in your order are out of stock or below their minimum quantity. Please remove or adjust them first.');
+      return;
+    }
     setIsSubmitting(true);
     setError(null);
     setPaymentError(null);
@@ -472,6 +479,8 @@ export default function CheckoutPage() {
       }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to place order. Please try again.');
+      // Stock may have changed since the cart was filled: show which items are affected.
+      void refreshStock();
     } finally {
       setIsSubmitting(false);
     }
@@ -974,10 +983,17 @@ export default function CheckoutPage() {
             </div>
           )}
 
+          {hasUnavailableItems && !error && (
+            <div className="p-3 bg-red-50 border border-red-200 text-red-700 text-xs rounded-lg flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 text-red-600" />
+              <span>Some items in your order are marked in red. Remove or adjust them to place your order.</span>
+            </div>
+          )}
+
           {/* Submit Button */}
           <button
             type="submit"
-            disabled={isSubmitting}
+            disabled={isSubmitting || hasUnavailableItems}
             className="w-full bg-[#a7144c] hover:bg-[#8c0f3f] text-white py-4 rounded-xl font-black text-sm uppercase tracking-wider shadow-lg transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
           >
             {isSubmitting ? (
@@ -1015,7 +1031,9 @@ export default function CheckoutPage() {
 
             {/* Item list */}
             <div className="space-y-3 max-h-64 overflow-y-auto pr-1 mb-4">
-              {items.map((item) => (
+              {items.map((item) => {
+                const problem = cartLineProblem(item);
+                return (
                 <div key={item.product.id} className="flex gap-3 text-xs">
                   <div className="relative w-12 h-12 bg-gray-100 rounded-md overflow-hidden shrink-0 border border-gray-200">
                     <Image
@@ -1028,12 +1046,27 @@ export default function CheckoutPage() {
                   <div className="flex-1 min-w-0">
                     <h4 className="font-semibold text-gray-800 line-clamp-1">{item.product.name}</h4>
                     <span className="text-gray-400">Qty: {item.quantity}</span>
+                    {problem && (
+                      <div className="mt-0.5 flex flex-wrap items-center gap-x-2 font-bold text-red-600">
+                        <span>{problem}</span>
+                        {problem === 'Out of stock' ? (
+                          <button type="button" onClick={() => removeFromCart(item.product.id)} className="underline cursor-pointer">
+                            Remove
+                          </button>
+                        ) : (
+                          <button type="button" onClick={openDrawer} className="underline cursor-pointer">
+                            Change quantity
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
                   <span className="font-bold text-gray-800">
                     Rs. {(item.unitPrice * item.quantity).toLocaleString()}
                   </span>
                 </div>
-              ))}
+                );
+              })}
             </div>
 
             {/* Interactive Thyāga Gift Voucher Redemption Section */}

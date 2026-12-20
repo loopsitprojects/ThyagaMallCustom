@@ -18,6 +18,7 @@ import { useCart } from '@/context/CartContext';
 import { useFlashSale } from '@/context/FlashSaleContext';
 import { Product } from '@/types';
 import { getAssetUrl } from '@/utils/assets';
+import { isPurchasable } from '@/utils/stock';
 
 export default function WishlistPage() {
   const { items, wishlistCount, removeFromWishlist, clearWishlist } = useWishlist();
@@ -38,7 +39,7 @@ export default function WishlistPage() {
   const handleAddAllToCart = () => {
     setIsAddingAll(true);
     items.forEach((p) => {
-      if (p.stock_quantity > 0) {
+      if (isPurchasable(p)) {
         addToCart(p, 1);
       }
     });
@@ -131,7 +132,7 @@ export default function WishlistPage() {
             const currentPrice = product.sale_price ? Number(product.sale_price) : regularPrice;
             const discountPercent = product.discount_percentage;
             const isAdded = addedIds[product.id];
-            const inStock = product.stock_quantity > 0;
+            const inStock = isPurchasable(product);
 
             const imageUrl = getAssetUrl(product.primary_image || 'https://placehold.co/400x400/f3f4f6/36135d?text=Thyaga+Mall');
 
