@@ -32,6 +32,10 @@ import {
 import { ThyagaVoucherDetails, ThyagaRedemption, StorePickup } from '@/types';
 import {
   COLOMBO_1_TO_15_ZONES,
+  COLOMBO_SHIPPING_FEE,
+  FREE_SHIPPING_THRESHOLD,
+  OUTSTATION_SHIPPING_FEE,
+  calculateShippingFee,
   type DeliveryMethod,
 } from '@/utils/shipping';
 import Spinner from '@/components/common/Spinner';
@@ -133,6 +137,15 @@ export default function CheckoutPage() {
     notes: '',
   });
 
+  // Delivery fee: Colombo 1–15 is Rs. 400 (free from Rs. 2,999), elsewhere Rs. 500, pickup is free.
+  const homeDeliveryFee = calculateShippingFee({
+    subtotal,
+    deliveryMethod: 'delivery',
+    shippingCity: formData.shipping_city,
+    shippingPostalCode: formData.shipping_postal_code,
+  });
+  const orderShippingFee = isPickup ? 0 : homeDeliveryFee;
+
   useEffect(() => {
     if (user) {
       setFormData((prev) => ({
@@ -192,11 +205,11 @@ export default function CheckoutPage() {
   // Calculated effective discount and order total
   // Capped at the order value, as the server does, e.g. when switching to pickup after a voucher hold.
   const effectiveDiscount = Math.min(
-    subtotal,
+    subtotal + orderShippingFee,
     thyagaRedemption ? thyagaRedemption.amount : (appliedVoucher ? voucherDiscount : 0)
   );
 
-  const effectiveTotal = Math.max(0, subtotal - effectiveDiscount);
+  const effectiveTotal = Math.max(0, (subtotal - effectiveDiscount) + orderShippingFee);
 
   // Pay at Store is only offered for pickup: switching to home delivery goes back to card.
   useEffect(() => {
@@ -274,7 +287,7 @@ export default function CheckoutPage() {
       const res = await api.getThyagaVoucherDetails(code);
       if (res.success && res.data) {
         setThyagaDetails(res.data);
-        const maxRedeemable = Math.min(res.data.amount, subtotal);
+        const maxRedeemable = Math.min(res.data.amount, subtotal + orderShippingFee);
         setRedeemAmountInput(maxRedeemable);
         setVoucherStep('details');
       } else {
@@ -312,7 +325,7 @@ export default function CheckoutPage() {
       return;
     }
 
-    const maxRedeemable = Math.min(thyagaDetails.amount, subtotal);
+    const maxRedeemable = Math.min(thyagaDetails.amount, subtotal + orderShippingFee);
     if (amountNum > maxRedeemable) {
       setVoucherError(`Amount cannot exceed Rs. ${maxRedeemable.toLocaleString('en-US', { minimumFractionDigits: 2 })}`);
       return;
@@ -604,7 +617,10 @@ export default function CheckoutPage() {
                     value: 'delivery',
                     icon: Truck,
                     title: 'Home Delivery',
-                    detail: 'Islandwide courier to your door',
+                    detail:
+                      homeDeliveryFee === 0
+                        ? 'Free delivery (Colombo 1–15)'
+                        : `Islandwide courier · Rs. ${homeDeliveryFee.toLocaleString()}`,
                   },
                   {
                     value: 'pickup',
@@ -679,7 +695,9 @@ export default function CheckoutPage() {
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
                   <label className="block text-xs font-semibold text-gray-700">Delivery Area *</label>
-                  <span className="text-[11px] font-semibold text-emerald-700">Free islandwide delivery</span>
+                  <span className="text-[11px] font-semibold text-emerald-700">
+                    Rs. {COLOMBO_SHIPPING_FEE} Colombo 1–15 · Rs. {OUTSTATION_SHIPPING_FEE} elsewhere
+                  </span>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <button
@@ -783,6 +801,12 @@ export default function CheckoutPage() {
                   />
                 </div>
               </div>
+
+              {homeDeliveryFee === OUTSTATION_SHIPPING_FEE && subtotal >= FREE_SHIPPING_THRESHOLD && (
+                <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                  Free delivery on orders over Rs. 2,999 applies only within <strong>Colombo 1–15</strong>. Delivery to other areas is <strong>Rs. {OUTSTATION_SHIPPING_FEE}</strong>.
+                </p>
+              )}
             </div>
             </>
             )}
@@ -902,17 +926,17 @@ export default function CheckoutPage() {
                       <input
                         type="number"
                         min="1"
-                        max={Math.min(thyagaDetails.amount, subtotal)}
+                        max={Math.min(thyagaDetails.amount, subtotal + orderShippingFee)}
                         value={redeemAmountInput}
                         onChange={(e) => setRedeemAmountInput(e.target.value)}
                         className="w-full px-3 py-1.5 text-xs bg-white border border-gray-300 rounded-lg font-bold text-gray-900 focus:outline-hidden focus:border-[#36135d]"
                       />
                       <button
                         type="button"
-                        onClick={() => setRedeemAmountInput(Math.min(thyagaDetails.amount, subtotal))}
+                        onClick={() => setRedeemAmountInput(Math.min(thyagaDetails.amount, subtotal + orderShippingFee))}
                         className="text-[10px] font-bold text-[#36135d] hover:underline whitespace-nowrap px-1"
                       >
-                        Max (Rs. {Math.min(thyagaDetails.amount, subtotal).toLocaleString()})
+                        Max (Rs. {Math.min(thyagaDetails.amount, subtotal + orderShippingFee).toLocaleString()})
                       </button>
                     </div>
                   </div>
@@ -1340,6 +1364,17 @@ export default function CheckoutPage() {
                   <span>- Rs. {effectiveDiscount.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
                 </div>
               )}
+
+              <div className="flex justify-between">
+                <span>{isPickup ? 'Store Pickup' : 'Delivery Fee'}</span>
+                {orderShippingFee === 0 ? (
+                  <span className="font-bold text-emerald-600 uppercase">{isPickup ? 'FREE' : 'FREE DELIVERY'}</span>
+                ) : (
+                  <span className="font-semibold text-gray-900">
+                    Rs. {orderShippingFee.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                  </span>
+                )}
+              </div>
 
               <div className="flex justify-between text-base font-black text-gray-900 pt-3 border-t border-gray-200">
                 <span>Total Amount</span>

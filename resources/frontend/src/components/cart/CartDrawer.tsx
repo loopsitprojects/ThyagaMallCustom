@@ -3,7 +3,8 @@
 import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { X, Trash2, Plus, Minus, ShoppingBag, ArrowRight, Ticket, AlertCircle } from 'lucide-react';
+import { X, Trash2, Plus, Minus, ShoppingBag, ArrowRight, Ticket, AlertCircle, Truck, CheckCircle2 } from 'lucide-react';
+import { COLOMBO_SHIPPING_FEE, OUTSTATION_SHIPPING_FEE } from '@/utils/shipping';
 import { cartLineProblem, useCart } from '@/context/CartContext';
 import { minimumQuantity } from '@/utils/stock';
 import { getAssetUrl } from '@/utils/assets';
@@ -16,12 +17,16 @@ export default function CartDrawer() {
     updateQuantity,
     removeFromCart,
     subtotal,
+    freeShippingThreshold,
+    freeShippingRemaining,
     voucherDiscount,
     total,
     hasUnavailableItems,
   } = useCart();
 
   if (!isDrawerOpen) return null;
+
+  const progressPercent = Math.min(100, Math.round((subtotal / freeShippingThreshold) * 100));
 
   return (
     <div className="fixed inset-0 z-50 overflow-hidden">
@@ -45,6 +50,29 @@ export default function CartDrawer() {
             >
               <X className="w-5 h-5" />
             </button>
+          </div>
+
+          {/* Free Shipping Progress Indicator */}
+          <div className="bg-purple-50 p-3 border-b border-purple-100">
+            <div className="flex items-center gap-2 text-xs font-semibold text-[#36135d] mb-1.5">
+              <Truck className="w-4 h-4 text-[#a7144c]" />
+              {freeShippingRemaining > 0 ? (
+                <span>
+                  Add <strong className="text-[#a7144c]">Rs. {freeShippingRemaining.toLocaleString()}</strong> more for <strong>FREE delivery (Colombo 1–15)!</strong>
+                </span>
+              ) : (
+                <span className="text-emerald-700 font-bold flex items-center gap-1">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                  Unlocked FREE delivery in Colombo 1–15!
+                </span>
+              )}
+            </div>
+            <div className="w-full bg-gray-200 rounded-full h-2 overflow-hidden">
+              <div
+                className="bg-linear-to-r from-[#36135d] to-[#a7144c] h-2 transition-all duration-500 rounded-full"
+                style={{ width: `${progressPercent}%` }}
+              />
+            </div>
           </div>
 
           {/* Cart Item List */}
@@ -175,8 +203,20 @@ export default function CartDrawer() {
                   </div>
                 )}
 
+                <div className="flex justify-between gap-3">
+                  <span>Delivery</span>
+                  <span className="text-right text-gray-700">
+                    {freeShippingRemaining === 0 ? (
+                      <span className="font-bold text-emerald-600">Free in Colombo 1–15</span>
+                    ) : (
+                      <>Rs. {COLOMBO_SHIPPING_FEE} in Colombo 1–15</>
+                    )}
+                    <span className="block text-[11px] text-gray-500">Rs. {OUTSTATION_SHIPPING_FEE} elsewhere · added at checkout</span>
+                  </span>
+                </div>
+
                 <div className="flex justify-between text-sm font-bold text-gray-900 pt-2 border-t border-gray-200">
-                  <span>Estimated Total</span>
+                  <span>Total before delivery</span>
                   <span className="text-base text-[#36135d]">
                     Rs. {total.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                   </span>

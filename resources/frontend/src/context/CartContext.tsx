@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { FREE_SHIPPING_THRESHOLD } from '@/utils/shipping';
 import { CartItem, Product } from '@/types';
 import { api } from '@/services/api';
 import { isPurchasable, minimumQuantity } from '@/utils/stock';
@@ -19,6 +20,8 @@ interface CartContextType {
   clearCart: () => void;
   cartCount: number;
   subtotal: number;
+  freeShippingThreshold: number;
+  freeShippingRemaining: number;
   appliedVoucher: AppliedVoucher | null;
   voucherDiscount: number;
   total: number;
@@ -254,7 +257,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const cartCount = items.reduce((acc, item) => acc + item.quantity, 0);
   const subtotal = items.reduce((acc, item) => acc + item.unitPrice * item.quantity, 0);
 
+  const freeShippingRemaining = Math.max(0, FREE_SHIPPING_THRESHOLD - subtotal);
+
   const voucherDiscount = appliedVoucher ? appliedVoucher.discount : 0;
+  // Delivery depends on the address, so it is added at checkout.
   const total = Math.max(0, subtotal - voucherDiscount);
 
   const applyVoucherCode = async (code: string): Promise<{ success: boolean; message: string }> => {
@@ -291,6 +297,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         clearCart,
         cartCount,
         subtotal,
+        freeShippingThreshold: FREE_SHIPPING_THRESHOLD,
+        freeShippingRemaining,
         appliedVoucher,
         voucherDiscount,
         total,
