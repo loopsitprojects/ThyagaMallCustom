@@ -157,15 +157,25 @@ class ProductController extends Controller
         $phrase = trim(preg_replace('/\s+/', ' ', str_replace(['%', '_', '\\'], ' ', $validated['q'])));
         $words = array_slice(array_values(array_filter(explode(' ', $phrase), fn (string $word) => $word !== '')), 0, 6);
 
-        if (mb_strlen($phrase) < 2 || $words === []) {
+        if ($words === []) {
             return response()->json(['success' => true, 'data' => ['products' => [], 'categories' => [], 'brands' => []]]);
         }
 
+        // A single letter is inside almost every name, so it only matches the start of a word.
+        $isSingleLetter = mb_strlen($phrase) === 1;
+        $matchName = function ($query, string $column, string $text) use ($isSingleLetter) {
+            if ($isSingleLetter) {
+                $query->where(fn ($q) => $q->where($column, 'like', "{$text}%")->orWhere($column, 'like', "% {$text}%"));
+            } else {
+                $query->where($column, 'like', "%{$text}%");
+            }
+        };
+
         $products = Product::where('is_active', true)
-            ->where(function ($query) use ($words, $phrase) {
-                $query->where(function ($nameQuery) use ($words) {
+            ->where(function ($query) use ($words, $phrase, $matchName) {
+                $query->where(function ($nameQuery) use ($words, $matchName) {
                     foreach ($words as $word) {
-                        $nameQuery->where('name', 'like', "%{$word}%");
+                        $matchName($nameQuery, 'name', $word);
                     }
                 })->orWhere('sku', 'like', "{$phrase}%");
             })
@@ -187,14 +197,14 @@ class ProductController extends Controller
             ]);
 
         $categories = Category::where('is_active', true)
-            ->where('name', 'like', "%{$phrase}%")
+            ->where(fn ($query) => $matchName($query, 'name', $phrase))
             ->orderByRaw('CASE WHEN name LIKE ? THEN 0 ELSE 1 END', ["{$phrase}%"])
             ->orderBy('name')
             ->take(4)
             ->get(['name', 'slug']);
 
         $brands = Brand::active()
-            ->where('name', 'like', "%{$phrase}%")
+            ->where(fn ($query) => $matchName($query, 'name', $phrase))
             ->orderByRaw('CASE WHEN name LIKE ? THEN 0 ELSE 1 END', ["{$phrase}%"])
             ->orderBy('name')
             ->take(3)

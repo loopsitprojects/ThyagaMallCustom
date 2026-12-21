@@ -86,11 +86,23 @@ class ProductSearchSuggestTest extends TestCase
             ->assertJsonPath('data.brands', [['name' => 'KitchenAid', 'slug' => 'kitchenaid']]);
     }
 
-    public function test_short_queries_and_wildcards_return_nothing(): void
+    public function test_a_single_letter_suggests_names_with_a_word_starting_with_it(): void
+    {
+        $this->product('Rice Cooker');
+        $this->product('Stainless Rice Bowl');
+        $this->product('Beauty Cream');
+        Category::create(['name' => 'Rice & Grains', 'slug' => 'rice-grains', 'is_active' => true]);
+        Category::create(['name' => 'Beverages', 'slug' => 'beverages', 'is_active' => true]);
+
+        $this->assertSame(['Rice Cooker', 'Stainless Rice Bowl'], $this->suggestedNames('r'));
+        $this->getJson('/api/products/suggest?q=r')
+            ->assertJsonPath('data.categories', [['name' => 'Rice & Grains', 'slug' => 'rice-grains']]);
+    }
+
+    public function test_wildcards_alone_return_nothing(): void
     {
         $this->product('Rice Cooker');
 
-        $this->assertSame([], $this->suggestedNames('r'));
         $this->assertSame([], $this->suggestedNames('%%'));
         $this->assertSame([], $this->suggestedNames('_'));
         $this->getJson('/api/products/suggest')->assertUnprocessable()->assertJsonValidationErrors('q');

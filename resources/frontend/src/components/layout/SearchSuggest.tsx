@@ -11,7 +11,7 @@ import Spinner from '@/components/common/Spinner';
 
 const RECENT_KEY = 'thyaga_recent_searches';
 const MAX_RECENT = 6;
-const MIN_QUERY = 2;
+const MIN_QUERY = 1;
 const DEBOUNCE_MS = 200;
 
 type Option = { key: string; href: string; search?: string };
