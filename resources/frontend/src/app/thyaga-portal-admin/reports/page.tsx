@@ -23,6 +23,8 @@ import {
   Send,
   PieChart,
   Truck,
+  CreditCard,
+  Wallet,
 } from 'lucide-react';
 import { api } from '@/services/api';
 import {
@@ -40,7 +42,9 @@ type ReportType =
   | 'inventory'
   | 'product-sales'
   | 'vouchers'
-  | 'customers';
+  | 'customers'
+  | 'card-orders'
+  | 'pay-at-store';
 
 interface ReportCardConfig {
   type: ReportType;
@@ -97,6 +101,24 @@ const REPORT_CARDS: ReportCardConfig[] = [
     icon: Ticket,
     accentBg: 'bg-pink-50',
     accentText: 'text-[#a7144c]',
+  },
+  {
+    type: 'card-orders',
+    title: 'Card Payment Orders',
+    description: 'Orders paid (or attempted) by credit/debit card through WebXpay. Use the payment status filter to see only paid orders.',
+    columnsHint: 'Order #, Date, Customer, Items, Payment Status, Discount, Total',
+    icon: CreditCard,
+    accentBg: 'bg-indigo-50',
+    accentText: 'text-indigo-700',
+  },
+  {
+    type: 'pay-at-store',
+    title: 'Pay at Store Orders',
+    description: 'Store pickup orders the customer pays for when collecting, including any part covered by a Thyāga voucher.',
+    columnsHint: 'Order #, Date, Customer, Items, Payment Status, Discount, Total',
+    icon: Wallet,
+    accentBg: 'bg-orange-50',
+    accentText: 'text-orange-700',
   },
   {
     type: 'customers',

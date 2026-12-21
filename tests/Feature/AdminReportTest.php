@@ -154,7 +154,7 @@ class AdminReportTest extends TestCase
         $this->seedStoreData();
         $token = $this->adminToken('super_admin');
 
-        foreach (['orders', 'merchant-sales', 'inventory', 'product-sales', 'vouchers', 'customers'] as $type) {
+        foreach (['orders', 'merchant-sales', 'inventory', 'product-sales', 'vouchers', 'customers', 'card-orders', 'pay-at-store'] as $type) {
             $response = $this->withToken($token)->get("/api/admin/reports/download/{$type}");
             $response->assertOk();
             $this->assertStringContainsString('text/csv', (string) $response->headers->get('Content-Type'));
@@ -165,5 +165,54 @@ class AdminReportTest extends TestCase
         $this->assertStringContainsString("'=HYPERLINK", $ordersCsv);
 
         $this->withToken($token)->getJson('/api/admin/reports/download/unknown')->assertNotFound();
+    }
+
+    public function test_card_and_pay_at_store_reports_list_only_their_own_orders(): void
+    {
+        $token = $this->adminToken('super_admin');
+
+        foreach ([
+            ['RPT-CARD', 'card', 'delivery'],
+            ['RPT-WEBXPAY', 'webxpay', 'delivery'],
+            ['RPT-STORE', 'cod', 'pickup'],
+            ['RPT-STORE-VOUCHER', 'voucher_cod', 'pickup'],
+            ['RPT-HOME-COD', 'cod', 'delivery'],
+            ['RPT-VOUCHER', 'voucher', 'delivery'],
+        ] as [$number, $paymentMethod, $deliveryMethod]) {
+            Order::create([
+                'order_number' => $number,
+                'customer_name' => 'Amaya Silva',
+                'customer_email' => 'amaya@example.com',
+                'customer_phone' => '0779998888',
+                'shipping_address' => '10 Galle Road',
+                'shipping_city' => 'Colombo',
+                'delivery_method' => $deliveryMethod,
+                'subtotal' => 5000,
+                'discount' => 0,
+                'shipping_fee' => 0,
+                'total' => 5000,
+                'payment_method' => $paymentMethod,
+                'payment_status' => 'pending',
+                'order_status' => 'pending',
+            ]);
+        }
+
+        $cardCsv = $this->withToken($token)->get('/api/admin/reports/download/card-orders')->streamedContent();
+        $storeCsv = $this->withToken($token)->get('/api/admin/reports/download/pay-at-store')->streamedContent();
+
+        $this->assertSame(['RPT-CARD', 'RPT-WEBXPAY'], $this->orderNumbersIn($cardCsv));
+        $this->assertSame(['RPT-STORE', 'RPT-STORE-VOUCHER'], $this->orderNumbersIn($storeCsv));
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function orderNumbersIn(string $csv): array
+    {
+        $rows = array_map('str_getcsv', array_filter(explode("\n", trim($csv))));
+        $numbers = array_map(fn (array $row) => $row[0], array_slice($rows, 1));
+        sort($numbers);
+
+        return $numbers;
     }
 }

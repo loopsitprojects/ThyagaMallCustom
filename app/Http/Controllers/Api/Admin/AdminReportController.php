@@ -28,6 +28,8 @@ class AdminReportController extends Controller
         'product-sales',
         'vouchers',
         'customers',
+        'card-orders',
+        'pay-at-store',
     ];
 
     /**
@@ -391,6 +393,10 @@ class AdminReportController extends Controller
             'product-sales' => $this->productSalesCsvCallback($request),
             'vouchers' => $this->vouchersCsvCallback($request),
             'customers' => $this->customersCsvCallback($request),
+            'card-orders' => $this->ordersCsvCallback($request, fn (Builder $query) => $query->whereIn('payment_method', ['card', 'webxpay'])),
+            'pay-at-store' => $this->ordersCsvCallback($request, fn (Builder $query) => $query
+                ->where('delivery_method', 'pickup')
+                ->whereIn('payment_method', ['cod', 'voucher_cod'])),
         };
 
         return response()->streamDownload($callback, $filename, $headers);
@@ -605,9 +611,13 @@ class AdminReportController extends Controller
         return $rows;
     }
 
-    private function ordersCsvCallback(Request $request): callable
+    /**
+     * @param  (callable(Builder<Order>): mixed)|null  $scope  Narrows the orders, e.g. to card payments only.
+     */
+    private function ordersCsvCallback(Request $request, ?callable $scope = null): callable
     {
         $orders = $this->filteredOrdersQuery($request)
+            ->when($scope !== null, fn (Builder $query) => $scope($query))
             ->with(['items'])
             ->latest()
             ->get();

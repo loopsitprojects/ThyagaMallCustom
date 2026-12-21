@@ -1739,7 +1739,7 @@ export const api = {
 
   async downloadAdminReportCsv(
     token: string,
-    type: 'orders' | 'merchant-sales' | 'inventory' | 'product-sales' | 'vouchers' | 'customers',
+    type: 'orders' | 'merchant-sales' | 'inventory' | 'product-sales' | 'vouchers' | 'customers' | 'card-orders' | 'pay-at-store',
     params: {
       start_date?: string;
       end_date?: string;
