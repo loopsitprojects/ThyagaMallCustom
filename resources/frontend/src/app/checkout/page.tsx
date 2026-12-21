@@ -198,6 +198,13 @@ export default function CheckoutPage() {
 
   const effectiveTotal = Math.max(0, subtotal - effectiveDiscount);
 
+  // Pay at Store is only offered for pickup: switching to home delivery goes back to card.
+  useEffect(() => {
+    if (!SHOW_CASH_ON_DELIVERY && !isPickup && formData.payment_method === 'cod') {
+      setFormData((prev) => ({ ...prev, payment_method: 'card' }));
+    }
+  }, [isPickup, formData.payment_method]);
+
   // Auto-switch payment method if voucher covers 100% of order
   useEffect(() => {
     if (effectiveTotal === 0 && (thyagaRedemption || appliedVoucher)) {
@@ -254,8 +261,8 @@ export default function CheckoutPage() {
   }
 
   // 1. Check voucher code via Thyāga API (with fallback to store promos)
-  const handleCheckVoucher = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleCheckVoucher = async (e?: React.SyntheticEvent) => {
+    e?.preventDefault();
     const code = voucherCodeInput.trim().toUpperCase();
     if (!code) return;
 
@@ -803,6 +810,255 @@ export default function CheckoutPage() {
               </h2>
             </div>
 
+            {/* Interactive Thyāga Gift Voucher Redemption Section */}
+            {/* Enter in these fields must not submit the checkout form around them. */}
+            <div
+              id="thyaga-voucher"
+              className="p-4 rounded-xl border border-gray-200 bg-gray-50/60 space-y-3 scroll-mt-24"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && e.target instanceof HTMLInputElement) e.preventDefault();
+              }}
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-gray-800 flex items-center gap-1.5">
+                  <Ticket className="w-4 h-4 text-[#a7144c]" />
+                  <span>Thyāga Gift Voucher</span>
+                </span>
+                <span className="text-[10px] bg-purple-100 text-[#36135d] font-bold px-2 py-0.5 rounded-full uppercase">
+                  Official GYF
+                </span>
+              </div>
+
+              {/* Step: Already Applied */}
+              {voucherStep === 'applied' && thyagaRedemption ? (
+                <div className="p-3.5 bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-300 rounded-xl space-y-2 shadow-xs">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <div className="w-7 h-7 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                        <Check className="w-4 h-4 stroke-[3]" />
+                      </div>
+                      <div>
+                        <div className="text-xs font-bold text-emerald-950 flex items-center gap-1.5">
+                          <span>Thyāga Voucher Applied</span>
+                          <span className="text-[10px] font-mono text-emerald-700 bg-emerald-100/80 px-1.5 py-0.2 rounded">
+                            {thyagaRedemption.voucherCode}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-emerald-800">
+                          Owner: <strong>{thyagaRedemption.ownerName}</strong>
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleCancelThyagaVoucher}
+                      className="text-[11px] text-red-600 font-bold hover:underline shrink-0"
+                    >
+                      Release
+                    </button>
+                  </div>
+                  <div className="flex items-center justify-between text-xs pt-1 border-t border-emerald-200/60 font-semibold text-emerald-900">
+                    <span>Deducted from Total:</span>
+                    <span>- Rs. {thyagaRedemption.amount.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
+                  </div>
+                </div>
+              ) : appliedVoucher ? (
+                <div className="flex items-center justify-between p-2.5 bg-emerald-50 border border-emerald-200 rounded-lg text-xs">
+                  <div className="flex items-center gap-1.5 text-emerald-800 font-semibold">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                    <span>{appliedVoucher.code} (-Rs. {voucherDiscount.toLocaleString()})</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={removeVoucher}
+                    className="text-red-600 font-bold hover:underline"
+                  >
+                    Remove
+                  </button>
+                </div>
+              ) : voucherStep === 'details' && thyagaDetails ? (
+                /* Step 2: Voucher Details & Amount Selection */
+                <div className="p-3.5 bg-purple-50/70 border border-purple-200 rounded-xl space-y-3">
+                  <div className="flex items-start justify-between gap-2 border-b border-purple-100 pb-2">
+                    <div>
+                      <div className="text-xs font-bold text-[#36135d]">{thyagaDetails.ownerName}</div>
+                      <div className="text-[11px] text-gray-500">
+                        Phone: <strong className="text-gray-700">{thyagaDetails.maskedPhone}</strong>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <div className="text-[10px] text-gray-400 uppercase font-semibold">Voucher Balance</div>
+                      <div className="text-xs font-black text-emerald-700">
+                        Rs. {thyagaDetails.amount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-gray-700 mb-1">
+                      Amount to Redeem (LKR):
+                    </label>
+                    <div className="flex gap-2 items-center">
+                      <input
+                        type="number"
+                        min="1"
+                        max={Math.min(thyagaDetails.amount, subtotal)}
+                        value={redeemAmountInput}
+                        onChange={(e) => setRedeemAmountInput(e.target.value)}
+                        className="w-full px-3 py-1.5 text-xs bg-white border border-gray-300 rounded-lg font-bold text-gray-900 focus:outline-hidden focus:border-[#36135d]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setRedeemAmountInput(Math.min(thyagaDetails.amount, subtotal))}
+                        className="text-[10px] font-bold text-[#36135d] hover:underline whitespace-nowrap px-1"
+                      >
+                        Max (Rs. {Math.min(thyagaDetails.amount, subtotal).toLocaleString()})
+                      </button>
+                    </div>
+                  </div>
+
+                  {voucherError && (
+                    <p className="text-[11px] text-red-600 font-medium">{voucherError}</p>
+                  )}
+
+                  <div className="flex gap-2 pt-1">
+                    <button
+                      type="button"
+                      disabled={isVoucherBusy}
+                      onClick={handleInitiateRedemption}
+                      className="flex-1 bg-[#36135d] hover:bg-[#a7144c] text-white py-2 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                    >
+                      {isVoucherBusy ? (
+                        <>
+                          <Spinner className="w-3.5 h-3.5" />
+                          <span>Sending OTP...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Smartphone className="w-3.5 h-3.5" />
+                          <span>Send SMS OTP</span>
+                        </>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setVoucherStep('idle');
+                        setThyagaDetails(null);
+                        setVoucherError(null);
+                      }}
+                      className="px-3 py-2 text-xs font-semibold text-gray-500 hover:text-gray-800"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              ) : voucherStep === 'otp' && thyagaRedemption ? (
+                /* Step 3: SMS OTP Verification Form */
+                <div className="p-3.5 bg-amber-50/70 border border-amber-300 rounded-xl space-y-3">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-amber-950">
+                      <KeyRound className="w-4 h-4 text-amber-600" />
+                      <span>Enter 6-Digit SMS OTP</span>
+                    </div>
+                    <p className="text-[11px] text-amber-800 leading-tight">
+                      A verification SMS has been sent to <strong>{thyagaRedemption.maskedPhone}</strong> to confirm redeeming Rs. {thyagaRedemption.amount.toLocaleString()}.
+                    </p>
+                  </div>
+
+                  <div>
+                    <input
+                      type="text"
+                      maxLength={6}
+                      autoFocus
+                      placeholder="• • • • • •"
+                      value={otpValue}
+                      onChange={(e) => setOtpValue(e.target.value.replace(/\D/g, ''))}
+                      className="w-full text-center tracking-[0.5em] font-mono text-lg font-bold py-2 bg-white border border-amber-300 rounded-lg text-gray-900 focus:outline-hidden focus:border-purple-600"
+                    />
+                  </div>
+
+                  {voucherError && (
+                    <p className="text-[11px] text-red-600 font-medium">{voucherError}</p>
+                  )}
+
+                  <div className="flex gap-2 pt-1">
+                    <button
+                      type="button"
+                      disabled={isVoucherBusy || otpValue.length < 4}
+                      onClick={handleVerifyOtp}
+                      className="flex-1 bg-[#36135d] hover:bg-emerald-700 text-white py-2 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                    >
+                      {isVoucherBusy ? (
+                        <>
+                          <Spinner className="w-3.5 h-3.5" />
+                          <span>Verifying...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Check className="w-3.5 h-3.5" />
+                          <span>Verify & Deduct</span>
+                        </>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isVoucherBusy || resendCooldown > 0}
+                      onClick={handleResendOtp}
+                      className="px-2.5 py-2 text-[11px] font-semibold text-purple-900 hover:underline disabled:text-gray-400 whitespace-nowrap"
+                    >
+                      {resendCooldown > 0 ? `Resend (${resendCooldown}s)` : 'Resend OTP'}
+                    </button>
+                  </div>
+
+                  <div className="text-center pt-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setVoucherStep('details')}
+                      className="text-[11px] text-gray-500 hover:text-gray-800 underline"
+                    >
+                      Change Amount
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                /* Step 1: Voucher Code Input Form */
+                <div className="space-y-1.5">
+                  <div className="flex gap-2">
+                    <input
+                      id="thyaga-voucher-code"
+                      type="text"
+                      aria-label="Thyāga gift voucher code"
+                      placeholder="e.g. TYG82947192"
+                      value={voucherCodeInput}
+                      onChange={(e) => setVoucherCodeInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') void handleCheckVoucher(e);
+                      }}
+                      className="flex-1 px-3 py-1.5 text-xs border border-gray-300 rounded-lg uppercase font-semibold focus:outline-hidden focus:border-[#36135d]"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleCheckVoucher}
+                      disabled={isVoucherBusy || !voucherCodeInput.trim()}
+                      className="bg-[#36135d] text-white px-3 py-1.5 rounded-lg text-xs font-bold transition hover:bg-[#a7144c] disabled:opacity-50 flex items-center gap-1 cursor-pointer"
+                    >
+                      {isVoucherBusy ? <Spinner className="w-3 h-3" /> : null}
+                      <span>Redeem</span>
+                    </button>
+                  </div>
+                  {voucherError && (
+                    <p className="text-[11px] font-medium text-red-600">{voucherError}</p>
+                  )}
+                  {voucherMessage && (
+                    <p className={`text-[11px] font-medium ${voucherMessage.isError ? 'text-red-600' : 'text-emerald-700'}`}>
+                      {voucherMessage.text}
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+
             <div className="space-y-3">
               {/* If voucher fully covers the total */}
               {effectiveTotal === 0 && (thyagaRedemption || appliedVoucher) ? (
@@ -817,8 +1073,8 @@ export default function CheckoutPage() {
                 </div>
               ) : (
                 <>
-                  {/* Option 1: Cash on Delivery */}
-                  {SHOW_CASH_ON_DELIVERY && (
+                  {/* Option 1: Cash on Delivery, or Pay at Store for pickup */}
+                  {(SHOW_CASH_ON_DELIVERY || isPickup) && (
                   <label
                     className={`flex items-start gap-3 p-3.5 rounded-xl border-2 transition cursor-pointer ${
                       formData.payment_method === 'cod' ? 'border-[#36135d] bg-purple-50/50' : 'border-gray-200 hover:border-gray-300'
@@ -1067,244 +1323,6 @@ export default function CheckoutPage() {
                 </div>
                 );
               })}
-            </div>
-
-            {/* Interactive Thyāga Gift Voucher Redemption Section */}
-            <div id="thyaga-voucher" className="pt-4 border-t border-gray-100 mb-4 space-y-3 scroll-mt-24">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-gray-800 flex items-center gap-1.5">
-                  <Ticket className="w-4 h-4 text-[#a7144c]" />
-                  <span>Thyāga Gift Voucher</span>
-                </span>
-                <span className="text-[10px] bg-purple-100 text-[#36135d] font-bold px-2 py-0.5 rounded-full uppercase">
-                  Official GYF
-                </span>
-              </div>
-
-              {/* Step: Already Applied */}
-              {voucherStep === 'applied' && thyagaRedemption ? (
-                <div className="p-3.5 bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-300 rounded-xl space-y-2 shadow-xs">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <div className="w-7 h-7 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0">
-                        <Check className="w-4 h-4 stroke-[3]" />
-                      </div>
-                      <div>
-                        <div className="text-xs font-bold text-emerald-950 flex items-center gap-1.5">
-                          <span>Thyāga Voucher Applied</span>
-                          <span className="text-[10px] font-mono text-emerald-700 bg-emerald-100/80 px-1.5 py-0.2 rounded">
-                            {thyagaRedemption.voucherCode}
-                          </span>
-                        </div>
-                        <div className="text-[11px] text-emerald-800">
-                          Owner: <strong>{thyagaRedemption.ownerName}</strong>
-                        </div>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={handleCancelThyagaVoucher}
-                      className="text-[11px] text-red-600 font-bold hover:underline shrink-0"
-                    >
-                      Release
-                    </button>
-                  </div>
-                  <div className="flex items-center justify-between text-xs pt-1 border-t border-emerald-200/60 font-semibold text-emerald-900">
-                    <span>Deducted from Total:</span>
-                    <span>- Rs. {thyagaRedemption.amount.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
-                  </div>
-                </div>
-              ) : appliedVoucher ? (
-                <div className="flex items-center justify-between p-2.5 bg-emerald-50 border border-emerald-200 rounded-lg text-xs">
-                  <div className="flex items-center gap-1.5 text-emerald-800 font-semibold">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                    <span>{appliedVoucher.code} (-Rs. {voucherDiscount.toLocaleString()})</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={removeVoucher}
-                    className="text-red-600 font-bold hover:underline"
-                  >
-                    Remove
-                  </button>
-                </div>
-              ) : voucherStep === 'details' && thyagaDetails ? (
-                /* Step 2: Voucher Details & Amount Selection */
-                <div className="p-3.5 bg-purple-50/70 border border-purple-200 rounded-xl space-y-3">
-                  <div className="flex items-start justify-between gap-2 border-b border-purple-100 pb-2">
-                    <div>
-                      <div className="text-xs font-bold text-[#36135d]">{thyagaDetails.ownerName}</div>
-                      <div className="text-[11px] text-gray-500">
-                        Phone: <strong className="text-gray-700">{thyagaDetails.maskedPhone}</strong>
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <div className="text-[10px] text-gray-400 uppercase font-semibold">Voucher Balance</div>
-                      <div className="text-xs font-black text-emerald-700">
-                        Rs. {thyagaDetails.amount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-semibold text-gray-700 mb-1">
-                      Amount to Redeem (LKR):
-                    </label>
-                    <div className="flex gap-2 items-center">
-                      <input
-                        type="number"
-                        min="1"
-                        max={Math.min(thyagaDetails.amount, subtotal)}
-                        value={redeemAmountInput}
-                        onChange={(e) => setRedeemAmountInput(e.target.value)}
-                        className="w-full px-3 py-1.5 text-xs bg-white border border-gray-300 rounded-lg font-bold text-gray-900 focus:outline-hidden focus:border-[#36135d]"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setRedeemAmountInput(Math.min(thyagaDetails.amount, subtotal))}
-                        className="text-[10px] font-bold text-[#36135d] hover:underline whitespace-nowrap px-1"
-                      >
-                        Max (Rs. {Math.min(thyagaDetails.amount, subtotal).toLocaleString()})
-                      </button>
-                    </div>
-                  </div>
-
-                  {voucherError && (
-                    <p className="text-[11px] text-red-600 font-medium">{voucherError}</p>
-                  )}
-
-                  <div className="flex gap-2 pt-1">
-                    <button
-                      type="button"
-                      disabled={isVoucherBusy}
-                      onClick={handleInitiateRedemption}
-                      className="flex-1 bg-[#36135d] hover:bg-[#a7144c] text-white py-2 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
-                    >
-                      {isVoucherBusy ? (
-                        <>
-                          <Spinner className="w-3.5 h-3.5" />
-                          <span>Sending OTP...</span>
-                        </>
-                      ) : (
-                        <>
-                          <Smartphone className="w-3.5 h-3.5" />
-                          <span>Send SMS OTP</span>
-                        </>
-                      )}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setVoucherStep('idle');
-                        setThyagaDetails(null);
-                        setVoucherError(null);
-                      }}
-                      className="px-3 py-2 text-xs font-semibold text-gray-500 hover:text-gray-800"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                </div>
-              ) : voucherStep === 'otp' && thyagaRedemption ? (
-                /* Step 3: SMS OTP Verification Form */
-                <div className="p-3.5 bg-amber-50/70 border border-amber-300 rounded-xl space-y-3">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-1.5 text-xs font-bold text-amber-950">
-                      <KeyRound className="w-4 h-4 text-amber-600" />
-                      <span>Enter 6-Digit SMS OTP</span>
-                    </div>
-                    <p className="text-[11px] text-amber-800 leading-tight">
-                      A verification SMS has been sent to <strong>{thyagaRedemption.maskedPhone}</strong> to confirm redeeming Rs. {thyagaRedemption.amount.toLocaleString()}.
-                    </p>
-                  </div>
-
-                  <div>
-                    <input
-                      type="text"
-                      maxLength={6}
-                      autoFocus
-                      placeholder="• • • • • •"
-                      value={otpValue}
-                      onChange={(e) => setOtpValue(e.target.value.replace(/\D/g, ''))}
-                      className="w-full text-center tracking-[0.5em] font-mono text-lg font-bold py-2 bg-white border border-amber-300 rounded-lg text-gray-900 focus:outline-hidden focus:border-purple-600"
-                    />
-                  </div>
-
-                  {voucherError && (
-                    <p className="text-[11px] text-red-600 font-medium">{voucherError}</p>
-                  )}
-
-                  <div className="flex gap-2 pt-1">
-                    <button
-                      type="button"
-                      disabled={isVoucherBusy || otpValue.length < 4}
-                      onClick={handleVerifyOtp}
-                      className="flex-1 bg-[#36135d] hover:bg-emerald-700 text-white py-2 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
-                    >
-                      {isVoucherBusy ? (
-                        <>
-                          <Spinner className="w-3.5 h-3.5" />
-                          <span>Verifying...</span>
-                        </>
-                      ) : (
-                        <>
-                          <Check className="w-3.5 h-3.5" />
-                          <span>Verify & Deduct</span>
-                        </>
-                      )}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isVoucherBusy || resendCooldown > 0}
-                      onClick={handleResendOtp}
-                      className="px-2.5 py-2 text-[11px] font-semibold text-purple-900 hover:underline disabled:text-gray-400 whitespace-nowrap"
-                    >
-                      {resendCooldown > 0 ? `Resend (${resendCooldown}s)` : 'Resend OTP'}
-                    </button>
-                  </div>
-
-                  <div className="text-center pt-0.5">
-                    <button
-                      type="button"
-                      onClick={() => setVoucherStep('details')}
-                      className="text-[11px] text-gray-500 hover:text-gray-800 underline"
-                    >
-                      Change Amount
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                /* Step 1: Voucher Code Input Form */
-                <form onSubmit={handleCheckVoucher} className="space-y-1.5">
-                  <div className="flex gap-2">
-                    <input
-                      id="thyaga-voucher-code"
-                      type="text"
-                      aria-label="Thyāga gift voucher code"
-                      placeholder="e.g. TYG82947192"
-                      value={voucherCodeInput}
-                      onChange={(e) => setVoucherCodeInput(e.target.value)}
-                      className="flex-1 px-3 py-1.5 text-xs border border-gray-300 rounded-lg uppercase font-semibold focus:outline-hidden focus:border-[#36135d]"
-                    />
-                    <button
-                      type="submit"
-                      disabled={isVoucherBusy || !voucherCodeInput.trim()}
-                      className="bg-[#36135d] text-white px-3 py-1.5 rounded-lg text-xs font-bold transition hover:bg-[#a7144c] disabled:opacity-50 flex items-center gap-1 cursor-pointer"
-                    >
-                      {isVoucherBusy ? <Spinner className="w-3 h-3" /> : null}
-                      <span>Redeem</span>
-                    </button>
-                  </div>
-                  {voucherError && (
-                    <p className="text-[11px] font-medium text-red-600">{voucherError}</p>
-                  )}
-                  {voucherMessage && (
-                    <p className={`text-[11px] font-medium ${voucherMessage.isError ? 'text-red-600' : 'text-emerald-700'}`}>
-                      {voucherMessage.text}
-                    </p>
-                  )}
-                </form>
-              )}
             </div>
 
             {/* Totals Breakdown */}

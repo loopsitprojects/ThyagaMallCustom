@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Order;
 use App\Models\Product;
+use App\Services\StorePickupSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Testing\TestResponse;
@@ -60,6 +61,28 @@ class CashOnDeliveryTest extends TestCase
 
         $this->assertDatabaseCount('orders', 0);
         $this->assertSame(10, $this->product->fresh()->stock_quantity);
+    }
+
+    public function test_store_pickup_can_still_be_paid_at_the_store(): void
+    {
+        app(StorePickupSettings::class)->update([
+            'enabled' => true, 'name' => 'Thyaga Mall Store', 'address' => '2A, Suleiman Terrace', 'city' => 'Colombo 05',
+            'phone' => null, 'opening_hours' => 'Weekdays 8.30 to 5.00', 'instructions' => 'Bring your order number.',
+        ]);
+
+        $this->postJson('/api/orders', [
+            'customer_name' => 'Kasun Perera',
+            'customer_email' => 'kasun@example.com',
+            'customer_phone' => '0771234567',
+            'delivery_method' => 'pickup',
+            'items' => [['product_id' => $this->product->id, 'quantity' => 2]],
+            'payment_method' => 'cod',
+        ])->assertCreated();
+
+        $order = Order::sole();
+        $this->assertSame('pickup', $order->delivery_method);
+        $this->assertSame('cod', $order->payment_method);
+        $this->assertSame('pending', $order->payment_status);
     }
 
     public function test_card_orders_are_still_accepted(): void

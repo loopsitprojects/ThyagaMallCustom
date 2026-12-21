@@ -58,13 +58,14 @@ class OrderController extends Controller
             $validated['notes'] = $existingNotes !== '' ? $existingNotes."\n".$refNote : $refNote;
         }
 
-        if (! config('thyaga.cash_on_delivery') && in_array($validated['payment_method'], ['cod', 'voucher_cod'], true)) {
+        $isPickup = ($validated['delivery_method'] ?? 'delivery') === 'pickup';
+
+        // Paying in cash stays available for store pickup ("Pay at Store").
+        if (! $isPickup && ! config('thyaga.cash_on_delivery') && in_array($validated['payment_method'], ['cod', 'voucher_cod'], true)) {
             throw ValidationException::withMessages([
                 'payment_method' => ['Cash on delivery is not available. Please pay by card.'],
             ]);
         }
-
-        $isPickup = ($validated['delivery_method'] ?? 'delivery') === 'pickup';
 
         if ($isPickup) {
             $pickup = app(StorePickupSettings::class)->get();
@@ -190,8 +191,8 @@ class OrderController extends Controller
 
             $total = max(0, ($subtotal - $discount) + $shippingFee);
 
-            // Without cash on delivery, a voucher-only order must be fully covered by the voucher.
-            if (! config('thyaga.cash_on_delivery') && $validated['payment_method'] === 'voucher' && $total > 0) {
+            // Without cash on delivery, a voucher-only home delivery must be fully covered by the voucher.
+            if (! $isPickup && ! config('thyaga.cash_on_delivery') && $validated['payment_method'] === 'voucher' && $total > 0) {
                 throw ValidationException::withMessages([
                     'payment_method' => ['Your voucher does not cover the full amount. Please pay the remaining balance by card.'],
                 ]);

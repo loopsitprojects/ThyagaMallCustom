@@ -52,9 +52,9 @@ return [
     | Cash on Delivery
     |--------------------------------------------------------------------------
     |
-    | Whether shoppers may pay cash on delivery (or at the store for pickup).
-    | When off, orders are paid by card unless a Thyāga voucher covers the
-    | whole amount.
+    | Whether shoppers may pay cash on delivery for home delivery. When off,
+    | home deliveries are paid by card unless a Thyāga voucher covers the
+    | whole amount. Store pickup can always be paid at the store.
     |
     */
 
