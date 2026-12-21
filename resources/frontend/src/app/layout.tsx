@@ -8,6 +8,7 @@ import CartPriceSync from '@/components/cart/CartPriceSync';
 import { FlashSaleProvider } from '@/context/FlashSaleContext';
 import StorefrontShell from '@/components/layout/StorefrontShell';
 import { getAssetUrl } from '@/utils/assets';
+import GoogleAnalytics from '@/components/common/GoogleAnalytics';
 
 const inter = Inter({
   variable: '--font-inter',
@@ -58,6 +59,7 @@ export default function RootLayout({
             </WishlistProvider>
           </CartProvider>
         </AuthProvider>
+        <GoogleAnalytics />
       </body>
     </html>
   );
