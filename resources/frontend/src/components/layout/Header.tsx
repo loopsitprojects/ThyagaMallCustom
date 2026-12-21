@@ -1,32 +1,22 @@
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { useRouter } from 'next/navigation';
-import { Search, ShoppingBag, Heart, User, ChevronDown, Package, LogOut } from 'lucide-react';
+import { ShoppingBag, Heart, User, ChevronDown, Package, LogOut } from 'lucide-react';
 import { useCart } from '@/context/CartContext';
 import { useWishlist } from '@/context/WishlistContext';
 import { useAuth } from '@/context/AuthContext';
 import { getAssetUrl } from '@/utils/assets';
 import { useChristmasEffects } from '@/hooks/useChristmasEffects';
 import ChristmasHat from '@/components/common/ChristmasHat';
+import SearchSuggest from '@/components/layout/SearchSuggest';
 
 export default function Header() {
-  const router = useRouter();
   const { cartCount, openDrawer } = useCart();
   const { wishlistCount } = useWishlist();
   const { user, isAuthenticated, logout } = useAuth();
-  const [searchTerm, setSearchTerm] = useState('');
   const { logo_hat: logoHat } = useChristmasEffects();
-
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    const query = new URLSearchParams();
-    if (searchTerm.trim()) query.append('search', searchTerm.trim());
-    const qs = query.toString();
-    router.push(qs ? `/shop?${qs}` : '/shop');
-  };
 
   return (
     <header className="bg-white border-b border-gray-200 sticky top-0 z-40 shadow-xs">
@@ -46,29 +36,8 @@ export default function Header() {
           />
         </Link>
 
-        {/* Central Search Bar */}
-        <form
-          onSubmit={handleSearch}
-          className="flex-1 max-w-2xl relative hidden sm:flex items-center rounded-lg border border-gray-300 focus-within:border-[#36135d] focus-within:ring-1 focus-within:ring-[#36135d] bg-white transition p-0.5"
-        >
-          {/* Search Input */}
-          <input
-            type="text"
-            placeholder="Search for products, brands and more..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="flex-1 px-4 py-2 text-xs sm:text-sm text-gray-800 placeholder:text-gray-400 focus:outline-hidden bg-transparent"
-          />
-
-          {/* Solid Deep Purple Search Button */}
-          <button
-            type="submit"
-            className="bg-[#4a127a] hover:bg-[#36135d] text-white px-4 py-2.5 rounded-md transition flex items-center justify-center cursor-pointer shadow-xs"
-            aria-label="Search"
-          >
-            <Search className="w-4 h-4" />
-          </button>
-        </form>
+        {/* Central Search Bar with quick search suggestions */}
+        <SearchSuggest variant="desktop" />
 
         {/* Right Navigation Icons */}
         <div className="flex items-center gap-5 md:gap-7 shrink-0 text-gray-700">
@@ -173,18 +142,7 @@ export default function Header() {
 
       {/* Mobile Search Bar */}
       <div className="sm:hidden px-4 pb-3">
-        <form onSubmit={handleSearch} className="flex items-center rounded-lg border border-gray-300 p-1 bg-white">
-          <input
-            type="text"
-            placeholder="Search for products, brands and more..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="flex-1 px-3 py-1.5 text-xs text-gray-800 focus:outline-hidden"
-          />
-          <button type="submit" className="bg-[#4a127a] text-white p-2 rounded-md">
-            <Search className="w-3.5 h-3.5" />
-          </button>
-        </form>
+        <SearchSuggest variant="mobile" />
       </div>
     </header>
   );

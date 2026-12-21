@@ -39,6 +39,7 @@ import {
   RolePermissionsData,
   AdminReportSummary,
   MerchantPaymentScheduleOverview,
+  SearchSuggestions,
 } from '@/types';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8001/api';
@@ -433,6 +434,11 @@ export const api = {
 
     const qs = query.toString();
     return fetcher(`/products${qs ? `?${qs}` : ''}`);
+  },
+
+  /** Search-as-you-type suggestions for the header search box. */
+  async getSearchSuggestions(query: string): Promise<{ success: boolean; data: SearchSuggestions }> {
+    return fetcher(`/products/suggest?q=${encodeURIComponent(query)}`);
   },
 
   /** Live stock for the products in the cart. Hidden or deleted products come back as unavailable. */

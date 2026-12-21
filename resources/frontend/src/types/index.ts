@@ -733,3 +733,18 @@ export interface StorePickup {
   opening_hours: string | null;
   instructions: string | null;
 }
+
+/** Header quick-search results: best matching products plus categories and brands to search within. */
+export interface SearchSuggestions {
+  products: {
+    id: number;
+    name: string;
+    slug: string;
+    price: number;
+    regular_price: number;
+    image: string | null;
+    in_stock: boolean;
+  }[];
+  categories: { name: string; slug: string }[];
+  brands: { name: string; slug: string }[];
+}

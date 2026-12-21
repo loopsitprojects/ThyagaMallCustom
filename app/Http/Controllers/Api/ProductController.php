@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
 use Illuminate\Http\JsonResponse;
@@ -24,13 +25,17 @@ class ProductController extends Controller
 
         $query = Product::where('is_active', true)->with(['category', 'brand', 'images']);
 
-        // Search query
+        // Search query: every word must appear somewhere (name, description or SKU), in any order,
+        // matching the header's quick search suggestions.
         if ($search = $request->query('search')) {
-            $query->where(function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('description', 'like', "%{$search}%")
-                    ->orWhere('sku', 'like', "%{$search}%");
-            });
+            $words = array_slice(array_values(array_filter(explode(' ', (string) preg_replace('/\s+/', ' ', trim((string) $search))))), 0, 6);
+            foreach ($words as $word) {
+                $query->where(function ($q) use ($word) {
+                    $q->where('name', 'like', "%{$word}%")
+                        ->orWhere('description', 'like', "%{$word}%")
+                        ->orWhere('sku', 'like', "%{$word}%");
+                });
+            }
         }
 
         // Category filter
@@ -135,6 +140,69 @@ class ProductController extends Controller
                 'product' => $product,
                 'related' => $relatedProducts,
             ],
+        ]);
+    }
+
+    /**
+     * Search-as-you-type suggestions for the header search box: the best matching products,
+     * plus categories and brands to search within. Every typed word must appear in the name.
+     */
+    public function suggest(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'q' => 'required|string|max:100',
+        ]);
+
+        // LIKE wildcards typed by the shopper are treated as spaces.
+        $phrase = trim(preg_replace('/\s+/', ' ', str_replace(['%', '_', '\\'], ' ', $validated['q'])));
+        $words = array_slice(array_values(array_filter(explode(' ', $phrase), fn (string $word) => $word !== '')), 0, 6);
+
+        if (mb_strlen($phrase) < 2 || $words === []) {
+            return response()->json(['success' => true, 'data' => ['products' => [], 'categories' => [], 'brands' => []]]);
+        }
+
+        $products = Product::where('is_active', true)
+            ->where(function ($query) use ($words, $phrase) {
+                $query->where(function ($nameQuery) use ($words) {
+                    foreach ($words as $word) {
+                        $nameQuery->where('name', 'like', "%{$word}%");
+                    }
+                })->orWhere('sku', 'like', "{$phrase}%");
+            })
+            // Names starting with the phrase first, then a word starting with it, then in-stock items.
+            ->orderByRaw('CASE WHEN name LIKE ? THEN 0 WHEN name LIKE ? THEN 1 ELSE 2 END', ["{$phrase}%", "% {$phrase}%"])
+            ->orderByRaw('CASE WHEN stock_quantity >= min_order_quantity AND stock_quantity > 0 THEN 0 ELSE 1 END')
+            ->orderBy('name')
+            ->with('images')
+            ->take(6)
+            ->get()
+            ->map(fn (Product $product) => [
+                'id' => $product->id,
+                'name' => $product->name,
+                'slug' => $product->slug,
+                'price' => (float) ($product->sale_price ?: $product->regular_price),
+                'regular_price' => (float) $product->regular_price,
+                'image' => $product->primary_image,
+                'in_stock' => $product->is_in_stock,
+            ]);
+
+        $categories = Category::where('is_active', true)
+            ->where('name', 'like', "%{$phrase}%")
+            ->orderByRaw('CASE WHEN name LIKE ? THEN 0 ELSE 1 END', ["{$phrase}%"])
+            ->orderBy('name')
+            ->take(4)
+            ->get(['name', 'slug']);
+
+        $brands = Brand::active()
+            ->where('name', 'like', "%{$phrase}%")
+            ->orderByRaw('CASE WHEN name LIKE ? THEN 0 ELSE 1 END', ["{$phrase}%"])
+            ->orderBy('name')
+            ->take(3)
+            ->get(['name', 'slug']);
+
+        return response()->json([
+            'success' => true,
+            'data' => ['products' => $products, 'categories' => $categories, 'brands' => $brands],
         ]);
     }
 

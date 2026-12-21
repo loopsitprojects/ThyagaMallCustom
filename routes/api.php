@@ -103,6 +103,7 @@ Route::prefix('products')->group(function () {
     Route::get('/', [ProductController::class, 'index']);
     Route::get('/featured', [ProductController::class, 'featured']);
     Route::get('/stock', [ProductController::class, 'stock'])->middleware('throttle:60,1');
+    Route::get('/suggest', [ProductController::class, 'suggest'])->middleware('throttle:120,1');
     Route::get('/{slug}', [ProductController::class, 'show']);
     Route::get('/{slug}/reviews', [ProductReviewController::class, 'index']);
 });
