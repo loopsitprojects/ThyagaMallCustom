@@ -30,14 +30,14 @@ const FAQ_LIST: FAQItem[] = [
     icon: Truck,
     question: 'How much does delivery cost?',
     answer:
-      'Nothing. Delivery is free on every order, anywhere in Sri Lanka.',
+      'Delivery charges are calculated at checkout based on your location. Delivery within the Colombo region is Rs. 400, while outstation delivery is Rs. 500. Orders above Rs. 2,999 qualify for free delivery within the Colombo region.',
   },
   {
     id: 'islandwide-delivery',
     category: 'Shipping & Delivery',
     icon: Truck,
     question: 'Do you deliver across Sri Lanka?',
-    answer: 'Yes, we deliver island wide to all 25 districts across Sri Lanka.',
+    answer: 'Yes, we deliver island wide.',
   },
   {
     id: 'payment-methods',
@@ -45,7 +45,7 @@ const FAQ_LIST: FAQItem[] = [
     icon: CreditCard,
     question: 'What payment methods do you accept?',
     answer:
-      'We accept Thyaga Vouchers as the primary payment method. If the value of your order exceeds the voucher amount, the remaining balance can be paid online via credit/debit card. All prices are listed in Sri Lankan Rupees (LKR).',
+      'We accept Thyaga Vouchers as the primary payment method. If the value of your order exceeds the voucher amount, the remaining balance can be paid online. All prices are listed in Sri Lankan Rupees (LKR).',
   },
   {
     id: 'request-return',
@@ -53,7 +53,7 @@ const FAQ_LIST: FAQItem[] = [
     icon: RotateCcw,
     question: 'How do I request a return?',
     answer:
-      "Contact us at mall@thyaga.lk or reach out via +94 70 685 0414 with your order number within 48 hours of delivery and our team will guide you through the return or replacement process.",
+      "Contact us at mall@thyaga.lk or reach us out +94 70 685 0414 with your order number and we'll guide you through it.",
   },
   {
     id: 'get-in-touch',
@@ -61,7 +61,7 @@ const FAQ_LIST: FAQItem[] = [
     icon: Mail,
     question: 'How do I get in touch?',
     answer:
-      'Reach us at mall@thyaga.lk or call/WhatsApp +94 70 685 0414. Our support team replies within 24 to 48 hours during business days.',
+      'Reach us at mall@thyaga.lk or +94 70 685 0414. We reply within 24 to 48 hours.',
   },
 ];
 
