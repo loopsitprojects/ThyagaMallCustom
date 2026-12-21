@@ -13,6 +13,7 @@ use App\Models\ThyagaVoucherHold;
 use App\Models\User;
 use App\Models\Voucher;
 use App\Services\OrderNumberSettings;
+use App\Services\ShippingCalculator;
 use App\Services\StorePickupSettings;
 use App\Services\ThyagaVoucherService;
 use App\Services\WebxpayService;
@@ -155,8 +156,12 @@ class OrderController extends Controller
                 $product->decrement('stock_quantity', $item['quantity']);
             }
 
-            // Delivery is free for every order, home delivery and store pickup alike.
-            $shippingFee = 0.00;
+            $shippingFee = ShippingCalculator::calculate(
+                $subtotal,
+                $isPickup,
+                $validated['shipping_city'] ?? null,
+                $validated['shipping_postal_code'] ?? null,
+            );
 
             // Calculate voucher discount (Thyāga API or local DB)
             $discount = 0.00;

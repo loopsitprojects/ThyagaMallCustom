@@ -68,12 +68,10 @@
                                 <td style="padding:14px 0 6px;">Subtotal:</td>
                                 <td align="right" style="padding:14px 0 6px;">{{ $money($order->subtotal) }}</td>
                             </tr>
-                            @if ((float) $order->shipping_fee > 0)
-                                <tr>
-                                    <td style="padding:6px 0;">Delivery:</td>
-                                    <td align="right" style="padding:6px 0;">{{ $money($order->shipping_fee) }}</td>
-                                </tr>
-                            @endif
+                            <tr>
+                                <td style="padding:6px 0;">Shipping:</td>
+                                <td align="right" style="padding:6px 0;">{{ $isPickup ? 'Store pickup (free)' : ((float) $order->shipping_fee > 0 ? $money($order->shipping_fee) : 'Free shipping') }}</td>
+                            </tr>
                             @if ((float) $order->discount > 0)
                                 <tr>
                                     <td style="padding:6px 0;">Order Total:</td>

@@ -3,11 +3,14 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Truck } from 'lucide-react';
 import InfoPage, { InfoSection, SupportContactCard } from '@/components/common/InfoPage';
+import { COLOMBO_SHIPPING_FEE, FREE_SHIPPING_THRESHOLD, OUTSTATION_SHIPPING_FEE } from '@/utils/shipping';
 
 export const metadata: Metadata = {
   title: 'Shipping Information | Thyaga Mall',
   description: 'Delivery areas, charges and timelines for Thyaga Mall orders across Sri Lanka.',
 };
+
+const rupees = (amount: number) => `Rs. ${amount.toLocaleString('en-US')}`;
 
 export default function ShippingPage() {
   return (
@@ -24,10 +27,22 @@ export default function ShippingPage() {
       <hr className="border-gray-100" />
 
       <InfoSection number={2} title="Delivery charges">
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
-          <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">Free delivery</p>
-          <p className="mt-1 text-gray-800">Delivery is free on every order, anywhere in Sri Lanka.</p>
+        <div className="grid sm:grid-cols-3 gap-3">
+          <div className="rounded-xl border border-gray-200 bg-gray-50 p-4">
+            <p className="text-xs font-bold uppercase tracking-wider text-gray-500">Colombo region</p>
+            <p className="mt-1 text-gray-800">{rupees(COLOMBO_SHIPPING_FEE)} within Colombo 1–15</p>
+          </div>
+          <div className="rounded-xl border border-gray-200 bg-gray-50 p-4">
+            <p className="text-xs font-bold uppercase tracking-wider text-gray-500">Outstation</p>
+            <p className="mt-1 text-gray-800">{rupees(OUTSTATION_SHIPPING_FEE)} everywhere else in Sri Lanka</p>
+          </div>
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+            <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">Free delivery</p>
+            <p className="mt-1 text-gray-800">On orders above {rupees(FREE_SHIPPING_THRESHOLD)} within Colombo 1–15</p>
+          </div>
         </div>
+        <p>Store pickup is always free.</p>
+        <p>The exact delivery charge for your order is always shown at checkout before you pay.</p>
       </InfoSection>
 
       <hr className="border-gray-100" />

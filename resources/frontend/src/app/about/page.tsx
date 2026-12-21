@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 const HIGHLIGHTS = [
   { icon: ShoppingBag, title: 'Curated range', text: 'Lifestyle essentials, gifts, home, electronics, accessories and wellness products.' },
-  { icon: Ticket, title: 'Spend your vouchers', text: 'Redeem Thyaga gift vouchers at checkout and pay any balance by card or on delivery.' },
+  { icon: Ticket, title: 'Spend your vouchers', text: 'Redeem Thyaga gift vouchers at checkout and pay any balance by card.' },
   { icon: Truck, title: 'Island-wide delivery', text: 'We deliver to every district in Sri Lanka.' },
 ];
 

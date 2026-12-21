@@ -113,7 +113,7 @@ class OrderEmailNotificationTest extends TestCase
         $mail->assertSeeInHtml('Wireless SOS Alarm');
         $mail->assertSeeInHtml('(#0015LS/006)');
         $mail->assertSeeInHtml('Rs.4,940.00');
-        $mail->assertDontSeeInHtml('Delivery:');
+        $mail->assertSeeInHtml('Free shipping');
         $mail->assertSeeInHtml('Cash on Delivery');
         $mail->assertSeeInHtml('Merchant-wise Order Separation (Cost Prices)');
         $mail->assertSeeInHtml('Living Styles');

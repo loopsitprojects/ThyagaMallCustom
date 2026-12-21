@@ -114,7 +114,7 @@ class StorePickupCheckoutTest extends TestCase
         $this->assertDatabaseCount('orders', 0);
     }
 
-    public function test_home_delivery_still_requires_an_address(): void
+    public function test_home_delivery_still_requires_an_address_and_charges_shipping(): void
     {
         Mail::fake();
         $product = $this->product();
@@ -128,7 +128,7 @@ class StorePickupCheckoutTest extends TestCase
             'shipping_address' => '12 Galle Road', 'shipping_city' => 'Galle',
         ])->assertCreated()->assertJsonPath('data.delivery_method', 'delivery');
 
-        $this->assertDatabaseHas('orders', ['delivery_method' => 'delivery', 'shipping_fee' => 0, 'shipping_city' => 'Galle']);
+        $this->assertDatabaseHas('orders', ['delivery_method' => 'delivery', 'shipping_fee' => 500, 'shipping_city' => 'Galle']);
     }
 
     public function test_unknown_delivery_method_is_rejected(): void
