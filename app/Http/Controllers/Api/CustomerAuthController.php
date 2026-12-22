@@ -261,9 +261,11 @@ class CustomerAuthController extends Controller
             ], 422);
         }
 
-        $user->update([
+        // The reset link was emailed to this address, so whoever used it owns the email.
+        $user->forceFill([
             'password' => Hash::make($validated['password']),
-        ]);
+            'email_verified_at' => $user->email_verified_at ?? now(),
+        ])->save();
 
         $user->tokens()->delete();
         DB::table('password_reset_tokens')->where('email', $email)->delete();
@@ -407,8 +409,10 @@ class CustomerAuthController extends Controller
         }
 
         $user = User::where('google_id', $googleId)->first();
+        $isLinkingByEmail = false;
         if (! $user) {
             $user = User::where('email', $email)->first();
+            $isLinkingByEmail = $user !== null;
         }
 
         if ($user) {
@@ -422,6 +426,14 @@ class CustomerAuthController extends Controller
                 return redirect()->away($this->buildFrontendLoginUrl([
                     'google_error' => 'Your account has been deactivated. Please contact support at support@thyaga.lk.',
                 ]));
+            }
+
+            // Anyone can register with an email address they don't own. Until the owner has proved it
+            // (by Google now, or an emailed password reset), the account's password and sign-ins may belong
+            // to someone else, so they stop working and only the email's owner keeps access.
+            if ($isLinkingByEmail && $user->email_verified_at === null) {
+                $user->forceFill(['password' => Hash::make(Str::random(40))]);
+                $user->tokens()->delete();
             }
 
             $user->forceFill([
