@@ -342,6 +342,7 @@ export type AdminPermissionKey =
   | 'dashboard'
   | 'orders'
   | 'reports'
+  | 'payments'
   | 'store-pickup'
   | 'products'
   | 'categories'
@@ -728,6 +729,11 @@ export interface SnowEffect {
 }
 
 /** Admin → Maintenance Mode: while enabled, shoppers only see the maintenance page. */
+/** Whether checkout offers card payment (WebXpay), switched in Admin → Card Payments. */
+export interface CardPayments {
+  enabled: boolean;
+}
+
 export interface MaintenanceMode {
   enabled: boolean;
   /** Optional note shown on the maintenance page (falls back to a standard message). */

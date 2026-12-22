@@ -38,7 +38,9 @@ class AdminOrderController extends Controller
                 $q->where('order_number', 'like', "%{$search}%")
                     ->orWhere('customer_name', 'like', "%{$search}%")
                     ->orWhere('customer_email', 'like', "%{$search}%")
-                    ->orWhere('customer_phone', 'like', "%{$search}%");
+                    ->orWhere('customer_phone', 'like', "%{$search}%")
+                    ->orWhere('voucher_code', 'like', "%{$search}%")
+                    ->orWhere('voucher_redemption_id', 'like', "%{$search}%");
             });
         }
 

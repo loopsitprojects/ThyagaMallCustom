@@ -64,6 +64,10 @@ function rememberedVoucherHold(): ThyagaRedemption | null {
   }
 }
 
+/** Shown at checkout when home delivery has a balance to pay but card payment is switched off. */
+const CARD_UNAVAILABLE_MESSAGE =
+  'To have your order delivered, redeem a Thyāga gift voucher that covers the full amount. Or choose Store Pickup above and pay at the store.';
+
 export default function CheckoutPage() {
   const router = useRouter();
   const { user } = useAuth();
@@ -102,6 +106,8 @@ export default function CheckoutPage() {
   });
   const [transferReference, setTransferReference] = useState('');
   const isPickup = deliveryMethod === 'pickup' && storePickup !== null;
+  // Card payment is switched on in Admin → Card Payments; treated as off until the server says otherwise.
+  const [cardPaymentsEnabled, setCardPaymentsEnabled] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -110,6 +116,11 @@ export default function CheckoutPage() {
         if (!cancelled) setStorePickup(res.success ? res.data : null);
       })
       .catch((err) => console.error('Failed to load store pickup details:', err));
+    api.getCardPayments()
+      .then((res) => {
+        if (!cancelled) setCardPaymentsEnabled(res.success && res.data.enabled);
+      })
+      .catch((err) => console.error('Failed to load card payment availability:', err));
     if (SHOW_BANK_TRANSFER) {
       api.getBankTransferDetails()
         .then((res) => {
@@ -218,11 +229,18 @@ export default function CheckoutPage() {
     }
   }, [isPickup, formData.payment_method]);
 
+  // Without card payment, pickup orders are paid at the store.
+  const paymentMethod = !cardPaymentsEnabled && isPickup && formData.payment_method === 'card' ? 'cod' : formData.payment_method;
+
+  // Home delivery with a balance left to pay needs card payment (or cash on delivery, when offered).
+  const noPaymentOptionForDelivery =
+    !isPickup && !SHOW_CASH_ON_DELIVERY && !SHOW_BANK_TRANSFER && !cardPaymentsEnabled && effectiveTotal > 0;
+
   // Auto-switch payment method if voucher covers 100% of order
   useEffect(() => {
     if (effectiveTotal === 0 && (thyagaRedemption || appliedVoucher)) {
       setFormData((prev) => ({ ...prev, payment_method: 'voucher' }));
-    } else if (formData.payment_method === 'voucher' && effectiveTotal > 0) {
+    } else if (paymentMethod === 'voucher' && effectiveTotal > 0) {
       setFormData((prev) => ({ ...prev, payment_method: SHOW_CASH_ON_DELIVERY ? 'cod' : 'card' }));
     }
   }, [effectiveTotal, thyagaRedemption, appliedVoucher]);
@@ -437,6 +455,10 @@ export default function CheckoutPage() {
       setError('Some items in your order are out of stock or below their minimum quantity. Please remove or adjust them first.');
       return;
     }
+    if (noPaymentOptionForDelivery) {
+      setError(CARD_UNAVAILABLE_MESSAGE);
+      return;
+    }
     setIsSubmitting(true);
     setError(null);
     setPaymentError(null);
@@ -462,9 +484,9 @@ export default function CheckoutPage() {
         voucher_redemption_id: thyagaRedemption?.redemptionId || undefined,
         voucher_owner_name: thyagaRedemption?.ownerName || undefined,
         voucher_amount: thyagaRedemption ? thyagaRedemption.amount : (appliedVoucher ? appliedVoucher.discount : undefined),
-        payment_method: effectiveTotal === 0 ? 'voucher' : formData.payment_method,
+        payment_method: effectiveTotal === 0 ? 'voucher' : paymentMethod,
         transfer_reference:
-          formData.payment_method === 'cash_transfer' && transferReference.trim()
+          paymentMethod === 'cash_transfer' && transferReference.trim()
             ? transferReference.trim()
             : undefined,
         notes: formData.notes || undefined,
@@ -1101,14 +1123,14 @@ export default function CheckoutPage() {
                   {(SHOW_CASH_ON_DELIVERY || isPickup) && (
                   <label
                     className={`flex items-start gap-3 p-3.5 rounded-xl border-2 transition cursor-pointer ${
-                      formData.payment_method === 'cod' ? 'border-[#36135d] bg-purple-50/50' : 'border-gray-200 hover:border-gray-300'
+                      paymentMethod === 'cod' ? 'border-[#36135d] bg-purple-50/50' : 'border-gray-200 hover:border-gray-300'
                     }`}
                   >
                     <input
                       type="radio"
                       name="payment_method"
                       value="cod"
-                      checked={formData.payment_method === 'cod'}
+                      checked={paymentMethod === 'cod'}
                       onChange={() => setFormData({ ...formData, payment_method: 'cod' })}
                       className="mt-0.5 text-[#36135d] focus:ring-[#36135d]"
                     />
@@ -1128,17 +1150,25 @@ export default function CheckoutPage() {
                   </label>
                   )}
 
+                  {noPaymentOptionForDelivery && (
+                    <div className="p-4 rounded-xl border-2 border-amber-300 bg-amber-50 text-[11px] text-amber-900 leading-relaxed space-y-1">
+                      <p className="text-xs font-bold">Card payment is not available right now</p>
+                      <p>{CARD_UNAVAILABLE_MESSAGE}</p>
+                    </div>
+                  )}
+
                   {/* Option 2: Card Payment (WebXpay) */}
+                  {cardPaymentsEnabled && (
                   <label
                     className={`flex items-start gap-3 p-3.5 rounded-xl border-2 transition cursor-pointer ${
-                      formData.payment_method === 'card' ? 'border-[#36135d] bg-purple-50/50' : 'border-gray-200 hover:border-gray-300'
+                      paymentMethod === 'card' ? 'border-[#36135d] bg-purple-50/50' : 'border-gray-200 hover:border-gray-300'
                     }`}
                   >
                     <input
                       type="radio"
                       name="payment_method"
                       value="card"
-                      checked={formData.payment_method === 'card'}
+                      checked={paymentMethod === 'card'}
                       onChange={() => setFormData({ ...formData, payment_method: 'card' })}
                       className="mt-0.5 text-[#36135d] focus:ring-[#36135d]"
                     />
@@ -1162,12 +1192,13 @@ export default function CheckoutPage() {
                       </p>
                     </div>
                   </label>
+                  )}
 
                   {/* Option 3: Cash / Bank Transfer (Mention Product for Concierge Purchase) */}
                   {SHOW_BANK_TRANSFER && (
                     <div
                       className={`rounded-xl border-2 transition ${
-                        formData.payment_method === 'cash_transfer'
+                        paymentMethod === 'cash_transfer'
                           ? 'border-[#36135d] bg-purple-50/40'
                           : 'border-gray-200 hover:border-gray-300'
                       }`}
@@ -1177,7 +1208,7 @@ export default function CheckoutPage() {
                           type="radio"
                           name="payment_method"
                           value="cash_transfer"
-                          checked={formData.payment_method === 'cash_transfer'}
+                          checked={paymentMethod === 'cash_transfer'}
                           onChange={() => setFormData({ ...formData, payment_method: 'cash_transfer' })}
                           className="mt-0.5 text-[#36135d] focus:ring-[#36135d]"
                         />
@@ -1196,7 +1227,7 @@ export default function CheckoutPage() {
                         </div>
                       </label>
 
-                      {formData.payment_method === 'cash_transfer' && (
+                      {paymentMethod === 'cash_transfer' && (
                         <div className="px-3.5 pb-3.5 pt-1 space-y-2.5 text-[11px]">
                           <div className="bg-white border border-purple-200/80 rounded-lg p-3 space-y-2 text-gray-700">
                             <p className="font-bold text-[#36135d]">
@@ -1273,14 +1304,14 @@ export default function CheckoutPage() {
           {/* Submit Button */}
           <button
             type="submit"
-            disabled={isSubmitting || hasUnavailableItems}
+            disabled={isSubmitting || hasUnavailableItems || noPaymentOptionForDelivery}
             className="w-full bg-[#a7144c] hover:bg-[#8c0f3f] text-white py-4 rounded-xl font-black text-sm uppercase tracking-wider shadow-lg transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
           >
             {isSubmitting ? (
               <>
                 <Spinner className="w-4 h-4" />
                 <span>
-                  {formData.payment_method === 'card'
+                  {paymentMethod === 'card'
                     ? 'Connecting to WebXpay...'
                     : 'Processing Order...'}
                 </span>
@@ -1291,9 +1322,11 @@ export default function CheckoutPage() {
                 <span>
                   {effectiveTotal === 0
                     ? 'Place Order (Fully Paid by Voucher)'
-                    : formData.payment_method === 'card'
+                    : noPaymentOptionForDelivery
+                    ? 'Card Payment Unavailable'
+                    : paymentMethod === 'card'
                     ? `Proceed to WebXpay (Rs. ${effectiveTotal.toLocaleString('en-US', { minimumFractionDigits: 2 })})`
-                    : formData.payment_method === 'cash_transfer'
+                    : paymentMethod === 'cash_transfer'
                     ? `Confirm Cash Transfer Order (Rs. ${effectiveTotal.toLocaleString('en-US', { minimumFractionDigits: 2 })})`
                     : `Place Order (Rs. ${effectiveTotal.toLocaleString('en-US', { minimumFractionDigits: 2 })})`}
                 </span>

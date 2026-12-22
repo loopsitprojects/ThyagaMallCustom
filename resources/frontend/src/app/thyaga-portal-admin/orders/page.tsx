@@ -660,7 +660,7 @@ export default function AdminOrdersPage() {
         <form onSubmit={handleSearch} className="flex-1 max-w-md flex gap-2">
           <input
             type="text"
-            placeholder="Search by order number or customer name..."
+            placeholder="Search by order number, customer or voucher number..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="flex-1 px-3 py-2 text-xs border border-gray-300 rounded-lg focus:outline-hidden focus:border-[#36135d]"
@@ -856,6 +856,11 @@ export default function AdminOrdersPage() {
                             }`}
                           >
                             {ord.voucher_hold?.status === 'released' ? 'Voucher Reversed' : 'Thyāga Voucher'}
+                          </span>
+                        )}
+                        {ord.voucher_code && (
+                          <span className="block mt-1 text-[10px] text-gray-500 normal-case" title="Voucher number">
+                            Voucher: <span className="font-mono font-bold text-gray-800">{ord.voucher_code}</span>
                           </span>
                         )}
                       </td>

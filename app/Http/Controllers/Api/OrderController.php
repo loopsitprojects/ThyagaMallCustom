@@ -12,6 +12,7 @@ use App\Models\Product;
 use App\Models\ThyagaVoucherHold;
 use App\Models\User;
 use App\Models\Voucher;
+use App\Services\CardPaymentSettings;
 use App\Services\OrderNumberSettings;
 use App\Services\ShippingCalculator;
 use App\Services\StorePickupSettings;
@@ -60,6 +61,13 @@ class OrderController extends Controller
         }
 
         $isPickup = ($validated['delivery_method'] ?? 'delivery') === 'pickup';
+        $cardPaymentsEnabled = app(CardPaymentSettings::class)->isEnabled();
+
+        if (! $cardPaymentsEnabled && in_array($validated['payment_method'], ['card', 'webxpay'], true)) {
+            throw ValidationException::withMessages([
+                'payment_method' => ['Card payment is not available right now. Please choose another way to pay.'],
+            ]);
+        }
 
         // Paying in cash stays available for store pickup ("Pay at Store").
         if (! $isPickup && ! config('thyaga.cash_on_delivery') && in_array($validated['payment_method'], ['cod', 'voucher_cod'], true)) {
@@ -82,7 +90,7 @@ class OrderController extends Controller
             $validated['shipping_city'] = $pickup['city'];
         }
 
-        return DB::transaction(function () use ($validated, $isPickup) {
+        return DB::transaction(function () use ($validated, $isPickup, $cardPaymentsEnabled) {
             $subtotal = 0;
             $orderItemsData = [];
 
@@ -184,7 +192,9 @@ class OrderController extends Controller
                 }
 
                 $discount = min($subtotal + $shippingFee, (float) $hold->amount);
-                $voucherCode = $validated['voucher_code'] ?? 'THYAGA-VOUCHER';
+                // The voucher number saved when the voucher was verified, so staff can trace the order back to it.
+                $voucherCode = $hold->voucher_code
+                    ?: (filled($validated['voucher_code'] ?? null) ? strtoupper(trim($validated['voucher_code'])) : 'THYAGA-VOUCHER');
             } elseif (! empty($validated['voucher_code'])) {
                 $voucher = Voucher::where('code', strtoupper(trim($validated['voucher_code'])))->first();
                 if ($voucher && $voucher->isValidForAmount($subtotal)) {
@@ -199,7 +209,9 @@ class OrderController extends Controller
             // Without cash on delivery, a voucher-only home delivery must be fully covered by the voucher.
             if (! $isPickup && ! config('thyaga.cash_on_delivery') && $validated['payment_method'] === 'voucher' && $total > 0) {
                 throw ValidationException::withMessages([
-                    'payment_method' => ['Your voucher does not cover the full amount. Please pay the remaining balance by card.'],
+                    'payment_method' => [$cardPaymentsEnabled
+                        ? 'Your voucher does not cover the full amount. Please pay the remaining balance by card.'
+                        : 'Your voucher does not cover the full amount. Card payment is not available right now, so please choose store pickup and pay the rest at the store.'],
                 ]);
             }
             $orderNumber = app(OrderNumberSettings::class)->allocate();
