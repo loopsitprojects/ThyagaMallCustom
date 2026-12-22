@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\SearchQuery;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -18,3 +19,6 @@ Schedule::command('thyaga:send-merchant-payment-reports')
     ->weeklyOn(1, '08:00')
     ->timezone((string) config('app.timezone', 'Asia/Colombo'))
     ->withoutOverlapping();
+
+// Searches older than a year are deleted (Admin → Search Insights keeps a year of history).
+Schedule::command('model:prune', ['--model' => [SearchQuery::class]])->daily()->withoutOverlapping();

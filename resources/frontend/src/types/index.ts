@@ -342,6 +342,7 @@ export type AdminPermissionKey =
   | 'dashboard'
   | 'orders'
   | 'reports'
+  | 'search-insights'
   | 'payments'
   | 'store-pickup'
   | 'products'
@@ -744,6 +745,19 @@ export interface SnowEffect {
 }
 
 /** Admin → Maintenance Mode: while enabled, shoppers only see the maintenance page. */
+/** Admin → Search Insights: what shoppers type in the search bar. */
+export interface SearchInsights {
+  days: number;
+  summary: {
+    total_searches: number;
+    different_terms: number;
+    searches_without_results: number;
+  };
+  top_searches: Array<{ term: string; searches: number; last_searched_at: string; fewest_results: number; most_results: number }>;
+  no_result_searches: Array<{ term: string; searches: number; last_searched_at: string }>;
+  recent_searches: Array<{ term: string; results_count: number; created_at: string }>;
+}
+
 /** Whether checkout offers card payment (WebXpay), switched in Admin → Card Payments. */
 export interface CardPayments {
   enabled: boolean;

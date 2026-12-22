@@ -21,6 +21,7 @@ use App\Http\Controllers\Api\Admin\AdminProductController;
 use App\Http\Controllers\Api\Admin\AdminReportController;
 use App\Http\Controllers\Api\Admin\AdminRestockRequestController;
 use App\Http\Controllers\Api\Admin\AdminReviewController;
+use App\Http\Controllers\Api\Admin\AdminSearchInsightsController;
 use App\Http\Controllers\Api\Admin\AdminSnowEffectController;
 use App\Http\Controllers\Api\Admin\AdminStaffController;
 use App\Http\Controllers\Api\Admin\AdminStorePickupController;
@@ -292,6 +293,9 @@ Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function ()
         Route::get('/snow-effect', [AdminSnowEffectController::class, 'show']);
         Route::put('/snow-effect', [AdminSnowEffectController::class, 'update']);
     });
+
+    // What shoppers search for
+    Route::get('/search-insights', [AdminSearchInsightsController::class, 'index'])->middleware('admin.permission:search-insights');
 
     // Card payment (WebXpay) on/off at checkout
     Route::middleware('admin.permission:payments')->group(function () {
