@@ -18,16 +18,21 @@ import {
   ChevronRight,
   Shield,
   AlertCircle,
+  MapPin,
+  Pencil,
 } from 'lucide-react';
 import { useFlashSale } from '@/context/FlashSaleContext';
 import { getPaymentStatusMeta } from '@/utils/paymentStatus';
 import type { Order } from '@/types';
 import BrandLoader from '@/components/common/BrandLoader';
+import ProfileDetailsForm from '@/components/account/ProfileDetailsForm';
 
 export default function AccountPage() {
   const router = useRouter();
   const { user, token, isAuthenticated, isLoading, logout, refreshProfile } = useAuth();
   const { isActive: hasFlashDeals } = useFlashSale();
+  const [isEditingProfile, setIsEditingProfile] = useState(false);
+  const [profileSavedMessage, setProfileSavedMessage] = useState<string | null>(null);
 
   const [orders, setOrders] = useState<Order[]>([]);
   const [ordersLoading, setOrdersLoading] = useState(true);
@@ -138,11 +143,57 @@ export default function AccountPage() {
         {/* Left Column: Profile Card & Quick Info */}
         <div className="space-y-6">
           <div className="bg-white rounded-2xl p-6 border border-gray-200/80 shadow-xs">
-            <h2 className="text-sm font-bold text-gray-900 uppercase tracking-wider mb-4 flex items-center gap-2">
-              <User className="w-4 h-4 text-[#36135d]" />
-              Account Details
-            </h2>
+            <div className="flex items-center justify-between gap-2 mb-4">
+              <h2 className="text-sm font-bold text-gray-900 uppercase tracking-wider flex items-center gap-2">
+                <User className="w-4 h-4 text-[#36135d]" />
+                Account Details
+              </h2>
+              {!isEditingProfile && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProfileSavedMessage(null);
+                    setIsEditingProfile(true);
+                  }}
+                  className="text-xs font-bold text-[#6d28d9] hover:text-[#5b21b6] flex items-center gap-1 cursor-pointer"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                  Edit
+                </button>
+              )}
+            </div>
 
+            {profileSavedMessage && !isEditingProfile && (
+              <div className="mb-4 p-2.5 rounded-xl border border-emerald-200 bg-emerald-50 text-[11px] font-semibold text-emerald-800 flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                {profileSavedMessage}
+              </div>
+            )}
+
+            {!isEditingProfile && user && !user.profile_complete && (
+              <div className="mb-4 p-2.5 rounded-xl border border-amber-200 bg-amber-50 text-[11px] text-amber-900">
+                Add your mobile number and delivery address so checkout is filled in for you.
+              </div>
+            )}
+
+            {isEditingProfile && user ? (
+              <ProfileDetailsForm
+                user={user}
+                onSaved={(message) => {
+                  setProfileSavedMessage(message);
+                  setIsEditingProfile(false);
+                }}
+                secondaryAction={
+                  <button
+                    type="button"
+                    onClick={() => setIsEditingProfile(false)}
+                    className="px-5 py-2.5 rounded-xl border border-gray-300 text-gray-700 hover:bg-gray-50 text-xs font-bold transition cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                }
+              />
+            ) : (
             <div className="space-y-3.5 text-xs">
               <div className="flex items-start gap-3">
                 <Mail className="w-4 h-4 text-gray-400 mt-0.5 shrink-0" />
@@ -158,6 +209,18 @@ export default function AccountPage() {
                   <span className="block text-gray-400 text-[10px] uppercase font-semibold">Phone</span>
                   <span className="font-medium text-gray-800">
                     {user?.phone || 'No phone number provided'}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-3">
+                <MapPin className="w-4 h-4 text-gray-400 mt-0.5 shrink-0" />
+                <div>
+                  <span className="block text-gray-400 text-[10px] uppercase font-semibold">Delivery Address</span>
+                  <span className="font-medium text-gray-800 whitespace-pre-line">
+                    {user?.address
+                      ? [user.address, [user.city, user.postal_code].filter(Boolean).join(' ')].filter(Boolean).join('\n')
+                      : 'No delivery address saved'}
                   </span>
                 </div>
               </div>
@@ -182,6 +245,7 @@ export default function AccountPage() {
                 </div>
               </div>
             </div>
+            )}
           </div>
 
           {/* Perks Card */}

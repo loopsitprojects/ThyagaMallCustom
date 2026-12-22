@@ -164,6 +164,14 @@ export default function CheckoutPage() {
         customer_name: prev.customer_name || user.name || '',
         customer_email: prev.customer_email || user.email || '',
         customer_phone: prev.customer_phone || user.phone || '',
+        // The saved delivery address replaces the default city only while no address has been typed.
+        ...(user.address && !prev.shipping_address
+          ? {
+              shipping_address: user.address,
+              shipping_city: user.city || prev.shipping_city,
+              shipping_postal_code: user.postal_code ?? '',
+            }
+          : {}),
       }));
     }
   }, [user]);

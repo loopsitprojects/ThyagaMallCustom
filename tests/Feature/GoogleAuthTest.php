@@ -118,7 +118,10 @@ class GoogleAuthTest extends TestCase
             ->assertOk()
             ->assertJsonPath('success', true)
             ->assertJsonPath('redirect', '/checkout')
-            ->assertJsonPath('user.email', 'dilmith.customer@gmail.com');
+            ->assertJsonPath('user.email', 'dilmith.customer@gmail.com')
+            // Google gives no mobile number or address, so the storefront asks for them.
+            ->assertJsonPath('user.profile_complete', false)
+            ->assertJsonPath('user.signed_in_with_google', true);
 
         $token = (string) $exchangeResponse->json('token');
         $this->assertNotEmpty($token);

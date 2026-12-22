@@ -12,7 +12,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 
-#[Fillable(['name', 'email', 'password', 'phone', 'google_id', 'role', 'status', 'last_login_at'])]
+#[Fillable(['name', 'email', 'password', 'phone', 'address', 'city', 'postal_code', 'google_id', 'role', 'status', 'last_login_at'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -31,6 +31,14 @@ class User extends Authenticatable
             'last_login_at' => 'datetime',
             'password' => 'hashed',
         ];
+    }
+
+    /**
+     * Whether the customer has given the details checkout needs: a mobile number and a delivery address.
+     */
+    public function hasCompleteProfile(): bool
+    {
+        return filled($this->phone) && filled($this->address) && filled($this->city);
     }
 
     public function orders(): HasMany

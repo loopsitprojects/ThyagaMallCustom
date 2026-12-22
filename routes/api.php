@@ -88,6 +88,7 @@ Route::prefix('auth')->middleware('throttle:10,1')->group(function () {
 // Authenticated Customer Endpoints
 Route::middleware(['auth:sanctum', 'customer'])->prefix('user')->group(function () {
     Route::get('/me', [CustomerAuthController::class, 'me']);
+    Route::put('/profile', [CustomerAuthController::class, 'updateProfile']);
     Route::get('/orders', [CustomerAuthController::class, 'orders']);
     Route::post('/logout', [CustomerAuthController::class, 'logout']);
 });
