@@ -19,6 +19,7 @@ export const ADMIN_ROUTE_PERMISSIONS: Array<{ path: string; permission: AdminPer
   { path: '/thyaga-portal-admin/users', permission: 'users' },
   { path: '/thyaga-portal-admin/subscribers', permission: 'subscribers' },
   { path: '/thyaga-portal-admin/reports', permission: 'reports' },
+  { path: '/thyaga-portal-admin/search-insights', permission: 'search-insights' },
   { path: '/thyaga-portal-admin/maintenance', permission: 'maintenance' },
   { path: '/thyaga-portal-admin/admins', permission: 'admins' },
   { path: '/thyaga-portal-admin/email-settings', permission: 'email-settings' },
@@ -32,6 +33,7 @@ const FALLBACK_ROLE_DEFAULTS: Record<Admin['role'], AdminPermissionKey[]> = {
     'orders',
     'reports',
     'payments',
+    'search-insights',
     'store-pickup',
     'products',
     'categories',
@@ -50,6 +52,7 @@ const FALLBACK_ROLE_DEFAULTS: Record<Admin['role'], AdminPermissionKey[]> = {
   ],
   editor: [
     'dashboard',
+    'search-insights',
     'store-pickup',
     'products',
     'categories',

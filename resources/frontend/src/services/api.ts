@@ -27,6 +27,7 @@ import {
   OnboardingAdInput,
   StorePickup,
   CardPayments,
+  SearchInsights,
   CustomerProfileInput,
   SnowEffect,
   MaintenanceMode,
@@ -871,6 +872,13 @@ export const api = {
   },
 
   // Checkout store pickup location (null when switched off)
+  // What shoppers search for
+  async getAdminSearchInsights(token: string, days: number): Promise<{ success: boolean; data: SearchInsights }> {
+    return fetcher(`/admin/search-insights?days=${days}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  },
+
   // Card payment (WebXpay) on/off at checkout
   async getCardPayments(): Promise<{ success: boolean; data: CardPayments }> {
     return fetcher('/card-payments');

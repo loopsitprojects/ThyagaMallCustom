@@ -47,6 +47,7 @@ export default function PrivacyPolicyPage() {
             <li>Voucher redemption information related to Thyaga vouchers.</li>
             <li>Payment and transaction information.</li>
             <li>Website usage information including browser type, IP address, and device information.</li>
+            <li>The words you type in the search bar and how many products matched, kept for up to 12 months without your name or contact details, so we can stock what shoppers look for.</li>
           </ul>
         </section>
 

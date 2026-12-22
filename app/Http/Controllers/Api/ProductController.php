@@ -6,8 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\SearchQuery;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Throwable;
 
 class ProductController extends Controller
 {
@@ -100,6 +102,15 @@ class ProductController extends Controller
 
         $perPage = min(100, max(1, (int) $request->query('per_page', 24)));
         $products = $query->paginate($perPage);
+
+        // A new search from the search bar (not the next page of one) is saved for Admin → Search Insights.
+        if (filled($search) && $products->currentPage() === 1) {
+            try {
+                SearchQuery::record($request, (string) $search, $products->total());
+            } catch (Throwable $e) {
+                report($e);
+            }
+        }
 
         return response()->json([
             'success' => true,
