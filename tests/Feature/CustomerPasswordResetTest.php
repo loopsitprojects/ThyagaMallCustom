@@ -103,6 +103,8 @@ class CustomerPasswordResetTest extends TestCase
         // Old personal access tokens were revoked and reset token row deleted
         $this->assertSame(0, $customer->fresh()->tokens()->count());
         $this->assertNull(DB::table('password_reset_tokens')->where('email', 'kasun@example.com')->first());
+        // Using the emailed link proves the customer owns the address.
+        $this->assertNotNull($customer->fresh()->email_verified_at);
 
         // Old password fails, new password succeeds, and reused token fails
         $this->postJson('/api/auth/login', [

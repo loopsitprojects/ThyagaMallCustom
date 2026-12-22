@@ -171,6 +171,58 @@ class GoogleAuthTest extends TestCase
         $this->assertSame('google-sub-existing', $existingCustomer->google_id);
     }
 
+    private function signInWithGoogleAs(string $email): void
+    {
+        Http::fake([
+            'https://oauth2.googleapis.com/token' => Http::response(['access_token' => 'google-access-token'], 200),
+            'https://openidconnect.googleapis.com/v1/userinfo' => Http::response([
+                'sub' => 'google-sub-owner', 'email' => $email, 'email_verified' => true, 'name' => 'Kavindi Silva',
+            ], 200),
+        ]);
+
+        $urlRes = $this->getJson('/api/auth/google/url')->assertOk();
+        parse_str((string) parse_url((string) $urlRes->json('url'), PHP_URL_QUERY), $authQuery);
+
+        $this->get('/api/auth/google/callback?code=code-1&state='.urlencode((string) $authQuery['state']))->assertRedirect();
+    }
+
+    public function test_google_sign_in_shuts_out_whoever_registered_the_email_before_its_owner_proved_it(): void
+    {
+        $this->configureGoogleOAuth();
+        $squatter = User::create([
+            'name' => 'Someone Else', 'email' => 'kavindi@example.com', 'password' => Hash::make('squatter-password'),
+            'role' => 'customer', 'status' => 'active',
+        ]);
+        $squatter->createToken('customer-token');
+
+        $this->signInWithGoogleAs('kavindi@example.com');
+
+        $squatter->refresh();
+        $this->assertSame('google-sub-owner', $squatter->google_id);
+        $this->assertNotNull($squatter->email_verified_at);
+        $this->assertFalse(Hash::check('squatter-password', $squatter->password));
+        $this->assertSame(0, $squatter->tokens()->count());
+        $this->postJson('/api/auth/login', ['email' => 'kavindi@example.com', 'password' => 'squatter-password'])->assertStatus(422);
+    }
+
+    public function test_google_sign_in_keeps_the_password_of_an_account_whose_email_was_already_proved(): void
+    {
+        $this->configureGoogleOAuth();
+        $owner = User::create([
+            'name' => 'Kavindi Silva', 'email' => 'kavindi@example.com', 'password' => Hash::make('owner-password'),
+            'role' => 'customer', 'status' => 'active',
+        ]);
+        $owner->forceFill(['email_verified_at' => now()->subDay()])->save();
+        $owner->createToken('customer-token');
+
+        $this->signInWithGoogleAs('kavindi@example.com');
+
+        $owner->refresh();
+        $this->assertSame('google-sub-owner', $owner->google_id);
+        $this->assertTrue(Hash::check('owner-password', $owner->password));
+        $this->assertSame(1, $owner->tokens()->count());
+    }
+
     public function test_google_callback_blocks_non_customer_and_inactive_users(): void
     {
         $this->configureGoogleOAuth();
