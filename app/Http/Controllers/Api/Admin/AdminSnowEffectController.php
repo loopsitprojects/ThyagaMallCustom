@@ -9,7 +9,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
- * Admin → Christmas Effects: switch the storefront's falling snow and the Santa hat on the logo on or off.
+ * Admin → Christmas Effects: switch the storefront's falling snow, the Santa hat on the logo and Santa's sleigh on or off.
  */
 class AdminSnowEffectController extends Controller
 {
@@ -26,15 +26,21 @@ class AdminSnowEffectController extends Controller
     public function update(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'enabled' => 'required_without:logo_hat|boolean',
-            'logo_hat' => 'required_without:enabled|boolean',
+            'enabled' => 'required_without_all:logo_hat,santa_sleigh|boolean',
+            'logo_hat' => 'required_without_all:enabled,santa_sleigh|boolean',
+            'santa_sleigh' => 'required_without_all:enabled,logo_hat|boolean',
         ]);
 
         $snow = $this->settings->update(array_map(fn ($value) => (bool) $value, $validated));
 
         ActivityLog::record(
             'UPDATE_SNOW_EFFECT',
-            sprintf('Christmas effects: snow %s, logo hat %s', $snow['enabled'] ? 'on' : 'off', $snow['logo_hat'] ? 'on' : 'off'),
+            sprintf(
+                'Christmas effects: snow %s, logo hat %s, Santa\'s sleigh %s',
+                $snow['enabled'] ? 'on' : 'off',
+                $snow['logo_hat'] ? 'on' : 'off',
+                $snow['santa_sleigh'] ? 'on' : 'off',
+            ),
             'SiteSetting',
             null,
             $request->user(),
@@ -43,7 +49,12 @@ class AdminSnowEffectController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => sprintf('Saved: snow is %s and the logo hat is %s', $snow['enabled'] ? 'on' : 'off', $snow['logo_hat'] ? 'on' : 'off'),
+            'message' => sprintf(
+                'Saved: snow is %s, the logo hat is %s and Santa\'s sleigh is %s',
+                $snow['enabled'] ? 'on' : 'off',
+                $snow['logo_hat'] ? 'on' : 'off',
+                $snow['santa_sleigh'] ? 'on' : 'off',
+            ),
             'data' => $snow,
         ]);
     }

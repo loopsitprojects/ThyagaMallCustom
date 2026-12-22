@@ -27,7 +27,28 @@ class SnowEffectTest extends TestCase
         $this->getJson('/api/snow-effect')
             ->assertOk()
             ->assertJsonPath('data.enabled', false)
+            ->assertJsonPath('data.logo_hat', false)
+            ->assertJsonPath('data.santa_sleigh', false);
+    }
+
+    public function test_santa_sleigh_switches_on_and_off_without_changing_the_other_effects(): void
+    {
+        $token = $this->adminToken();
+        $this->withToken($token)->putJson('/api/admin/snow-effect', ['enabled' => true])->assertOk();
+
+        $this->withToken($token)->putJson('/api/admin/snow-effect', ['santa_sleigh' => true])
+            ->assertOk()
+            ->assertJsonPath('data.santa_sleigh', true)
+            ->assertJsonPath('data.enabled', true)
             ->assertJsonPath('data.logo_hat', false);
+
+        $this->getJson('/api/snow-effect')->assertJsonPath('data.santa_sleigh', true);
+
+        $this->withToken($token)->putJson('/api/admin/snow-effect', ['santa_sleigh' => false])->assertOk();
+
+        $this->getJson('/api/snow-effect')
+            ->assertJsonPath('data.santa_sleigh', false)
+            ->assertJsonPath('data.enabled', true);
     }
 
     public function test_logo_hat_switches_on_and_off_without_changing_the_snow(): void
@@ -79,6 +100,7 @@ class SnowEffectTest extends TestCase
         $this->withToken($token)->putJson('/api/admin/snow-effect', [])->assertUnprocessable()->assertJsonValidationErrors('enabled');
         $this->withToken($token)->putJson('/api/admin/snow-effect', ['enabled' => 'lots'])->assertUnprocessable()->assertJsonValidationErrors('enabled');
         $this->withToken($token)->putJson('/api/admin/snow-effect', ['logo_hat' => 'yes please'])->assertUnprocessable()->assertJsonValidationErrors('logo_hat');
+        $this->withToken($token)->putJson('/api/admin/snow-effect', ['santa_sleigh' => 'ho ho'])->assertUnprocessable()->assertJsonValidationErrors('santa_sleigh');
 
         $this->getJson('/api/snow-effect')
             ->assertJsonPath('data.enabled', false)

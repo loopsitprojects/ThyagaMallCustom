@@ -723,6 +723,8 @@ export interface SnowEffect {
   enabled: boolean;
   /** Santa hat on the header logo. */
   logo_hat: boolean;
+  /** Santa and his reindeer sleigh flying across the top of the page now and then. */
+  santa_sleigh: boolean;
 }
 
 /** Admin → Maintenance Mode: while enabled, shoppers only see the maintenance page. */

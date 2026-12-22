@@ -6,27 +6,28 @@ use App\Models\SiteSetting;
 
 /**
  * The storefront's Christmas touches, switched on and off in Admin → Christmas Effects
- * and stored as JSON in site_settings: falling snow and a Santa hat on the header logo.
+ * and stored as JSON in site_settings: falling snow, a Santa hat on the header logo and Santa's sleigh flying across the page.
  */
 class SnowEffectSettings
 {
     public const KEY = 'snow_effect';
 
     /**
-     * @return array{enabled: bool, logo_hat: bool}
+     * @return array{enabled: bool, logo_hat: bool, santa_sleigh: bool}
      */
     public function defaults(): array
     {
         return [
             'enabled' => false,
             'logo_hat' => false,
+            'santa_sleigh' => false,
         ];
     }
 
     /**
      * Saved settings merged over the defaults.
      *
-     * @return array{enabled: bool, logo_hat: bool}
+     * @return array{enabled: bool, logo_hat: bool, santa_sleigh: bool}
      */
     public function get(): array
     {
@@ -37,7 +38,7 @@ class SnowEffectSettings
 
     /**
      * @param  array<string, mixed>  $changes
-     * @return array{enabled: bool, logo_hat: bool}
+     * @return array{enabled: bool, logo_hat: bool, santa_sleigh: bool}
      */
     public function update(array $changes): array
     {

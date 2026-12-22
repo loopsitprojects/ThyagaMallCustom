@@ -188,3 +188,38 @@ html {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Santa's sleigh (Admin → Christmas Effects): flies across the screen, bobbing, with galloping reindeer. */
+@keyframes santa-flight {
+  from { transform: translateX(-110%); }
+  to { transform: translateX(calc(100vw + 30%)); }
+}
+@keyframes santa-bob {
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  50% { transform: translateY(-14px) rotate(1.5deg); }
+}
+@keyframes santa-leg {
+  0%, 100% { transform: rotate(14deg); }
+  50% { transform: rotate(-14deg); }
+}
+@keyframes santa-wave {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-22deg); }
+}
+@keyframes santa-sparkle {
+  0% { opacity: 0; transform: scale(0.4); }
+  40% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(0.2) translateY(8px); }
+}
+.santa-flight { animation: santa-flight 14s linear forwards; will-change: transform; }
+.santa-bob { animation: santa-bob 2.6s ease-in-out infinite; }
+.santa-leg { animation: santa-leg 0.42s ease-in-out infinite; transform-box: view-box; }
+.santa-leg-front { animation-direction: reverse; }
+.santa-wave { animation: santa-wave 1.1s ease-in-out infinite; transform-box: view-box; }
+.santa-sparkle {
+  position: absolute; width: 7px; height: 7px; border-radius: 9999px;
+  background: radial-gradient(circle, #fff7cc 0%, #f5c542 55%, transparent 70%);
+  animation: santa-sparkle 0.9s ease-out infinite;
+}
+@media (max-width: 640px) { .santa-flight { animation-duration: 10s; } }
+@media (prefers-reduced-motion: reduce) { .santa-flight, .santa-bob, .santa-leg, .santa-wave, .santa-sparkle { animation: none; } }
