@@ -118,6 +118,38 @@ class CustomerAuthController extends Controller
     /**
      * Get the authenticated customer's profile.
      */
+    /**
+     * Save the signed-in customer's name, mobile number and delivery address.
+     * The email address can't be changed here, as it is how the customer signs in.
+     */
+    public function updateProfile(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'phone' => ['required', 'string', 'max:30', 'regex:/^[0-9+\-\s()]{9,20}$/'],
+            'address' => 'required|string|max:500',
+            'city' => 'required|string|max:120',
+            'postal_code' => 'nullable|string|max:20',
+        ], [
+            'phone.required' => 'Mobile number is required.',
+            'phone.regex' => 'Please enter a valid mobile number.',
+            'address.required' => 'Delivery address is required.',
+            'city.required' => 'City is required.',
+        ]);
+
+        $user = $request->user();
+        $user->update(array_map(
+            fn (?string $value): ?string => $value === null || trim($value) === '' ? null : trim($value),
+            $validated + ['postal_code' => null],
+        ));
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Your details have been saved.',
+            'user' => $this->customerProfile($user->fresh()),
+        ]);
+    }
+
     public function me(Request $request): JsonResponse
     {
         $user = $request->user();
@@ -126,16 +158,7 @@ class CustomerAuthController extends Controller
 
         return response()->json([
             'success' => true,
-            'user' => [
-                'id' => $user->id,
-                'name' => $user->name,
-                'email' => $user->email,
-                'phone' => $user->phone,
-                'role' => $user->role,
-                'status' => $user->status,
-                'created_at' => $user->created_at,
-                'orders_count' => $ordersCount,
-            ],
+            'user' => $this->customerProfile($user) + ['orders_count' => $ordersCount],
         ]);
     }
 
@@ -528,16 +551,31 @@ class CustomerAuthController extends Controller
             'success' => true,
             'message' => $message,
             'token' => $token,
-            'user' => [
-                'id' => $user->id,
-                'name' => $user->name,
-                'email' => $user->email,
-                'phone' => $user->phone,
-                'role' => $user->role,
-                'status' => $user->status,
-                'created_at' => $user->created_at,
-            ],
+            'user' => $this->customerProfile($user),
         ], $extra), $status);
+    }
+
+    /**
+     * The customer details the storefront shows and fills checkout with.
+     *
+     * @return array<string, mixed>
+     */
+    private function customerProfile(User $user): array
+    {
+        return [
+            'id' => $user->id,
+            'name' => $user->name,
+            'email' => $user->email,
+            'phone' => $user->phone,
+            'address' => $user->address,
+            'city' => $user->city,
+            'postal_code' => $user->postal_code,
+            'profile_complete' => $user->hasCompleteProfile(),
+            'signed_in_with_google' => $user->google_id !== null,
+            'role' => $user->role,
+            'status' => $user->status,
+            'created_at' => $user->created_at,
+        ];
     }
 
     /**

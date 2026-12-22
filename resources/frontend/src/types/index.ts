@@ -566,10 +566,25 @@ export interface CustomerAuthUser {
   name: string;
   email: string;
   phone?: string | null;
+  /** Saved delivery address, used to fill in checkout. */
+  address?: string | null;
+  city?: string | null;
+  postal_code?: string | null;
+  /** Whether the mobile number and delivery address have been given. */
+  profile_complete?: boolean;
+  signed_in_with_google?: boolean;
   role: string;
   status: string;
   created_at?: string;
   orders_count?: number;
+}
+
+export interface CustomerProfileInput {
+  name: string;
+  phone: string;
+  address: string;
+  city: string;
+  postal_code?: string | null;
 }
 
 export interface CustomerAuthResponse {

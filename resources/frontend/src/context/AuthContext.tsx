@@ -1,7 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { CustomerAuthUser } from '@/types';
+import { CustomerAuthUser, CustomerProfileInput } from '@/types';
 import { api } from '@/services/api';
 
 interface AuthContextType {
@@ -26,6 +26,11 @@ interface AuthContextType {
   }) => Promise<{ success: boolean; message?: string }>;
   logout: () => Promise<void>;
   refreshProfile: () => Promise<void>;
+  /** Saves name, mobile number and delivery address; throws with the server's message if they are refused. */
+  updateProfile: (data: CustomerProfileInput) => Promise<string>;
+  /** True after a Google sign-in when the mobile number or delivery address is still missing. */
+  isProfilePromptOpen: boolean;
+  closeProfilePrompt: () => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -37,6 +42,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<CustomerAuthUser | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isProfilePromptOpen, setIsProfilePromptOpen] = useState(false);
+
+  const storeUser = (nextUser: CustomerAuthUser) => {
+    setUser(nextUser);
+    localStorage.setItem(USER_KEY, JSON.stringify(nextUser));
+  };
 
   // Initialize session from localStorage
   useEffect(() => {
@@ -123,6 +134,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     localStorage.removeItem(USER_KEY);
     setToken(null);
     setUser(null);
+    setIsProfilePromptOpen(false);
+  };
+
+  const updateProfile = async (data: CustomerProfileInput) => {
+    if (!token) {
+      throw new Error('Please sign in again to save your details.');
+    }
+    const res = await api.customerUpdateProfile(token, data);
+    storeUser(res.user);
+    if (res.user.profile_complete) {
+      setIsProfilePromptOpen(false);
+    }
+    return res.message;
   };
 
   const refreshProfile = async () => {
@@ -146,6 +170,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setUser(res.user);
         localStorage.setItem(TOKEN_KEY, res.token);
         localStorage.setItem(USER_KEY, JSON.stringify(res.user));
+        // Asked on every Google sign-in until the details are given; "Remind me later" only closes it.
+        setIsProfilePromptOpen(res.user.profile_complete === false);
         return {
           success: true,
           message: res.message,
@@ -172,6 +198,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         register,
         logout,
         refreshProfile,
+        updateProfile,
+        isProfilePromptOpen,
+        closeProfilePrompt: () => setIsProfilePromptOpen(false),
       }}
     >
       {children}

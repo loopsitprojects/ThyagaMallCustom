@@ -27,6 +27,7 @@ import {
   OnboardingAdInput,
   StorePickup,
   CardPayments,
+  CustomerProfileInput,
   SnowEffect,
   MaintenanceMode,
   CategoryInput,
@@ -180,6 +181,14 @@ export const api = {
     return fetcher('/auth/reset-password', {
       method: 'POST',
       recaptchaAction: 'reset_password',
+      body: JSON.stringify(data),
+    });
+  },
+
+  async customerUpdateProfile(token: string, data: CustomerProfileInput): Promise<{ success: boolean; message: string; user: CustomerAuthUser }> {
+    return fetcher('/user/profile', {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${token}` },
       body: JSON.stringify(data),
     });
   },

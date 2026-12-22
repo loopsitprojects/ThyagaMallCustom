@@ -15,6 +15,7 @@ import SnowEffect from '@/components/common/SnowEffect';
 import SantaSleigh from '@/components/common/SantaSleigh';
 import MaintenancePage from '@/components/common/MaintenancePage';
 import CookieNotice from '@/components/common/CookieNotice';
+import CompleteProfileDialog from '@/components/account/CompleteProfileDialog';
 import { useMaintenanceMode } from '@/hooks/useMaintenanceMode';
 
 export default function StorefrontShell({ children }: { children: React.ReactNode }) {
@@ -52,6 +53,7 @@ export default function StorefrontShell({ children }: { children: React.ReactNod
         <SnowEffect />
         <SantaSleigh />
         <CookieNotice />
+        <CompleteProfileDialog />
       </div>
     </>
   );
