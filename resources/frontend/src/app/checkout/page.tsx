@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
 import { cartLineProblem, useCart } from '@/context/CartContext';
+import { minimumQuantity } from '@/utils/stock';
 import { useAuth } from '@/context/AuthContext';
 import { rememberLastOrder } from '@/utils/lastOrder';
 import { api } from '@/services/api';
@@ -28,6 +29,9 @@ import {
   Check,
   Store,
   MapPin,
+  Minus,
+  Plus,
+  Trash2,
 } from 'lucide-react';
 import { ThyagaVoucherDetails, ThyagaRedemption, StorePickup } from '@/types';
 import {
@@ -81,6 +85,7 @@ export default function CheckoutPage() {
     clearCart,
     openDrawer,
     removeFromCart,
+    updateQuantity,
     refreshStock,
     hasUnavailableItems,
   } = useCart();
@@ -1378,7 +1383,42 @@ export default function CheckoutPage() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <h4 className="font-semibold text-gray-800 line-clamp-1">{item.product.name}</h4>
-                    <span className="text-gray-400">Qty: {item.quantity}</span>
+                    <div className="mt-1 flex items-center gap-2">
+                      {/* Quantity stepper, kept between the product's minimum and the stock left */}
+                      <div className="flex items-center border border-gray-200 rounded-md overflow-hidden">
+                        <button
+                          type="button"
+                          onClick={() => updateQuantity(item.product.id, item.quantity - 1)}
+                          disabled={isSubmitting || item.quantity <= minimumQuantity(item.product)}
+                          className="p-1 hover:bg-gray-100 text-gray-600 transition cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+                          aria-label={`Decrease quantity of ${item.product.name}`}
+                        >
+                          <Minus className="w-3 h-3" />
+                        </button>
+                        <span className="px-2.5 py-0.5 text-xs font-semibold text-gray-800 min-w-7 text-center" aria-live="polite">
+                          {item.quantity}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => updateQuantity(item.product.id, item.quantity + 1)}
+                          disabled={isSubmitting || item.quantity >= item.product.stock_quantity}
+                          className="p-1 hover:bg-gray-100 text-gray-600 transition cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+                          aria-label={`Increase quantity of ${item.product.name}`}
+                        >
+                          <Plus className="w-3 h-3" />
+                        </button>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => removeFromCart(item.product.id)}
+                        disabled={isSubmitting}
+                        className="p-1 text-gray-400 hover:text-red-600 transition cursor-pointer disabled:opacity-30"
+                        aria-label={`Remove ${item.product.name}`}
+                        title="Remove"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                     {problem && (
                       <div className="mt-0.5 flex flex-wrap items-center gap-x-2 font-bold text-red-600">
                         <span>{problem}</span>
