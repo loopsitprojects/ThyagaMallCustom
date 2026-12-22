@@ -43,6 +43,7 @@ import {
   MerchantPaymentScheduleOverview,
   SearchSuggestions,
 } from '@/types';
+import { getRecaptchaToken } from '@/utils/recaptcha';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8001/api';
 
@@ -57,16 +58,29 @@ export class ApiError extends Error {
   }
 }
 
-async function fetcher<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+type FetcherOptions = RequestInit & {
+  /** Sends a reCAPTCHA v3 token for this action; the server route checks it with recaptcha:{action}. */
+  recaptchaAction?: string;
+};
+
+async function fetcher<T>(endpoint: string, options: FetcherOptions = {}): Promise<T> {
+  const { recaptchaAction, ...requestOptions } = options;
   const url = `${API_BASE}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     'Accept': 'application/json',
-    ...(options.headers as Record<string, string> || {}),
+    ...(requestOptions.headers as Record<string, string> || {}),
   };
 
+  if (recaptchaAction) {
+    const token = await getRecaptchaToken(recaptchaAction);
+    if (token) {
+      headers['X-Recaptcha-Token'] = token;
+    }
+  }
+
   const res = await fetch(url, {
-    ...options,
+    ...requestOptions,
     headers,
     cache: 'no-store', // dynamic for ecommerce freshness
   });
@@ -117,6 +131,7 @@ export const api = {
   }): Promise<CustomerAuthResponse> {
     return fetcher('/auth/register', {
       method: 'POST',
+      recaptchaAction: 'register',
       body: JSON.stringify(data),
     });
   },
@@ -127,6 +142,7 @@ export const api = {
   }): Promise<CustomerAuthResponse> {
     return fetcher('/auth/login', {
       method: 'POST',
+      recaptchaAction: 'login',
       body: JSON.stringify(data),
     });
   },
@@ -150,6 +166,7 @@ export const api = {
   async customerForgotPassword(email: string): Promise<{ success: boolean; message: string }> {
     return fetcher('/auth/forgot-password', {
       method: 'POST',
+      recaptchaAction: 'forgot_password',
       body: JSON.stringify({ email }),
     });
   },
@@ -162,6 +179,7 @@ export const api = {
   }): Promise<{ success: boolean; message: string }> {
     return fetcher('/auth/reset-password', {
       method: 'POST',
+      recaptchaAction: 'reset_password',
       body: JSON.stringify(data),
     });
   },
@@ -501,7 +519,7 @@ export const api = {
     message: string;
     error_code?: string;
   }> {
-    return fetcher(`/vouchers/thyaga/details/${encodeURIComponent(code)}`);
+    return fetcher(`/vouchers/thyaga/details/${encodeURIComponent(code)}`, { recaptchaAction: 'voucher_lookup' });
   },
 
   async initiateThyagaRedemption(voucherId: string, amount: number): Promise<{
@@ -512,6 +530,7 @@ export const api = {
   }> {
     return fetcher('/vouchers/thyaga/initiate', {
       method: 'POST',
+      recaptchaAction: 'voucher_otp',
       body: JSON.stringify({ voucher_id: voucherId, amount }),
     });
   },
@@ -665,6 +684,7 @@ export const api = {
   async requestRestockAlert(productSlug: string, email: string): Promise<{ success: boolean; message: string }> {
     return fetcher(`/products/${encodeURIComponent(productSlug)}/restock-alerts`, {
       method: 'POST',
+      recaptchaAction: 'restock_alert',
       body: JSON.stringify({ email }),
     });
   },
@@ -888,6 +908,7 @@ export const api = {
   }> {
     return fetcher('/newsletter/subscribe', {
       method: 'POST',
+      recaptchaAction: 'newsletter',
       body: JSON.stringify({ email, source }),
     });
   },
@@ -930,6 +951,7 @@ export const api = {
   }> {
     return fetcher('/orders', {
       method: 'POST',
+      recaptchaAction: 'place_order',
       body: JSON.stringify(orderData),
     });
   },
@@ -971,6 +993,7 @@ export const api = {
   }> {
     return fetcher('/admin/login', {
       method: 'POST',
+      recaptchaAction: 'admin_login',
       body: JSON.stringify({ email, password }),
     });
   },
