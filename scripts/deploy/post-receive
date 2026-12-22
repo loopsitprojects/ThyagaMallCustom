@@ -74,10 +74,19 @@ deploy() {
     sudo systemctl reload php8.3-fpm
     trap - ERR
 
-    local home api
+    local home api api_ok
     home=$("${SITE_CHECK[@]}" https://mall.thyaga.lk/)
     api=$("${SITE_CHECK[@]}" https://mall.thyaga.lk/api/categories)
-    if [ "$home" != 200 ] || [ "$api" != 200 ]; then
+    # Admin → Maintenance Mode makes the storefront API answer 503 on purpose; that still counts as working.
+    if [ "$api" = 503 ] && curl -sk -m 30 --resolve mall.thyaga.lk:443:127.0.0.1 https://mall.thyaga.lk/api/maintenance | grep -q '"enabled":true'; then
+        api="200, store in maintenance mode"
+        api_ok=1
+    elif [ "$api" = 200 ]; then
+        api_ok=1
+    else
+        api_ok=0
+    fi
+    if [ "$home" != 200 ] || [ "$api_ok" != 1 ]; then
         echo "Site check failed (home $home, api $api)."
         if [ -n "$previous" ] && [ -d "$previous" ]; then
             ln -sfn "$previous" "$APP/current.new" && mv -Tf "$APP/current.new" "$APP/current"

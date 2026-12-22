@@ -352,6 +352,7 @@ export type AdminPermissionKey =
   | 'home-sections'
   | 'onboarding-ad'
   | 'snow-effect'
+  | 'maintenance'
   | 'reviews'
   | 'restock-alerts'
   | 'users'
@@ -722,6 +723,13 @@ export interface SnowEffect {
   enabled: boolean;
   /** Santa hat on the header logo. */
   logo_hat: boolean;
+}
+
+/** Admin → Maintenance Mode: while enabled, shoppers only see the maintenance page. */
+export interface MaintenanceMode {
+  enabled: boolean;
+  /** Optional note shown on the maintenance page (falls back to a standard message). */
+  message: string | null;
 }
 
 export interface StorePickup {

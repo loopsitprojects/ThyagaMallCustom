@@ -11,6 +11,7 @@ import {
   GalleryHorizontalEnd,
   Megaphone,
   Snowflake,
+  Wrench,
   MapPin,
   BellRing,
   Flame,
@@ -35,6 +36,7 @@ import {
   } from 'lucide-react';
 import { Admin, AdminPermissionKey } from '@/types';
 import { api } from '@/services/api';
+import { useMaintenanceMode } from '@/hooks/useMaintenanceMode';
 import { getAssetUrl } from '@/utils/assets';
 import {
   getFirstAllowedAdminPath,
@@ -52,6 +54,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [showLogoutModal, setShowLogoutModal] = useState(false);
+  const maintenance = useMaintenanceMode();
 
   // Strictly identify login route (never false-positive on dashboard or other admin routes)
   const isLoginPage = Boolean(
@@ -200,6 +203,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     { label: 'Customers', href: '/thyaga-portal-admin/users', icon: Users, permission: 'users' },
     { label: 'Subscribers', href: '/thyaga-portal-admin/subscribers', icon: Mail, permission: 'subscribers' },
     { label: 'Reports', href: '/thyaga-portal-admin/reports', icon: BarChart3, permission: 'reports' },
+    { label: 'Maintenance Mode', href: '/thyaga-portal-admin/maintenance', icon: Wrench, permission: 'maintenance' },
     { label: 'Administrators', href: '/thyaga-portal-admin/admins', icon: ShieldCheck, permission: 'admins' },
     { label: 'Email Settings', href: '/thyaga-portal-admin/email-settings', icon: MailCheck, permission: 'email-settings' },
     { label: 'Activity Logs', href: '/thyaga-portal-admin/activity-logs', icon: Activity, permission: 'activity-logs' },
@@ -239,6 +243,17 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </div>
 
         <div className="flex items-center gap-3 sm:gap-4">
+          {maintenance.enabled && (
+            <Link
+              href="/thyaga-portal-admin/maintenance"
+              className="flex items-center gap-1.5 text-[11px] font-bold text-red-700 bg-red-50 border border-red-200 px-2.5 py-1.5 rounded-lg hover:bg-red-100 transition"
+              title="The store is closed for maintenance"
+            >
+              <Wrench className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Store closed for maintenance</span>
+              <span className="sm:hidden">Closed</span>
+            </Link>
+          )}
           <Link
             href="/"
             target="_blank"

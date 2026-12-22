@@ -32,6 +32,7 @@ class AdminPermissions
         ['key' => 'restock-alerts', 'label' => 'Restock Alerts', 'group' => 'Customers & Engagement', 'description' => 'View customer out-of-stock notification requests'],
         ['key' => 'users', 'label' => 'Customers', 'group' => 'Customers & Engagement', 'description' => 'View and manage customer accounts'],
         ['key' => 'subscribers', 'label' => 'Subscribers', 'group' => 'Customers & Engagement', 'description' => 'Manage newsletter email subscribers'],
+        ['key' => 'maintenance', 'label' => 'Maintenance Mode', 'group' => 'Administration', 'description' => 'Close the store to all shoppers for maintenance, or open it again'],
         ['key' => 'admins', 'label' => 'Administrators & Permissions', 'group' => 'Administration', 'description' => 'Manage staff accounts and role permissions'],
         ['key' => 'email-settings', 'label' => 'Email Settings', 'group' => 'Administration', 'description' => 'Configure order alert notification recipients'],
         ['key' => 'activity-logs', 'label' => 'Activity Logs', 'group' => 'Administration', 'description' => 'Audit staff logins and administrative changes'],
@@ -83,6 +84,7 @@ class AdminPermissions
             'restock-alerts',
             'users',
             'subscribers',
+            'maintenance',
         ],
         'editor' => [
             'dashboard',
