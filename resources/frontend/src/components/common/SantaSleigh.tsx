@@ -3,6 +3,15 @@
 import React, { useEffect, useState } from 'react';
 import { useChristmasEffects } from '@/hooks/useChristmasEffects';
 
+/** A trail of twinkling gold stars behind the sleigh. */
+const SPARKLES = [
+  { left: '-3%', top: '70%', delay: '0s', size: 10 },
+  { left: '-9%', top: '58%', delay: '0.25s', size: 7 },
+  { left: '-15%', top: '76%', delay: '0.5s', size: 9 },
+  { left: '-22%', top: '62%', delay: '0.75s', size: 6 },
+  { left: '-29%', top: '72%', delay: '1s', size: 8 },
+];
+
 /** First flight a few seconds after the page opens, then one every 25–45 seconds. */
 const FIRST_FLIGHT_MS = 4000;
 const PAUSE_MIN_MS = 25000;
@@ -96,7 +105,7 @@ export function SleighArt() {
  */
 export default function SantaSleigh() {
   const { santa_sleigh: enabled } = useChristmasEffects();
-  const [flight, setFlight] = useState<{ id: number; top: number } | null>(null);
+  const [flight, setFlight] = useState<number | null>(null);
 
   useEffect(() => {
     if (!enabled) return;
@@ -113,8 +122,7 @@ export default function SantaSleigh() {
           return;
         }
         id += 1;
-        // Somewhere in the upper part of the screen, below the sticky header.
-        setFlight({ id, top: 14 + Math.random() * 16 });
+        setFlight(id);
       }, delay);
     };
 
@@ -135,19 +143,26 @@ export default function SantaSleigh() {
   if (!enabled || !flight) return null;
 
   return (
-    <div className="fixed inset-x-0 z-[35] pointer-events-none overflow-hidden py-8 print:hidden" style={{ top: `calc(${flight.top}vh - 2rem)` }} aria-hidden="true">
+    // Flies through the "sky" over the header, above the page content and below the cart and menus.
+    <div className="fixed inset-x-0 top-0 h-36 sm:h-40 z-[45] pointer-events-none overflow-hidden print:hidden" aria-hidden="true">
       <div
-        key={flight.id}
-        className="santa-flight w-[clamp(200px,28vw,360px)]"
+        key={flight}
+        className="santa-flight w-[clamp(230px,26vw,330px)]"
         onAnimationEnd={(event) => {
           if (event.target === event.currentTarget) window.dispatchEvent(new Event('santa-flight-end'));
         }}
       >
-        <div className="santa-bob relative drop-shadow-[0_4px_6px_rgba(0,0,0,0.18)]">
-          <span className="santa-sparkle" style={{ left: '-4%', top: '74%' }} />
-          <span className="santa-sparkle" style={{ left: '-12%', top: '66%', animationDelay: '0.3s' }} />
-          <span className="santa-sparkle" style={{ left: '-20%', top: '78%', animationDelay: '0.6s' }} />
-          <SleighArt />
+        <div className="santa-arc">
+          <div className="santa-bob relative">
+            {SPARKLES.map((sparkle, index) => (
+              <span
+                key={index}
+                className="santa-sparkle"
+                style={{ left: sparkle.left, top: sparkle.top, animationDelay: sparkle.delay, width: sparkle.size, height: sparkle.size }}
+              />
+            ))}
+            <SleighArt />
+          </div>
         </div>
       </div>
     </div>
