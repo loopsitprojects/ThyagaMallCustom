@@ -143,6 +143,8 @@ export default function ProductClient() {
   const inStock = isPurchasable(product);
   // Never below the product's minimum purchase.
   const chosenQuantity = Math.max(quantity, minimum);
+  // The price box shows the total for the chosen quantity.
+  const formatRs = (amount: number) => amount.toLocaleString('en-US', { minimumFractionDigits: 2 });
 
   const handleAddToCart = () => {
     addToCart(product, chosenQuantity);
@@ -258,20 +260,25 @@ export default function ProductClient() {
             {/* Price Box */}
             <div className="bg-purple-50/60 rounded-xl p-4 border border-purple-100 mb-5">
               <div className="flex items-baseline gap-3">
-                <span className="text-2xl sm:text-3xl font-black text-[#36135d]">
-                  Rs. {currentPrice.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                <span className="text-2xl sm:text-3xl font-black text-[#36135d]" aria-live="polite">
+                  Rs. {formatRs(currentPrice * chosenQuantity)}
                 </span>
                 {discountAmount > 0 && (
                   <>
                     <span className="text-sm text-gray-400 line-through">
-                      Rs. {regularPrice.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                      Rs. {formatRs(regularPrice * chosenQuantity)}
                     </span>
                     <span className="bg-[#dc2626] text-white text-xs font-bold px-2 py-0.5 rounded">
-                      Save Rs. {discountAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                      Save Rs. {formatRs(discountAmount * chosenQuantity)}
                     </span>
                   </>
                 )}
               </div>
+              {chosenQuantity > 1 && (
+                <p className="text-xs text-gray-500 mt-1">
+                  {chosenQuantity} × Rs. {formatRs(currentPrice)} each
+                </p>
+              )}
               <div className="flex items-center justify-between gap-2 mt-2 pt-2 border-t border-purple-100/70 flex-wrap">
                 <p className="text-[11px] text-gray-500">
                   Inclusive of all taxes & warranty coverage.
@@ -309,6 +316,7 @@ export default function ProductClient() {
                   onClick={() => setQuantity(Math.max(minimum, chosenQuantity - 1))}
                   className="p-2 hover:bg-gray-100 text-gray-600 transition cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
                   disabled={chosenQuantity <= minimum}
+                  aria-label="Decrease quantity"
                 >
                   <Minus className="w-3.5 h-3.5" />
                 </button>
@@ -317,6 +325,7 @@ export default function ProductClient() {
                   onClick={() => setQuantity(chosenQuantity + 1)}
                   className="p-2 hover:bg-gray-100 text-gray-600 transition cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
                   disabled={chosenQuantity >= product.stock_quantity}
+                  aria-label="Increase quantity"
                 >
                   <Plus className="w-3.5 h-3.5" />
                 </button>
