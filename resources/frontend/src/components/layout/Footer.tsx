@@ -15,6 +15,7 @@ import {
   CreditCard,
 } from 'lucide-react';
 import { getAssetUrl } from '@/utils/assets';
+import { openCookieSettings } from '@/hooks/useCookieConsent';
 import { SHOW_BANK_TRANSFER, SHOW_CASH_ON_DELIVERY } from '@/utils/paymentMethods';
 import { useFlashSale } from '@/context/FlashSaleContext';
 import { useCategories, categoryHref } from '@/hooks/useCategories';
@@ -331,7 +332,7 @@ export default function Footer() {
       <div className="relative z-10 border-t border-white/15 py-4 text-purple-100/80 text-xs">
         <div className="max-w-site mx-auto px-4 lg:px-6 flex flex-col sm:flex-row items-center justify-between gap-2.5 text-center sm:text-left">
           <span>&copy; {new Date().getFullYear()} mall.thyaga.lk. All rights reserved.</span>
-          <div className="flex items-center gap-3.5">
+          <div className="flex flex-wrap items-center justify-center gap-x-3.5 gap-y-1.5">
             <Link href="/privacy" className="hover:text-white transition">
               Privacy Policy
             </Link>
@@ -339,6 +340,10 @@ export default function Footer() {
             <Link href="/terms" className="hover:text-white transition">
               Terms of Service
             </Link>
+            <span className="text-white/30">&bull;</span>
+            <button type="button" onClick={openCookieSettings} className="hover:text-white transition cursor-pointer">
+              Cookie Settings
+            </button>
             <span className="text-white/30">&bull;</span>
             <Link href="/faq" className="hover:text-white transition">
               FAQs
