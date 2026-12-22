@@ -2,6 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import { Shield, ChevronRight, Mail, Phone, MapPin } from 'lucide-react';
 import type { Metadata } from 'next';
+import CookieSettingsButton from '@/components/common/CookieSettingsButton';
 
 export const metadata: Metadata = {
   title: 'Privacy Policy | Thyaga Mall',
@@ -109,8 +110,34 @@ export default function PrivacyPolicyPage() {
             <span>Cookies and Website Tracking</span>
           </h2>
           <p className="text-gray-600">
-            Our website may use cookies and similar technologies to improve website performance and enhance the user experience.
+            Our website uses cookies and similar technologies to keep the store working and, with your permission, to understand how it is used.
           </p>
+          <ul className="list-disc pl-5 space-y-1.5 text-gray-600">
+            <li>
+              <strong className="text-gray-800">Essential storage:</strong> your cart, wishlist, sign-in and cookie choice are kept on your device
+              so the store works. These are always on.
+            </li>
+            <li>
+              <strong className="text-gray-800">Analytics cookies (optional):</strong> if you accept them, we use Google Analytics, provided by
+              Google, to see how visitors find and use Thyaga Mall, such as the pages viewed, the device and browser used and the general
+              location. It sets the <code className="text-[11px]">_ga</code> cookies, which last up to 2 years. We use this only in summary to
+              improve the store; it does not include your name, contact details or payment details.
+            </li>
+          </ul>
+          <p className="text-gray-600">
+            Analytics cookies are only used after you accept them in the cookie notice, and you can change your choice at any time. Learn more
+            about how Google uses this information at{' '}
+            <a
+              href="https://policies.google.com/technologies/partner-sites"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[#36135d] font-semibold hover:underline"
+            >
+              policies.google.com
+            </a>
+            .
+          </p>
+          <CookieSettingsButton />
         </section>
 
         <hr className="border-gray-100" />
