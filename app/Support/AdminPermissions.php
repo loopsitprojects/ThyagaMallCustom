@@ -27,7 +27,7 @@ class AdminPermissions
         ['key' => 'hero-slides', 'label' => 'Hero Slides', 'group' => 'Storefront Content', 'description' => 'Configure 3D hero slides and image carousels'],
         ['key' => 'home-sections', 'label' => 'Homepage Sections', 'group' => 'Storefront Content', 'description' => 'Curate Trending & Best Sellers homepage products'],
         ['key' => 'onboarding-ad', 'label' => 'Onboarding Ad', 'group' => 'Storefront Content', 'description' => 'Configure welcome popup ad banner'],
-        ['key' => 'snow-effect', 'label' => 'Christmas Effects', 'group' => 'Storefront Content', 'description' => 'Switch the storefront snowfall and the Santa hat on the logo on or off'],
+        ['key' => 'snow-effect', 'label' => 'Christmas Effects', 'group' => 'Storefront Content', 'description' => 'Switch the storefront snowfall, the Santa hat on the logo and Santa\'s sleigh on or off'],
         ['key' => 'reviews', 'label' => 'Reviews', 'group' => 'Customers & Engagement', 'description' => 'Moderate customer product reviews'],
         ['key' => 'restock-alerts', 'label' => 'Restock Alerts', 'group' => 'Customers & Engagement', 'description' => 'View customer out-of-stock notification requests'],
         ['key' => 'users', 'label' => 'Customers', 'group' => 'Customers & Engagement', 'description' => 'View and manage customer accounts'],

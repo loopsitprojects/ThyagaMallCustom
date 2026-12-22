@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { api } from '@/services/api';
 import { SnowEffect } from '@/types';
 
-const ALL_OFF: SnowEffect = { enabled: false, logo_hat: false };
+const ALL_OFF: SnowEffect = { enabled: false, logo_hat: false, santa_sleigh: false };
 
 // One request per page load, shared by the snowfall and the logo hat.
 let cachedEffects: Promise<SnowEffect> | null = null;

@@ -6,6 +6,7 @@ import { api } from '@/services/api';
 import { SnowEffect } from '@/types';
 import Spinner from '@/components/common/Spinner';
 import ChristmasHat from '@/components/common/ChristmasHat';
+import { SleighArt } from '@/components/common/SantaSleigh';
 import { getAssetUrl } from '@/utils/assets';
 
 type EffectKey = keyof SnowEffect;
@@ -134,6 +135,20 @@ export default function AdminChristmasEffectsPage() {
           </div>
         </div>
         {switchButton('logo_hat', 'Hat on the logo')}
+      </section>
+
+      <section className="bg-white rounded-2xl border border-gray-200/80 p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-5">
+          <div className="shrink-0 w-36 rounded-xl bg-linear-to-b from-sky-900 to-indigo-950 px-2 py-3">
+            <SleighArt />
+          </div>
+          <div className="space-y-1.5 text-xs text-gray-600">
+            <h2 className="text-sm font-black text-gray-900">Santa&apos;s sleigh</h2>
+            <p>Santa waves from his sleigh of presents as his reindeer pull it across the top of the page, about every half a minute.</p>
+            <p className="text-[11px] text-gray-400">It never blocks clicks, waits while the tab is in the background, and visitors who reduce motion don&apos;t see it.</p>
+          </div>
+        </div>
+        {switchButton('santa_sleigh', 'Santa is flying')}
       </section>
 
       <p className="text-[11px] text-gray-400">The admin portal never shows these effects.</p>
