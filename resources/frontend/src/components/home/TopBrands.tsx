@@ -33,7 +33,25 @@ const WORDMARKS: Record<string, { label?: string; fontClass: string }> = {
   geepas: { label: 'GEEPAS', fontClass: 'font-black tracking-wider text-red-700 text-sm' },
 };
 
-const DEFAULT_WORDMARK = 'font-black tracking-tight text-gray-800 text-sm uppercase';
+const DEFAULT_WORDMARK = 'font-black tracking-tight text-gray-800 uppercase';
+
+/**
+ * Picks a text size for a brand name with no logo, so long names fit the tile on up to two lines
+ * instead of being cut off with an ellipsis.
+ */
+function wordmarkSizeClass(name: string): string {
+  const longestWord = Math.max(...name.split(/\s+/).map((word) => word.length));
+
+  if (name.length > 16 || longestWord > 10) {
+    return 'text-[9px] sm:text-[11px]';
+  }
+
+  if (name.length > 9) {
+    return 'text-[11px] sm:text-xs';
+  }
+
+  return 'text-xs sm:text-sm';
+}
 
 /** Fewer than this many brands look sparse in a marquee, so show a static row instead. */
 const MIN_FOR_MARQUEE = 5;
@@ -62,7 +80,7 @@ function BrandTile({ brand, hidden }: { brand: Brand; hidden?: boolean }) {
         />
       ) : (
         <span
-          className={`${wordmark?.fontClass ?? DEFAULT_WORDMARK} truncate max-w-full group-hover:scale-110 transition-transform duration-300 select-none`}
+          className={`${wordmark?.fontClass ?? `${DEFAULT_WORDMARK} ${wordmarkSizeClass(brand.name)}`} line-clamp-2 wrap-break-word leading-tight max-w-full group-hover:scale-110 transition-transform duration-300 select-none`}
         >
           {wordmark?.label ?? brand.name}
         </span>
