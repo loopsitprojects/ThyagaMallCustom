@@ -6,6 +6,7 @@ use App\Models\ActivityLog;
 use App\Models\Admin;
 use App\Models\Order;
 use App\Models\Product;
+use App\Services\CardPaymentSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -23,6 +24,7 @@ class WebxpayCallbackTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        app(CardPaymentSettings::class)->update(true);
 
         Mail::fake();
         Http::preventStrayRequests();

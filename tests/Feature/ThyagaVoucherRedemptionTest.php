@@ -2,12 +2,15 @@
 
 namespace Tests\Feature;
 
+use App\Models\Admin;
 use App\Models\Order;
 use App\Models\Product;
+use App\Services\CardPaymentSettings;
 use App\Services\WebxpayService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Routing\Middleware\ThrottleRequests;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -22,6 +25,7 @@ class ThyagaVoucherRedemptionTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        app(CardPaymentSettings::class)->update(true);
 
         Mail::fake();
         config([
@@ -142,6 +146,33 @@ class ThyagaVoucherRedemptionTest extends TestCase
         Http::assertSent(fn (Request $request): bool => $request->url() === self::API.'complete-redemption'
             && $request['redemptionId'] === 'RED-1'
             && $request['referenceCode'] === $order->order_number);
+    }
+
+    public function test_order_saves_the_verified_voucher_number_and_staff_can_search_by_it(): void
+    {
+        $this->fakeThyaga();
+        $this->getJson('/api/vouchers/thyaga/details/09297673ZW')->assertOk();
+        $this->postJson('/api/vouchers/thyaga/initiate', ['voucher_id' => 'VCH-1', 'amount' => 1000])->assertOk();
+        $this->postJson('/api/vouchers/thyaga/verify-otp', [
+            'redemption_id' => 'RED-1', 'amount' => 1000, 'otp' => '123456', 'voucher_code' => '09297673zw',
+        ])->assertOk();
+
+        $this->postJson('/api/orders', ['voucher_code' => 'SOMEONE-ELSE'] + $this->orderPayload($this->product(), 'card'))->assertCreated();
+
+        $order = Order::firstOrFail();
+        $this->assertSame('09297673ZW', $order->voucher_code);
+        $this->assertSame('RED-1', $order->voucher_redemption_id);
+
+        $adminToken = Admin::create([
+            'name' => 'Admin', 'email' => 'admin@example.com', 'password' => Hash::make('admin-pass-123'),
+            'role' => 'super_admin', 'status' => 'active',
+        ])->createToken('admin-token', ['admin'])->plainTextToken;
+
+        $this->withToken($adminToken)->getJson('/api/admin/orders?search=09297673ZW')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.order_number', $order->order_number);
+        $this->withToken($adminToken)->getJson('/api/admin/orders?search=NOT-A-VOUCHER')->assertOk()->assertJsonCount(0, 'data');
     }
 
     public function test_order_is_rejected_for_a_redemption_this_server_never_verified(): void

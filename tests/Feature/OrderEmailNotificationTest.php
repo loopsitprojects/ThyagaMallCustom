@@ -9,6 +9,7 @@ use App\Models\Merchant;
 use App\Models\Order;
 use App\Models\OrderNotificationRecipient;
 use App\Models\Product;
+use App\Services\CardPaymentSettings;
 use App\Services\OrderNumberSettings;
 use App\Services\WebxpayService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -20,6 +21,13 @@ use Tests\TestCase;
 class OrderEmailNotificationTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        app(CardPaymentSettings::class)->update(true);
+    }
 
     private function product(): Product
     {

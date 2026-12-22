@@ -26,6 +26,7 @@ import {
   OnboardingAd,
   OnboardingAdInput,
   StorePickup,
+  CardPayments,
   SnowEffect,
   MaintenanceMode,
   CategoryInput,
@@ -841,6 +842,25 @@ export const api = {
   },
 
   // Checkout store pickup location (null when switched off)
+  // Card payment (WebXpay) on/off at checkout
+  async getCardPayments(): Promise<{ success: boolean; data: CardPayments }> {
+    return fetcher('/card-payments');
+  },
+
+  async getAdminCardPayments(token: string): Promise<{ success: boolean; data: CardPayments }> {
+    return fetcher('/admin/card-payments', {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  },
+
+  async updateAdminCardPayments(token: string, data: CardPayments): Promise<{ success: boolean; message: string; data: CardPayments }> {
+    return fetcher('/admin/card-payments', {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify(data),
+    });
+  },
+
   async getStorePickup(): Promise<{ success: boolean; data: StorePickup | null }> {
     return fetcher('/store-pickup');
   },

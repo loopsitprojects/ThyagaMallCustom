@@ -7,6 +7,7 @@ use App\Models\FlashSale;
 use App\Models\FlashSaleItem;
 use App\Models\Order;
 use App\Models\Product;
+use App\Services\CardPaymentSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
@@ -20,6 +21,7 @@ class FlashSalePricingAndStockReleaseTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        app(CardPaymentSettings::class)->update(true);
 
         Mail::fake();
     }

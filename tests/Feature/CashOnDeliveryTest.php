@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Order;
 use App\Models\Product;
+use App\Services\CardPaymentSettings;
 use App\Services\StorePickupSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
@@ -19,6 +20,7 @@ class CashOnDeliveryTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        app(CardPaymentSettings::class)->update(true);
         Mail::fake();
         config(['thyaga.cash_on_delivery' => false]);
 
