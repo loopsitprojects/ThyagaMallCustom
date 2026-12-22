@@ -27,6 +27,7 @@ import {
   OnboardingAdInput,
   StorePickup,
   SnowEffect,
+  MaintenanceMode,
   CategoryInput,
   ProductReview,
   ReviewSummary,
@@ -43,6 +44,9 @@ import {
 } from '@/types';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8001/api';
+
+/** Fired on window when the server says the store is closed for maintenance (see useMaintenanceMode). */
+export const MAINTENANCE_EVENT = 'thyaga:maintenance';
 
 /** A failed API call, keeping the server's machine-readable error_code (e.g. "VOUCHER_NOT_FOUND"). */
 export class ApiError extends Error {
@@ -67,6 +71,9 @@ async function fetcher<T>(endpoint: string, options: RequestInit = {}): Promise<
   });
 
   const json = await res.json();
+  if (res.status === 503 && json.error_code === 'MAINTENANCE_MODE' && typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(MAINTENANCE_EVENT));
+  }
   if (!res.ok || json.success === false) {
     throw new ApiError(json.message || `Request failed with status ${res.status}`, json.error_code ?? null, res.status);
   }
@@ -792,6 +799,25 @@ export const api = {
     return fetcher('/admin/onboarding-ad/image', {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${token}` },
+    });
+  },
+
+  // Store maintenance mode
+  async getMaintenanceMode(): Promise<{ success: boolean; data: MaintenanceMode }> {
+    return fetcher('/maintenance');
+  },
+
+  async getAdminMaintenanceMode(token: string): Promise<{ success: boolean; data: MaintenanceMode }> {
+    return fetcher('/admin/maintenance', {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  },
+
+  async updateAdminMaintenanceMode(token: string, data: MaintenanceMode): Promise<{ success: boolean; message: string; data: MaintenanceMode }> {
+    return fetcher('/admin/maintenance', {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify(data),
     });
   },
 

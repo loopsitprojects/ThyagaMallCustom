@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\Admin\AdminFlashSaleController;
 use App\Http\Controllers\Api\Admin\AdminHeroBannerController;
 use App\Http\Controllers\Api\Admin\AdminHeroSlideController;
 use App\Http\Controllers\Api\Admin\AdminHomeSectionController;
+use App\Http\Controllers\Api\Admin\AdminMaintenanceModeController;
 use App\Http\Controllers\Api\Admin\AdminMerchantController;
 use App\Http\Controllers\Api\Admin\AdminNewsletterController;
 use App\Http\Controllers\Api\Admin\AdminOnboardingAdController;
@@ -30,6 +31,7 @@ use App\Http\Controllers\Api\CustomerAuthController;
 use App\Http\Controllers\Api\FlashSaleController;
 use App\Http\Controllers\Api\HeroSlideController;
 use App\Http\Controllers\Api\HomeSectionController;
+use App\Http\Controllers\Api\MaintenanceModeController;
 use App\Http\Controllers\Api\NewsletterController;
 use App\Http\Controllers\Api\OnboardingAdController;
 use App\Http\Controllers\Api\OrderController;
@@ -124,6 +126,7 @@ Route::get('/hero-banner', [HeroSlideController::class, 'banner']);
 Route::get('/onboarding-ad', [OnboardingAdController::class, 'show']);
 Route::get('/store-pickup', [StorePickupController::class, 'show']);
 Route::get('/snow-effect', [SnowEffectController::class, 'show']);
+Route::get('/maintenance', [MaintenanceModeController::class, 'show']);
 Route::get('/payment/bank-details', [OrderController::class, 'bankTransferDetails']);
 
 Route::post('/vouchers/apply', [VoucherController::class, 'apply'])->middleware('throttle:20,1');
@@ -274,6 +277,12 @@ Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function ()
     });
 
     // Checkout store pickup location
+    // Store maintenance mode
+    Route::middleware('admin.permission:maintenance')->group(function () {
+        Route::get('/maintenance', [AdminMaintenanceModeController::class, 'show']);
+        Route::put('/maintenance', [AdminMaintenanceModeController::class, 'update']);
+    });
+
     // Storefront Christmas snowfall
     Route::middleware('admin.permission:snow-effect')->group(function () {
         Route::get('/snow-effect', [AdminSnowEffectController::class, 'show']);

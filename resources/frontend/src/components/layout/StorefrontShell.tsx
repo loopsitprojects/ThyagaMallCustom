@@ -12,13 +12,21 @@ import Toast from '@/components/common/Toast';
 import ScrollProgress from '@/components/motion/ScrollProgress';
 import OnboardingAdPopup from '@/components/common/OnboardingAd';
 import SnowEffect from '@/components/common/SnowEffect';
+import MaintenancePage from '@/components/common/MaintenancePage';
+import { useMaintenanceMode } from '@/hooks/useMaintenanceMode';
 
 export default function StorefrontShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isAdmin = pathname?.startsWith('/thyaga-portal-admin');
+  const maintenance = useMaintenanceMode();
 
   if (isAdmin) {
     return <>{children}</>;
+  }
+
+  // Admin → Maintenance Mode closes the whole store: no header, pages or cart, only the maintenance page.
+  if (maintenance.enabled) {
+    return <MaintenancePage message={maintenance.message} />;
   }
 
   return (

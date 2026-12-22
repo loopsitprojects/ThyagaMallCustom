@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\BlockStorefrontDuringMaintenance;
 use App\Http\Middleware\EnsureAdmin;
 use App\Http\Middleware\EnsureAdminPermission;
 use App\Http\Middleware\EnsureCustomer;
@@ -44,6 +45,9 @@ return Application::configure(basePath: dirname(__DIR__))
             ],
             headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_PROTO,
         );
+
+        // Maintenance mode closes the storefront API; the admin portal and payment callbacks stay open.
+        $middleware->appendToGroup('api', BlockStorefrontDuringMaintenance::class);
 
         $middleware->alias([
             'admin' => EnsureAdmin::class,
