@@ -563,11 +563,10 @@ export default function CheckoutPage() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-        {/* Left Column: Checkout Form */}
-        <form onSubmit={handleSubmit} className="lg:col-span-7 space-y-6">
+      {/* Phones: details, payment, then the order summary. Desktop: details on the left; order summary with payment under it on the right. */}
+      <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-[auto_1fr] gap-6 lg:gap-x-8">
           {/* Step 1: Customer & Delivery Information */}
-          <div className="bg-white rounded-2xl border border-gray-200/80 p-6 shadow-xs space-y-4">
+          <div className="lg:col-span-7 lg:row-start-1 lg:row-span-2 self-start bg-white rounded-2xl border border-gray-200/80 p-6 shadow-xs space-y-4">
             <div className="flex items-center justify-between border-b border-gray-100 pb-3">
               <h2 className="text-base font-bold text-gray-900 flex items-center gap-2">
                 <span className="w-6 h-6 rounded-full bg-[#36135d] text-white flex items-center justify-center text-xs">1</span>
@@ -855,6 +854,7 @@ export default function CheckoutPage() {
             </div>
           </div>
 
+          <div className="lg:col-span-5 lg:col-start-8 lg:row-start-2 self-start space-y-6">
           {/* Step 2: Payment Method */}
           <div className="bg-white rounded-2xl border border-gray-200/80 p-6 shadow-xs space-y-4">
             <div className="flex items-center justify-between border-b border-gray-100 pb-3">
@@ -1341,10 +1341,22 @@ export default function CheckoutPage() {
               </>
             )}
           </button>
-        </form>
 
-        {/* Right Column: Order Summary */}
-        <aside className="lg:col-span-5 space-y-5">
+          {/* Trust Guarantees */}
+          <div className="bg-gray-50 rounded-xl p-4 border border-gray-200 text-xs text-gray-600 space-y-2">
+            <div className="flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-emerald-600" />
+              <span>Safe & Secure 256-bit encrypted checkout</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Truck className="w-4 h-4 text-[#36135d]" />
+              <span>Official islandwide delivery via tracked courier</span>
+            </div>
+          </div>
+          </div>
+
+        {/* Order Summary */}
+        <aside className="lg:col-span-5 lg:col-start-8 lg:row-start-1 self-start space-y-5">
           <div className="bg-white rounded-2xl border border-gray-200/80 p-6 shadow-xs">
             <h3 className="text-sm font-bold text-gray-900 uppercase tracking-wider mb-4 border-b border-gray-100 pb-2">
               Order Summary ({items.length} items)
@@ -1426,19 +1438,8 @@ export default function CheckoutPage() {
             </div>
           </div>
 
-          {/* Trust Guarantees */}
-          <div className="bg-gray-50 rounded-xl p-4 border border-gray-200 text-xs text-gray-600 space-y-2">
-            <div className="flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-emerald-600" />
-              <span>Safe & Secure 256-bit encrypted checkout</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <Truck className="w-4 h-4 text-[#36135d]" />
-              <span>Official islandwide delivery via tracked courier</span>
-            </div>
-          </div>
         </aside>
-      </div>
+      </form>
     </div>
   );
 }
