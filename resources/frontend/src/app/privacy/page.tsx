@@ -118,6 +118,20 @@ export default function PrivacyPolicyPage() {
               so the store works. These are always on.
             </li>
             <li>
+              <strong className="text-gray-800">Spam and fraud protection:</strong> when you sign in, register, look up a voucher, place an order
+              or sign up for emails, we use Google reCAPTCHA to check the request comes from a person and not an automated program. It collects
+              information about your device and how you use the page, and Google may set cookies to do this. This is needed to keep accounts
+              and orders safe, so it is always on. Google&apos;s{' '}
+              <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" className="text-[#36135d] font-semibold hover:underline">
+                Privacy Policy
+              </a>{' '}
+              and{' '}
+              <a href="https://policies.google.com/terms" target="_blank" rel="noopener noreferrer" className="text-[#36135d] font-semibold hover:underline">
+                Terms of Service
+              </a>{' '}
+              apply.
+            </li>
+            <li>
               <strong className="text-gray-800">Analytics cookies (optional):</strong> if you accept them, we use Google Analytics, provided by
               Google, to see how visitors find and use Thyaga Mall, such as the pages viewed, the device and browser used and the general
               location. It sets the <code className="text-[11px]">_ga</code> cookies, which last up to 2 years. We use this only in summary to

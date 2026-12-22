@@ -76,10 +76,10 @@ Route::get('/health', function () {
 
 // Public Customer Authentication
 Route::prefix('auth')->middleware('throttle:10,1')->group(function () {
-    Route::post('/register', [CustomerAuthController::class, 'register']);
-    Route::post('/login', [CustomerAuthController::class, 'login']);
-    Route::post('/forgot-password', [CustomerAuthController::class, 'forgotPassword']);
-    Route::post('/reset-password', [CustomerAuthController::class, 'resetPassword']);
+    Route::post('/register', [CustomerAuthController::class, 'register'])->middleware('recaptcha:register');
+    Route::post('/login', [CustomerAuthController::class, 'login'])->middleware('recaptcha:login');
+    Route::post('/forgot-password', [CustomerAuthController::class, 'forgotPassword'])->middleware('recaptcha:forgot_password');
+    Route::post('/reset-password', [CustomerAuthController::class, 'resetPassword'])->middleware('recaptcha:reset_password');
     Route::get('/google/url', [CustomerAuthController::class, 'googleRedirectUrl']);
     Route::get('/google/callback', [CustomerAuthController::class, 'googleCallback']);
     Route::post('/google/exchange', [CustomerAuthController::class, 'googleExchange']);
@@ -119,7 +119,7 @@ Route::middleware(['auth:sanctum', 'customer'])->prefix('products/{slug}/reviews
     Route::delete('/mine', [ProductReviewController::class, 'destroy']);
 });
 
-Route::post('/products/{slug}/restock-alerts', [RestockRequestController::class, 'store'])->middleware('throttle:5,1');
+Route::post('/products/{slug}/restock-alerts', [RestockRequestController::class, 'store'])->middleware(['throttle:5,1', 'recaptcha:restock_alert']);
 
 Route::get('/flash-sale/active', [FlashSaleController::class, 'active']);
 Route::get('/hero-slides', [HeroSlideController::class, 'index']);
@@ -137,17 +137,17 @@ Route::post('/vouchers/apply', [VoucherController::class, 'apply'])->middleware(
 // Thyāga Gift Voucher Endpoints
 Route::prefix('vouchers/thyaga')->middleware('throttle:10,1')->group(function () {
     Route::get('/health', [ThyagaVoucherController::class, 'health']);
-    Route::get('/details/{code}', [ThyagaVoucherController::class, 'details']);
-    Route::post('/initiate', [ThyagaVoucherController::class, 'initiate']);
+    Route::get('/details/{code}', [ThyagaVoucherController::class, 'details'])->middleware('recaptcha:voucher_lookup');
+    Route::post('/initiate', [ThyagaVoucherController::class, 'initiate'])->middleware('recaptcha:voucher_otp');
     Route::post('/verify-otp', [ThyagaVoucherController::class, 'verifyOtp']);
     Route::post('/cancel', [ThyagaVoucherController::class, 'cancel']);
     Route::get('/hold/{redemptionId}', [ThyagaVoucherController::class, 'hold'])->where('redemptionId', '[A-Za-z0-9_\-]+');
 });
 
-Route::post('/newsletter/subscribe', [NewsletterController::class, 'subscribe'])->middleware('throttle:5,1');
+Route::post('/newsletter/subscribe', [NewsletterController::class, 'subscribe'])->middleware(['throttle:5,1', 'recaptcha:newsletter']);
 
 Route::prefix('orders')->group(function () {
-    Route::post('/', [OrderController::class, 'store'])->middleware('throttle:10,1');
+    Route::post('/', [OrderController::class, 'store'])->middleware(['throttle:10,1', 'recaptcha:place_order']);
     Route::post('/track', [OrderController::class, 'track'])->middleware('throttle:20,1');
     Route::get('/{order_number}', [OrderController::class, 'show'])->middleware('throttle:30,1');
 });
@@ -161,7 +161,7 @@ Route::prefix('payment/webxpay')->group(function () {
 });
 
 // Admin Authentication (Public)
-Route::post('/admin/login', [AdminAuthController::class, 'login'])->middleware('throttle:5,1');
+Route::post('/admin/login', [AdminAuthController::class, 'login'])->middleware(['throttle:5,1', 'recaptcha:admin_login']);
 
 // Admin Protected Routes
 Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function () {

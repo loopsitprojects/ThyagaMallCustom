@@ -56,4 +56,14 @@ return [
         'redirect' => env('GOOGLE_REDIRECT_URI'),
     ],
 
+    /*
+     * Google reCAPTCHA v3. Checks are skipped while the secret key is empty.
+     * Scores run from 0.0 (likely a bot) to 1.0 (likely a person).
+     */
+    'recaptcha' => [
+        'site_key' => env('RECAPTCHA_SITE_KEY'),
+        'secret_key' => env('RECAPTCHA_SECRET_KEY'),
+        'min_score' => (float) env('RECAPTCHA_MIN_SCORE', 0.3),
+    ],
+
 ];
