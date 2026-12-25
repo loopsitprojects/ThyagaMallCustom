@@ -132,6 +132,26 @@ class OrderEmailNotificationTest extends TestCase
         $mail->assertHasReplyTo('rameez@example.com');
     }
 
+    public function test_new_order_email_attaches_each_merchants_waybill_but_the_customer_copy_does_not(): void
+    {
+        $merchant = Merchant::create(['name' => 'Living Styles', 'slug' => 'living-styles', 'code' => 'LS', 'status' => 'active']);
+        $product = $this->product();
+        $product->update(['merchant_id' => $merchant->id]);
+        $this->postJson('/api/orders', $this->checkoutPayload($product))->assertCreated();
+        $order = Order::sole();
+
+        $storeCopy = new NewOrderPlaced($order);
+        [$waybills] = $storeCopy->attachments();
+        $html = $waybills->attachWith(fn (): string => '', fn (callable $data): string => $data());
+
+        $this->assertSame("Waybills-{$order->order_number}.html", $waybills->as);
+        $this->assertSame('text/html', $waybills->mime);
+        $this->assertStringContainsString('Living Styles', $html);
+        $this->assertStringContainsString('Wireless SOS Alarm', $html);
+        $storeCopy->assertSeeInHtml('Cost not set');
+        (new OrderConfirmation($order))->assertDontSeeInHtml('Waybills-')->assertDontSeeInHtml('Cost not set');
+    }
+
     public function test_store_pickup_cash_order_emails_say_pay_at_store(): void
     {
         app(StorePickupSettings::class)->update([

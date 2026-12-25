@@ -101,6 +101,9 @@
                                 <h3 style="margin:0 0 10px;font-size:14px;font-weight:800;color:#36135d;">
                                     Merchant-wise Order Separation (Cost Prices)
                                 </h3>
+                                <p style="margin:0 0 10px;font-size:12px;color:#6b7280;">
+                                    Each merchant's waybill is attached to this email (Waybills-{{ $order->order_number }}.html). Open it in a browser to print or save it as a PDF.
+                                </p>
                                 @foreach ($merchantGroupsList as $group)
                                     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:12px;border:1px solid #e2deea;border-radius:8px;overflow:hidden;border-collapse:collapse;font-size:12px;">
                                         <tr style="background:#f5f2fa;">
@@ -130,10 +133,10 @@
                                                 </td>
                                                 <td align="center" style="padding:8px 6px;border-bottom:1px solid #f0eef5;white-space:nowrap;">&times;{{ $mItem['quantity'] }}</td>
                                                 <td align="right" style="padding:8px 8px;border-bottom:1px solid #f0eef5;white-space:nowrap;">
-                                                    {{ $mItem['unit_cost'] !== null ? $money($mItem['unit_cost']) : '—' }}
+                                                    {{ $mItem['unit_cost'] !== null ? $money($mItem['unit_cost']) : 'Cost not set' }}
                                                 </td>
                                                 <td align="right" style="padding:8px 12px;border-bottom:1px solid #f0eef5;font-weight:700;white-space:nowrap;">
-                                                    {{ $mItem['line_cost_total'] !== null ? $money($mItem['line_cost_total']) : '—' }}
+                                                    {{ $mItem['line_cost_total'] !== null ? $money($mItem['line_cost_total']) : 'Cost not set' }}
                                                 </td>
                                             </tr>
                                         @endforeach
