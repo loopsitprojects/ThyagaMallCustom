@@ -11,6 +11,7 @@ use App\Models\OrderNotificationRecipient;
 use App\Models\Product;
 use App\Services\CardPaymentSettings;
 use App\Services\OrderNumberSettings;
+use App\Services\StorePickupSettings;
 use App\Services\WebxpayService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -129,6 +130,23 @@ class OrderEmailNotificationTest extends TestCase
         $mail->assertSeeInHtml('Rs.3,800.00');
         $mail->assertSeeInHtml('334 T B Jayah Mawatha');
         $mail->assertHasReplyTo('rameez@example.com');
+    }
+
+    public function test_store_pickup_cash_order_emails_say_pay_at_store(): void
+    {
+        app(StorePickupSettings::class)->update([
+            'enabled' => true, 'name' => 'Thyaga Mall Store', 'address' => '2A, Suleiman Terrace', 'city' => 'Colombo 05',
+            'phone' => null, 'opening_hours' => 'Weekdays 8.30 to 5.00', 'instructions' => 'Bring your order number.',
+        ]);
+        $payload = array_merge($this->checkoutPayload($this->product()), ['delivery_method' => 'pickup']);
+        $this->postJson('/api/orders', $payload)->assertCreated();
+
+        $order = Order::sole();
+
+        foreach ([new NewOrderPlaced($order), new OrderConfirmation($order)] as $mail) {
+            $mail->assertSeeInHtml('Pay at Store');
+            $mail->assertDontSeeInHtml('Cash on Delivery');
+        }
     }
 
     public function test_order_email_shows_the_order_time_in_sri_lanka_time(): void
