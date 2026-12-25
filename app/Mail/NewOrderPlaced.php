@@ -4,8 +4,10 @@ namespace App\Mail;
 
 use App\Models\Order;
 use App\Services\OrderMerchantSeparator;
+use App\Services\OrderWaybillBuilder;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Address;
+use Illuminate\Mail\Mailables\Attachment;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 
@@ -65,5 +67,20 @@ class NewOrderPlaced extends Mailable
                 'orderUrl' => "{$frontendUrl}/thyaga-portal-admin/orders/?search=".urlencode($this->order->order_number),
             ],
         );
+    }
+
+    /**
+     * The order's merchant waybills as a page staff can open and print.
+     *
+     * @return array<int, Attachment>
+     */
+    public function attachments(): array
+    {
+        return [
+            Attachment::fromData(
+                fn (): string => app(OrderWaybillBuilder::class)->renderHtml($this->order),
+                "Waybills-{$this->order->order_number}.html",
+            )->withMime('text/html'),
+        ];
     }
 }
