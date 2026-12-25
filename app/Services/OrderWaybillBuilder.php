@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Order;
+use Barryvdh\DomPDF\Facade\Pdf;
 
 /**
  * Builds an order's merchant waybills: one sheet per merchant listing that merchant's items.
@@ -122,16 +123,34 @@ class OrderWaybillBuilder
     }
 
     /**
-     * The printable waybill page (every merchant's sheet) for an order, as a standalone HTML document.
+     * Every merchant's waybill for an order as an A4 PDF, one page per merchant.
      */
-    public function renderHtml(Order $order): string
+    public function renderPdf(Order $order): string
     {
         $data = $this->build($order);
 
-        return view('admin.waybill', [
+        return Pdf::loadView('admin.waybill-pdf', [
             'order' => $data['order'],
             'waybills' => $data['waybills'],
-            'logoUrl' => $this->logoUrl(),
-        ])->render();
+            'logoUrl' => $this->pdfLogoUrl(),
+        ])->setPaper('a4')->setOption('isFontSubsettingEnabled', true)->output();
+    }
+
+    /**
+     * A small copy of the logo for the PDF: the full-size one makes every attachment close to 1 MB.
+     */
+    private function pdfLogoUrl(): string
+    {
+        $logo = is_file(public_path('logo.png')) ? @imagecreatefrompng(public_path('logo.png')) : false;
+        if ($logo === false) {
+            return $this->logoUrl();
+        }
+
+        $small = imagescale($logo, 360);
+        imagesavealpha($small, true);
+        ob_start();
+        imagepng($small, null, 9);
+
+        return 'data:image/png;base64,'.base64_encode((string) ob_get_clean());
     }
 }

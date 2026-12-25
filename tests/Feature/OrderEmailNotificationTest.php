@@ -142,12 +142,11 @@ class OrderEmailNotificationTest extends TestCase
 
         $storeCopy = new NewOrderPlaced($order);
         [$waybills] = $storeCopy->attachments();
-        $html = $waybills->attachWith(fn (): string => '', fn (callable $data): string => $data());
+        $pdf = $waybills->attachWith(fn (): string => '', fn (callable $data): string => $data());
 
-        $this->assertSame("Waybills-{$order->order_number}.html", $waybills->as);
-        $this->assertSame('text/html', $waybills->mime);
-        $this->assertStringContainsString('Living Styles', $html);
-        $this->assertStringContainsString('Wireless SOS Alarm', $html);
+        $this->assertSame("Waybills-{$order->order_number}.pdf", $waybills->as);
+        $this->assertSame('application/pdf', $waybills->mime);
+        $this->assertStringStartsWith('%PDF-', $pdf);
         $storeCopy->assertSeeInHtml('Cost not set');
         (new OrderConfirmation($order))->assertDontSeeInHtml('Waybills-')->assertDontSeeInHtml('Cost not set');
     }
