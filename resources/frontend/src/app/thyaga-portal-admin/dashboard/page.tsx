@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { api } from '@/services/api';
 import { Admin, Order, Category } from '@/types';
+import { paymentMethodLabel } from '@/utils/paymentMethods';
 import { hasAdminPermission } from '@/utils/adminPermissions';
 import BrandLoader from '@/components/common/BrandLoader';
 
@@ -243,7 +244,7 @@ export default function AdminDashboardPage() {
                         Rs. {Number(ord.total).toLocaleString()}
                       </td>
                       <td className="p-3 uppercase text-[11px] font-semibold text-gray-600">
-                        {ord.payment_method}
+                        {paymentMethodLabel(ord)}
                       </td>
                       <td className="p-3">
                         <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${

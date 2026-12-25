@@ -23,6 +23,7 @@ import {
 import { api } from '@/services/api';
 import { Order, OrderMerchantDispatch } from '@/types';
 import { getPaymentStatusMeta, PAYMENT_STATUS_OPTIONS } from '@/utils/paymentStatus';
+import { paymentMethodLabel } from '@/utils/paymentMethods';
 import OrderNumberModal from '@/components/admin/OrderNumberModal';
 import MerchantWaybillModal from '@/components/admin/MerchantWaybillModal';
 import DeliveryNoteModal from '@/components/admin/DeliveryNoteModal';
@@ -836,7 +837,7 @@ export default function AdminOrdersPage() {
                         Rs. {Number(ord.total).toLocaleString()}
                       </td>
                       <td className="p-3 font-semibold text-gray-600">
-                        <div className="uppercase">{ord.payment_method}</div>
+                        <div className="uppercase">{paymentMethodLabel(ord)}</div>
                         {(() => {
                           const paymentMeta = getPaymentStatusMeta(ord.payment_status);
                           return (
@@ -1034,7 +1035,7 @@ export default function AdminOrdersPage() {
                 </div>
                 <div className="flex items-center gap-2 pt-0.5">
                   <strong>Payment:</strong>
-                  <span className="uppercase font-semibold">{activeOrder.payment_method}</span>
+                  <span className="uppercase font-semibold">{paymentMethodLabel(activeOrder)}</span>
                   {(() => {
                     const paymentMeta = getPaymentStatusMeta(activeOrder.payment_status);
                     return (

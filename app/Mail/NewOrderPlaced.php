@@ -23,6 +23,18 @@ class NewOrderPlaced extends Mailable
         'voucher_cod' => 'Thyāga Voucher + Cash on Delivery',
     ];
 
+    /**
+     * The shopper-facing name of how the order is paid. Cash on a store pickup order is paid at the store.
+     */
+    public static function paymentMethodLabel(Order $order): string
+    {
+        if ($order->payment_method === 'cod' && $order->delivery_method === 'pickup') {
+            return 'Pay at Store';
+        }
+
+        return self::PAYMENT_METHOD_LABELS[$order->payment_method] ?? ucfirst((string) $order->payment_method);
+    }
+
     public function __construct(public Order $order)
     {
         $this->order->loadMissing('items.product.merchant');
@@ -47,7 +59,7 @@ class NewOrderPlaced extends Mailable
                 'merchantGroups' => OrderMerchantSeparator::separate($this->order),
                 'heading' => "New order: #{$this->order->order_number}",
                 'intro' => "You've received a new order from {$this->order->customer_name}:",
-                'paymentMethodLabel' => self::PAYMENT_METHOD_LABELS[$this->order->payment_method] ?? ucfirst($this->order->payment_method),
+                'paymentMethodLabel' => self::paymentMethodLabel($this->order),
                 'logoPath' => public_path('logo.png'),
                 'logoUrl' => "{$frontendUrl}/logo.png",
                 'orderUrl' => "{$frontendUrl}/thyaga-portal-admin/orders/?search=".urlencode($this->order->order_number),
