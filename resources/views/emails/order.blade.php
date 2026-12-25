@@ -102,7 +102,7 @@
                                     Merchant-wise Order Separation (Cost Prices)
                                 </h3>
                                 <p style="margin:0 0 10px;font-size:12px;color:#6b7280;">
-                                    Each merchant's waybill is attached to this email (Waybills-{{ $order->order_number }}.html). Open it in a browser to print or save it as a PDF.
+                                    Each merchant's waybill is attached to this email as a PDF (Waybills-{{ $order->order_number }}.pdf), one page per merchant.
                                 </p>
                                 @foreach ($merchantGroupsList as $group)
                                     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:12px;border:1px solid #e2deea;border-radius:8px;overflow:hidden;border-collapse:collapse;font-size:12px;">

@@ -70,7 +70,7 @@ class NewOrderPlaced extends Mailable
     }
 
     /**
-     * The order's merchant waybills as a page staff can open and print.
+     * The order's merchant waybills as a PDF, one page per merchant.
      *
      * @return array<int, Attachment>
      */
@@ -78,9 +78,9 @@ class NewOrderPlaced extends Mailable
     {
         return [
             Attachment::fromData(
-                fn (): string => app(OrderWaybillBuilder::class)->renderHtml($this->order),
-                "Waybills-{$this->order->order_number}.html",
-            )->withMime('text/html'),
+                fn (): string => app(OrderWaybillBuilder::class)->renderPdf($this->order),
+                "Waybills-{$this->order->order_number}.pdf",
+            )->withMime('application/pdf'),
         ];
     }
 }
