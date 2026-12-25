@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Jobs\SendRestockEmails;
 use App\Services\RestockAlertSettings;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -77,6 +78,14 @@ class Product extends Model
                 DB::afterCommit(fn () => SendRestockEmails::dispatchAfterResponse($product));
             }
         });
+    }
+
+    /**
+     * Products with no merchant cost saved, so waybills cannot show what the merchant is owed.
+     */
+    public function scopeMissingCost(Builder $query): Builder
+    {
+        return $query->where(fn (Builder $q) => $q->whereNull('cost_price')->orWhere('cost_price', '<=', 0));
     }
 
     public function category(): BelongsTo

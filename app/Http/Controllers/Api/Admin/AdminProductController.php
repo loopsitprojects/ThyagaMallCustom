@@ -53,6 +53,10 @@ class AdminProductController extends Controller
             $query->where('stock_quantity', '<=', 5);
         }
 
+        if ($request->boolean('missing_cost')) {
+            $query->missingCost();
+        }
+
         $products = $query->latest()->paginate(15);
         $products->getCollection()->each->makeVisible('cost_price');
 
@@ -277,6 +281,10 @@ class AdminProductController extends Controller
 
         if ($merchantId = $request->query('merchant_id')) {
             $query->where('merchant_id', $merchantId);
+        }
+
+        if ($request->boolean('missing_cost')) {
+            $query->missingCost();
         }
 
         $products = $query->latest()->get();
@@ -668,6 +676,7 @@ class AdminProductController extends Controller
             'filters.merchant_id' => 'nullable|integer',
             'filters.brand_id' => 'nullable|integer',
             'filters.stock_status' => 'nullable|string',
+            'filters.missing_cost' => 'nullable|boolean',
             'target' => 'required|string|in:discount,regular_price,both',
             // Regular price adjustment
             'regular_action' => 'nullable|string|in:increase_percent,decrease_percent,increase_flat,decrease_flat,set_exact',
@@ -704,6 +713,9 @@ class AdminProductController extends Controller
             }
             if (($filters['stock_status'] ?? '') === 'low') {
                 $query->where('stock_quantity', '<=', 5);
+            }
+            if (! empty($filters['missing_cost'])) {
+                $query->missingCost();
             }
         } else {
             $query->whereIn('id', $validated['product_ids'] ?? []);

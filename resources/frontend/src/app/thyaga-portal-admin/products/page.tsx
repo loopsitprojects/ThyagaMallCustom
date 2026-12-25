@@ -55,6 +55,7 @@ export default function AdminProductsPage() {
   const [selectedCategory, setSelectedCategory] = useState<number | undefined>();
   const [selectedBrand, setSelectedBrand] = useState<number | undefined>();
   const [selectedMerchant, setSelectedMerchant] = useState<number | undefined>();
+  const [onlyMissingCost, setOnlyMissingCost] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
 
   // Multi-Selection State
@@ -128,6 +129,7 @@ export default function AdminProductsPage() {
         category_id: selectedCategory,
         brand_id: selectedBrand,
         merchant_id: selectedMerchant,
+        missing_cost: onlyMissingCost,
       });
 
       if (res.success) {
@@ -155,7 +157,7 @@ export default function AdminProductsPage() {
       });
     }
     fetchProducts(1);
-  }, [selectedCategory, selectedBrand, selectedMerchant]);
+  }, [selectedCategory, selectedBrand, selectedMerchant, onlyMissingCost]);
 
   const categoryOptions = useMemo<SearchableSelectOption[]>(
     () =>
@@ -359,6 +361,7 @@ export default function AdminProductsPage() {
           category_id: selectedCategory,
           brand_id: selectedBrand,
           merchant_id: selectedMerchant,
+          missing_cost: onlyMissingCost || undefined,
         };
       } else {
         payload.product_ids = selectedIds;
@@ -568,6 +571,7 @@ export default function AdminProductsPage() {
         category_id: selectedCategory,
         merchant_id: selectedMerchant,
         search: search || undefined,
+        missing_cost: onlyMissingCost,
       });
 
       const url = window.URL.createObjectURL(blob);
@@ -829,6 +833,16 @@ export default function AdminProductsPage() {
               searchPlaceholder="Search merchants..."
             />
           </div>
+
+          <label className="flex items-center gap-1.5 text-xs font-semibold text-gray-600 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={onlyMissingCost}
+              onChange={(e) => setOnlyMissingCost(e.target.checked)}
+              className="h-4 w-4 rounded border-gray-300 accent-[#36135d]"
+            />
+            Missing merchant cost
+          </label>
         </div>
       </div>
 

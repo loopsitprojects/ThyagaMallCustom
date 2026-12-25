@@ -80,6 +80,56 @@ class ProductMerchantAndCostTest extends TestCase
         $this->withToken($token)->getJson('/api/admin/products')->assertJsonPath('data.0.cost_price', '790.00');
     }
 
+    /**
+     * @return array{Product, Product, Product}
+     */
+    private function productsWithAndWithoutCost(): array
+    {
+        return [
+            $this->product(['name' => 'Costed Bottle', 'slug' => 'costed-bottle', 'sku' => 'C-1', 'cost_price' => 790]),
+            $this->product(['name' => 'No Cost Bottle', 'slug' => 'no-cost-bottle', 'sku' => 'N-1', 'cost_price' => null]),
+            $this->product(['name' => 'Zero Cost Bottle', 'slug' => 'zero-cost-bottle', 'sku' => 'Z-1', 'cost_price' => 0]),
+        ];
+    }
+
+    public function test_admin_lists_only_products_missing_a_merchant_cost(): void
+    {
+        [, $noCost, $zeroCost] = $this->productsWithAndWithoutCost();
+
+        $ids = $this->withToken($this->adminToken())->getJson('/api/admin/products?missing_cost=1')
+            ->assertOk()->json('data.*.id');
+
+        $this->assertEqualsCanonicalizing([$noCost->id, $zeroCost->id], $ids);
+    }
+
+    public function test_export_of_products_missing_a_merchant_cost_leaves_out_costed_ones(): void
+    {
+        $this->productsWithAndWithoutCost();
+
+        $csv = $this->withToken($this->adminToken())->get('/api/admin/products/export?missing_cost=1')
+            ->assertOk()->streamedContent();
+
+        $this->assertStringContainsString('No Cost Bottle', $csv);
+        $this->assertStringContainsString('Zero Cost Bottle', $csv);
+        $this->assertStringNotContainsString('Costed Bottle', $csv);
+    }
+
+    public function test_bulk_pricing_all_matching_the_missing_cost_filter_skips_costed_products(): void
+    {
+        [$costed, $noCost] = $this->productsWithAndWithoutCost();
+
+        $this->withToken($this->adminToken())->postJson('/api/admin/products/bulk-pricing', [
+            'select_all_matching' => true,
+            'filters' => ['missing_cost' => true],
+            'target' => 'regular_price',
+            'regular_action' => 'set_exact',
+            'regular_value' => 2000,
+        ])->assertOk();
+
+        $this->assertSame('1106.00', $costed->refresh()->regular_price);
+        $this->assertSame('2000.00', $noCost->refresh()->regular_price);
+    }
+
     public function test_csv_import_updates_the_cost_and_keeps_it_when_the_column_is_empty(): void
     {
         $product = $this->product();
