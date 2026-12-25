@@ -1049,6 +1049,7 @@ export const api = {
     brand_id?: number;
     merchant_id?: number;
     stock_status?: string;
+    missing_cost?: boolean;
     per_page?: number;
   } = {}): Promise<{
     success: boolean;
@@ -1067,6 +1068,7 @@ export const api = {
     if (params.brand_id) query.append('brand_id', params.brand_id.toString());
     if (params.merchant_id) query.append('merchant_id', params.merchant_id.toString());
     if (params.stock_status) query.append('stock_status', params.stock_status);
+    if (params.missing_cost) query.append('missing_cost', '1');
     if (params.per_page) query.append('per_page', params.per_page.toString());
 
     const qs = query.toString();
@@ -1135,6 +1137,7 @@ export const api = {
       merchant_id?: number;
       brand_id?: number;
       stock_status?: string;
+      missing_cost?: boolean;
     };
     target: 'discount' | 'regular_price' | 'both';
     regular_action?: 'increase_percent' | 'decrease_percent' | 'increase_flat' | 'decrease_flat' | 'set_exact';
@@ -1155,11 +1158,13 @@ export const api = {
     category_id?: number;
     merchant_id?: number;
     search?: string;
+    missing_cost?: boolean;
   } = {}): Promise<Blob> {
     const query = new URLSearchParams();
     if (params.category_id) query.append('category_id', params.category_id.toString());
     if (params.merchant_id) query.append('merchant_id', params.merchant_id.toString());
     if (params.search) query.append('search', params.search);
+    if (params.missing_cost) query.append('missing_cost', '1');
     const qs = query.toString();
 
     const res = await fetch(`${API_BASE}/admin/products/export${qs ? `?${qs}` : ''}`, {
