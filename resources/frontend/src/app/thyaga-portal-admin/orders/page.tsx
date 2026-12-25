@@ -834,7 +834,21 @@ export default function AdminOrdersPage() {
                         )}
                       </td>
                       <td className="p-3 font-black text-gray-900 whitespace-nowrap">
-                        Rs. {Number(ord.total).toLocaleString()}
+                        {Number(ord.discount) > 0 ? (
+                          <>
+                            <div title="Items plus delivery, before the voucher">
+                              Rs. {(Number(ord.subtotal) + Number(ord.shipping_fee || 0)).toLocaleString()}
+                            </div>
+                            <div className="text-[10px] font-semibold text-emerald-700">
+                              Voucher − Rs. {Number(ord.discount).toLocaleString()}
+                            </div>
+                            <div className="text-[10px] font-bold text-gray-600">
+                              To pay: Rs. {Number(ord.total).toLocaleString()}
+                            </div>
+                          </>
+                        ) : (
+                          <>Rs. {Number(ord.total).toLocaleString()}</>
+                        )}
                       </td>
                       <td className="p-3 font-semibold text-gray-600">
                         <div className="uppercase">{paymentMethodLabel(ord)}</div>
