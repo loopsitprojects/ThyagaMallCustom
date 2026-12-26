@@ -45,5 +45,5 @@ return [
     |--------------------------------------------------------------------------
     */
     'return_url' => env('WEBXPAY_RETURN_URL', null),
-    'frontend_url' => env('WEBXPAY_FRONTEND_URL', 'https://uat.loopsintegrated.co/thyaga'),
+    'frontend_url' => env('WEBXPAY_FRONTEND_URL', 'https://mall.thyaga.lk'),
 ];
