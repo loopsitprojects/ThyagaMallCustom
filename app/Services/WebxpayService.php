@@ -37,7 +37,7 @@ class WebxpayService
         $this->secretKey = config('webxpay.secret_key', '');
         $this->publicKey = config('webxpay.public_key', '');
         $this->currency = config('webxpay.currency', 'LKR');
-        $this->frontendUrl = rtrim(config('webxpay.frontend_url', 'https://ai.loopsintegrated.co/ThyagaMall'), '/');
+        $this->frontendUrl = rtrim(config('webxpay.frontend_url', 'https://mall.thyaga.lk'), '/');
         $this->returnUrl = config('webxpay.return_url') ?: ($this->frontendUrl.'/api/payment/webxpay/callback');
     }
 
