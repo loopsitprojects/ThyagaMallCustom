@@ -2,16 +2,37 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\Api\CustomerAuthController;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 class GoogleAuthTest extends TestCase
 {
     use RefreshDatabase;
+
+    /** Where the last Google callback sent the browser. */
+    private string $lastGoogleRedirect = '';
+
+    /**
+     * Ask for the Google consent link the way the storefront does, keeping the browser cookie it sets.
+     */
+    private function startGoogleSignIn(string $uri): TestResponse
+    {
+        $response = $this->getJson($uri);
+        $cookie = $response->getCookie(CustomerAuthController::GOOGLE_BROWSER_COOKIE, false);
+
+        if ($cookie !== null) {
+            // A browser sends its cookies with the storefront's own API calls.
+            $this->withCredentials()->withUnencryptedCookie(CustomerAuthController::GOOGLE_BROWSER_COOKIE, (string) $cookie->getValue());
+        }
+
+        return $response;
+    }
 
     private function configureGoogleOAuth(): void
     {
@@ -39,7 +60,7 @@ class GoogleAuthTest extends TestCase
     {
         $this->configureGoogleOAuth();
 
-        $res = $this->getJson('/api/auth/google/url?redirect=/checkout')
+        $res = $this->startGoogleSignIn('/api/auth/google/url?redirect=/checkout')
             ->assertOk()
             ->assertJsonPath('success', true);
 
@@ -56,7 +77,7 @@ class GoogleAuthTest extends TestCase
         $cached = Cache::get('google_oauth_state:'.$query['state']);
         $this->assertSame('/checkout', $cached['redirect'] ?? null);
 
-        $unsafe = $this->getJson('/api/auth/google/url?redirect=https://evil.example')
+        $unsafe = $this->startGoogleSignIn('/api/auth/google/url?redirect=https://evil.example')
             ->assertOk();
         parse_str((string) parse_url((string) $unsafe->json('url'), PHP_URL_QUERY), $unsafeQuery);
         $unsafeCached = Cache::get('google_oauth_state:'.$unsafeQuery['state']);
@@ -93,7 +114,7 @@ class GoogleAuthTest extends TestCase
             ], 200),
         ]);
 
-        $urlRes = $this->getJson('/api/auth/google/url?redirect=/checkout')->assertOk();
+        $urlRes = $this->startGoogleSignIn('/api/auth/google/url?redirect=/checkout')->assertOk();
         parse_str((string) parse_url((string) $urlRes->json('url'), PHP_URL_QUERY), $authQuery);
         $state = (string) $authQuery['state'];
 
@@ -162,7 +183,7 @@ class GoogleAuthTest extends TestCase
             ], 200),
         ]);
 
-        $urlRes = $this->getJson('/api/auth/google/url')->assertOk();
+        $urlRes = $this->startGoogleSignIn('/api/auth/google/url')->assertOk();
         parse_str((string) parse_url((string) $urlRes->json('url'), PHP_URL_QUERY), $authQuery);
 
         $callback = $this->get('/api/auth/google/callback?code=code-1&state='.urlencode((string) $authQuery['state']));
@@ -183,10 +204,12 @@ class GoogleAuthTest extends TestCase
             ], 200),
         ]);
 
-        $urlRes = $this->getJson('/api/auth/google/url')->assertOk();
+        $urlRes = $this->startGoogleSignIn('/api/auth/google/url')->assertOk();
         parse_str((string) parse_url((string) $urlRes->json('url'), PHP_URL_QUERY), $authQuery);
 
-        $this->get('/api/auth/google/callback?code=code-1&state='.urlencode((string) $authQuery['state']))->assertRedirect();
+        $this->lastGoogleRedirect = (string) $this->get('/api/auth/google/callback?code=code-1&state='.urlencode((string) $authQuery['state']))
+            ->assertRedirect()
+            ->headers->get('Location');
     }
 
     public function test_google_sign_in_shuts_out_whoever_registered_the_email_before_its_owner_proved_it(): void
@@ -265,7 +288,7 @@ class GoogleAuthTest extends TestCase
                 ], 200),
         ]);
 
-        $adminUrlRes = $this->getJson('/api/auth/google/url')->assertOk();
+        $adminUrlRes = $this->startGoogleSignIn('/api/auth/google/url')->assertOk();
         parse_str((string) parse_url((string) $adminUrlRes->json('url'), PHP_URL_QUERY), $adminAuthQuery);
 
         $adminCallback = $this->get('/api/auth/google/callback?code=code-admin&state='.urlencode((string) $adminAuthQuery['state']));
@@ -274,7 +297,7 @@ class GoogleAuthTest extends TestCase
         $this->assertArrayHasKey('google_error', $adminRedirectQuery);
         $this->assertArrayNotHasKey('google_code', $adminRedirectQuery);
 
-        $inactiveUrlRes = $this->getJson('/api/auth/google/url')->assertOk();
+        $inactiveUrlRes = $this->startGoogleSignIn('/api/auth/google/url')->assertOk();
         parse_str((string) parse_url((string) $inactiveUrlRes->json('url'), PHP_URL_QUERY), $inactiveAuthQuery);
 
         $inactiveCallback = $this->get('/api/auth/google/callback?code=code-inactive&state='.urlencode((string) $inactiveAuthQuery['state']));
@@ -282,5 +305,41 @@ class GoogleAuthTest extends TestCase
         parse_str((string) parse_url((string) $inactiveCallback->headers->get('Location'), PHP_URL_QUERY), $inactiveRedirectQuery);
         $this->assertArrayHasKey('google_error', $inactiveRedirectQuery);
         $this->assertArrayNotHasKey('google_code', $inactiveRedirectQuery);
+    }
+
+    public function test_google_sign_in_link_only_works_in_the_browser_that_started_it(): void
+    {
+        $this->configureGoogleOAuth();
+        Http::fake([
+            'https://oauth2.googleapis.com/token' => Http::response(['access_token' => 'google-access-token'], 200),
+            'https://openidconnect.googleapis.com/v1/userinfo' => Http::response([
+                'sub' => 'google-sub-attacker', 'email' => 'attacker@gmail.com', 'email_verified' => true, 'name' => 'Attacker',
+            ], 200),
+        ]);
+
+        // Another browser asked for the link; this one has no matching cookie.
+        $url = $this->getJson('/api/auth/google/url')->assertOk();
+        parse_str((string) parse_url((string) $url->json('url'), PHP_URL_QUERY), $authQuery);
+
+        $callback = $this->get('/api/auth/google/callback?code=code-1&state='.urlencode((string) $authQuery['state']));
+
+        parse_str((string) parse_url((string) $callback->headers->get('Location'), PHP_URL_QUERY), $query);
+        $this->assertArrayNotHasKey('google_code', $query);
+        $this->assertArrayHasKey('google_error', $query);
+        $this->assertDatabaseMissing('users', ['email' => 'attacker@gmail.com']);
+        Http::assertNothingSent();
+    }
+
+    public function test_google_sign_in_code_cannot_be_redeemed_in_another_browser(): void
+    {
+        $this->configureGoogleOAuth();
+        $this->signInWithGoogleAs('kavindi@gmail.com');
+        $callbackLocation = $this->lastGoogleRedirect;
+        parse_str((string) parse_url($callbackLocation, PHP_URL_QUERY), $query);
+
+        $this->withUnencryptedCookie(CustomerAuthController::GOOGLE_BROWSER_COOKIE, 'someone-elses-browser')
+            ->postJson('/api/auth/google/exchange', ['code' => $query['google_code']])
+            ->assertStatus(422)
+            ->assertJsonMissingPath('token');
     }
 }

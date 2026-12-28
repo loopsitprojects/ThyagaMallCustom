@@ -921,7 +921,6 @@ export const api = {
     success: boolean;
     message: string;
     already_subscribed?: boolean;
-    data: NewsletterSubscriber;
   }> {
     return fetcher('/newsletter/subscribe', {
       method: 'POST',
