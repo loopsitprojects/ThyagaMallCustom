@@ -160,11 +160,25 @@ class ThyagaVoucherController extends Controller
             'redemption_id' => ['required', 'string', 'max:128', 'regex:/^[A-Za-z0-9_\-]+$/'],
         ]);
 
+        // Claim the hold first: only a reservation still on hold may be released, never one an order has used.
+        $claimed = ThyagaVoucherHold::where('redemption_id', $validated['redemption_id'])
+            ->where('status', ThyagaVoucherHold::STATUS_HELD)
+            ->update(['status' => ThyagaVoucherHold::STATUS_RELEASING]);
+
+        if ($claimed === 0) {
+            return response()->json([
+                'success' => false,
+                'message' => 'There is no voucher reservation to cancel.',
+            ], 404);
+        }
+
         $result = $this->service->cancelRedemption($validated['redemption_id']);
 
         ThyagaVoucherHold::where('redemption_id', $validated['redemption_id'])
-            ->where('status', ThyagaVoucherHold::STATUS_HELD)
-            ->update(['status' => ThyagaVoucherHold::STATUS_RELEASED, 'released_at' => now()]);
+            ->where('status', ThyagaVoucherHold::STATUS_RELEASING)
+            ->update($result['success']
+                ? ['status' => ThyagaVoucherHold::STATUS_RELEASED, 'released_at' => now()]
+                : ['status' => ThyagaVoucherHold::STATUS_HELD]);
 
         return response()->json([
             'success' => $result['success'],
