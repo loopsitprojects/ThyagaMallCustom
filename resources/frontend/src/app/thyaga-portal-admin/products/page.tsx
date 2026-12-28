@@ -24,6 +24,8 @@ import {
   Sparkles,
   RefreshCw,
   Star,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { api } from '@/services/api';
 import { Product, Category, Brand, Merchant } from '@/types';
@@ -57,6 +59,8 @@ export default function AdminProductsPage() {
   const [selectedBrand, setSelectedBrand] = useState<number | undefined>();
   const [selectedMerchant, setSelectedMerchant] = useState<number | undefined>();
   const [onlyMissingCost, setOnlyMissingCost] = useState(false);
+  const [onlyHidden, setOnlyHidden] = useState(false);
+  const [visibilityBusyId, setVisibilityBusyId] = useState<number | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   // Multi-Selection State
@@ -133,6 +137,7 @@ export default function AdminProductsPage() {
         brand_id: selectedBrand,
         merchant_id: selectedMerchant,
         missing_cost: onlyMissingCost,
+        hidden_only: onlyHidden,
       });
 
       if (res.success) {
@@ -160,7 +165,7 @@ export default function AdminProductsPage() {
       });
     }
     fetchProducts(1);
-  }, [selectedCategory, selectedBrand, selectedMerchant, onlyMissingCost]);
+  }, [selectedCategory, selectedBrand, selectedMerchant, onlyMissingCost, onlyHidden]);
 
   const categoryOptions = useMemo<SearchableSelectOption[]>(
     () =>
@@ -442,6 +447,24 @@ export default function AdminProductsPage() {
     setSavedImages(productImageUrls(p));
     setImageUrlDraft('');
     setIsModalOpen(true);
+  };
+
+  const toggleVisibility = async (product: Product) => {
+    const token = localStorage.getItem('thyaga_admin_token') || '';
+    if (!token) return;
+
+    const isActive = !product.is_active;
+    setVisibilityBusyId(product.id);
+    try {
+      await api.updateAdminProduct(token, product.id, { is_active: isActive });
+      setProducts((prev) => prev.map((p) => (p.id === product.id ? { ...p, is_active: isActive } : p)));
+      setFeedback(isActive ? `"${product.name}" is now shown in the store.` : `"${product.name}" is now hidden from the store.`);
+      setTimeout(() => setFeedback(null), 3000);
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : 'Could not change the product visibility');
+    } finally {
+      setVisibilityBusyId(null);
+    }
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -854,6 +877,16 @@ export default function AdminProductsPage() {
             />
             Missing merchant cost
           </label>
+
+          <label className="flex items-center gap-1.5 text-xs font-semibold text-gray-600 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={onlyHidden}
+              onChange={(e) => setOnlyHidden(e.target.checked)}
+              className="h-4 w-4 rounded border-gray-300 accent-[#36135d]"
+            />
+            Hidden only
+          </label>
         </div>
       </div>
 
@@ -1022,7 +1055,14 @@ export default function AdminProductsPage() {
                         </div>
                       </td>
                       <td className="p-3 max-w-xs">
-                        <div className="font-bold text-gray-900 line-clamp-1">{p.name}</div>
+                        <div className="flex items-center gap-1.5">
+                          <span className={`font-bold line-clamp-1 ${p.is_active ? 'text-gray-900' : 'text-gray-400'}`}>{p.name}</span>
+                          {!p.is_active && (
+                            <span className="shrink-0 inline-flex items-center gap-0.5 bg-gray-100 text-gray-600 font-bold px-1.5 py-0.5 rounded text-[9px] uppercase tracking-wide">
+                              <EyeOff className="w-2.5 h-2.5" /> Hidden
+                            </span>
+                          )}
+                        </div>
                         <div className="text-[10px] text-gray-400 font-mono">SKU: {p.sku || `THY-${p.id}`}</div>
                       </td>
                       <td className="p-3">
@@ -1067,7 +1107,16 @@ export default function AdminProductsPage() {
                           {p.stock_quantity} units
                         </span>
                       </td>
-                      <td className="p-3 text-right space-x-1">
+                      <td className="p-3 text-right space-x-1 whitespace-nowrap">
+                        <button
+                          onClick={() => toggleVisibility(p)}
+                          disabled={visibilityBusyId === p.id}
+                          className={`p-1.5 rounded transition cursor-pointer disabled:opacity-40 ${p.is_active ? 'text-gray-600 hover:text-[#36135d] hover:bg-purple-50' : 'text-amber-600 bg-amber-50 hover:bg-amber-100'}`}
+                          title={p.is_active ? 'Hide from the store' : 'Show in the store'}
+                          aria-label={p.is_active ? `Hide ${p.name} from the store` : `Show ${p.name} in the store`}
+                        >
+                          {p.is_active ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                        </button>
                         <button
                           onClick={() => openEditModal(p)}
                           className="p-1.5 text-gray-600 hover:text-[#36135d] hover:bg-purple-50 rounded transition cursor-pointer"

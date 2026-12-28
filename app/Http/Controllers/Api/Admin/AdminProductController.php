@@ -57,6 +57,10 @@ class AdminProductController extends Controller
             $query->missingCost();
         }
 
+        if ($request->boolean('hidden_only')) {
+            $query->where('is_active', false);
+        }
+
         $products = $query->latest()->paginate(15);
         $products->getCollection()->each->makeVisible('cost_price');
 
