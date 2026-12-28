@@ -23,6 +23,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   RefreshCw,
+  Star,
 } from 'lucide-react';
 import { api } from '@/services/api';
 import { Product, Category, Brand, Merchant } from '@/types';
@@ -114,6 +115,8 @@ export default function AdminProductsPage() {
   const [imageUploading, setImageUploading] = useState(false);
   /** The product's photos in order; the first is the main photo shown in lists. */
   const [images, setImages] = useState<string[]>([]);
+  /** The photos the product had when the dialog opened, so unchanged photos are not re-sent. */
+  const [savedImages, setSavedImages] = useState<string[]>([]);
   const [imageUrlDraft, setImageUrlDraft] = useState('');
   const [feedback, setFeedback] = useState<string | null>(null);
 
@@ -414,6 +417,7 @@ export default function AdminProductsPage() {
       description: '',
     });
     setImages([]);
+    setSavedImages([]);
     setImageUrlDraft('');
     setIsModalOpen(true);
   };
@@ -435,6 +439,7 @@ export default function AdminProductsPage() {
       description: p.description || '',
     });
     setImages(productImageUrls(p));
+    setSavedImages(productImageUrls(p));
     setImageUrlDraft('');
     setIsModalOpen(true);
   };
@@ -443,6 +448,12 @@ export default function AdminProductsPage() {
     e.preventDefault();
     const token = localStorage.getItem('thyaga_admin_token') || '';
     if (!token) return;
+
+    const imagesChanged = !editingProduct || images.join('\n') !== savedImages.join('\n');
+    if (imagesChanged && images.length > MAX_PRODUCT_IMAGES) {
+      alert(`A product can have up to ${MAX_PRODUCT_IMAGES} photos. Remove ${images.length - MAX_PRODUCT_IMAGES} to save your photo changes.`);
+      return;
+    }
 
     setModalLoading(true);
     try {
@@ -459,7 +470,7 @@ export default function AdminProductsPage() {
         min_order_quantity: Math.max(1, parseInt(formData.min_order_quantity, 10) || 1),
         short_description: formData.short_description || undefined,
         description: formData.description || undefined,
-        images,
+        images: imagesChanged ? images : undefined,
       };
 
       if (editingProduct) {
@@ -1307,8 +1318,8 @@ export default function AdminProductsPage() {
 
       {/* Add / Edit Product Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/50 backdrop-blur-xs flex p-4">
+          <div className="m-auto bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between border-b border-gray-100 pb-3">
               <h3 className="text-base font-bold text-gray-900">
                 {editingProduct ? 'Edit Product Details' : 'Add New Product to Catalog'}
@@ -1453,10 +1464,16 @@ export default function AdminProductsPage() {
               <div>
                 <div className="flex items-baseline justify-between mb-1">
                   <label className="block font-semibold text-gray-700">Product Photos</label>
-                  <span className="text-[11px] text-gray-400">
+                  <span className={`text-[11px] ${images.length > MAX_PRODUCT_IMAGES ? 'text-red-600 font-semibold' : 'text-gray-400'}`}>
                     {images.length}/{MAX_PRODUCT_IMAGES} · the first is the main photo
                   </span>
                 </div>
+                {images.length > MAX_PRODUCT_IMAGES && (
+                  <p className="mb-2 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] text-amber-800">
+                    This product has more than {MAX_PRODUCT_IMAGES} photos. You can save other changes as they are; to change
+                    the photos, remove {images.length - MAX_PRODUCT_IMAGES} first.
+                  </p>
+                )}
                 <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
                   {images.map((url, index) => (
                     <div
@@ -1492,9 +1509,11 @@ export default function AdminProductsPage() {
                           <button
                             type="button"
                             onClick={() => moveImage(index, 0)}
-                            className="px-1.5 h-6 rounded-full bg-white/95 shadow text-[10px] font-bold text-[#36135d] hover:bg-purple-50"
+                            className="w-6 h-6 rounded-full bg-white/95 shadow text-[#36135d] hover:bg-purple-50 flex items-center justify-center"
+                            title="Make this the main photo"
+                            aria-label={`Make photo ${index + 1} the main photo`}
                           >
-                            Make main
+                            <Star className="w-3.5 h-3.5" />
                           </button>
                         )}
                         <button
@@ -1552,15 +1571,15 @@ export default function AdminProductsPage() {
               <div>
                 <label className="block font-semibold text-gray-700 mb-1">Description</label>
                 <textarea
-                  rows={3}
+                  rows={8}
                   value={formData.description}
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg resize-y font-mono text-[11px] leading-relaxed"
                   placeholder="Product specs and details..."
                 />
               </div>
 
-              <div className="pt-3 border-t border-gray-100 flex justify-end gap-2">
+              <div className="sticky bottom-0 -mx-6 -mb-6 px-6 py-3 bg-white rounded-b-2xl border-t border-gray-100 flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
