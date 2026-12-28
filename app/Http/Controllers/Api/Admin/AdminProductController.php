@@ -8,6 +8,7 @@ use App\Models\Category;
 use App\Models\Merchant;
 use App\Models\Product;
 use App\Models\ProductImage;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -668,19 +669,43 @@ class AdminProductController extends Controller
         }
     }
 
+    /**
+     * Move the chosen products to another merchant, or to no merchant.
+     */
+    public function bulkMerchant(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            ...$this->bulkSelectionRules(),
+            'merchant_id' => 'present|nullable|integer|exists:merchants,id',
+        ]);
+
+        $updatedCount = $this->bulkSelectionQuery($validated)->update(['merchant_id' => $validated['merchant_id']]);
+
+        if ($updatedCount === 0) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No products found to update.',
+            ], 422);
+        }
+
+        $merchantName = $validated['merchant_id'] ? Merchant::find($validated['merchant_id'])?->name : null;
+        $message = $merchantName
+            ? "Moved {$updatedCount} product(s) to {$merchantName}."
+            : "Removed the merchant from {$updatedCount} product(s).";
+
+        ActivityLog::record('BULK_UPDATE_MERCHANT', $message, 'Product', null, $request->user(), $request);
+
+        return response()->json([
+            'success' => true,
+            'message' => $message,
+            'updated_count' => $updatedCount,
+        ]);
+    }
+
     public function bulkPricing(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'product_ids' => 'required_without:select_all_matching|array',
-            'product_ids.*' => 'integer|exists:products,id',
-            'select_all_matching' => 'nullable|boolean',
-            'filters' => 'nullable|array',
-            'filters.search' => 'nullable|string',
-            'filters.category_id' => 'nullable|integer',
-            'filters.merchant_id' => 'nullable|integer',
-            'filters.brand_id' => 'nullable|integer',
-            'filters.stock_status' => 'nullable|string',
-            'filters.missing_cost' => 'nullable|boolean',
+            ...$this->bulkSelectionRules(),
             'target' => 'required|string|in:discount,regular_price,both',
             // Regular price adjustment
             'regular_action' => 'nullable|string|in:increase_percent,decrease_percent,increase_flat,decrease_flat,set_exact',
@@ -694,36 +719,7 @@ class AdminProductController extends Controller
             'sale_price_handling' => 'nullable|string|in:keep_discount_percent,keep_sale_price,remove_sale_price',
         ]);
 
-        $query = Product::query();
-
-        if (! empty($validated['select_all_matching'])) {
-            $filters = $validated['filters'] ?? [];
-            if (! empty($filters['search'])) {
-                $search = $filters['search'];
-                $query->where(function ($q) use ($search) {
-                    $q->where('name', 'like', "%{$search}%")
-                        ->orWhere('sku', 'like', "%{$search}%");
-                });
-            }
-            if (! empty($filters['category_id'])) {
-                $category = Category::find($filters['category_id']);
-                $query->whereIn('category_id', $category ? $category->selfAndDescendantIds() : [(int) $filters['category_id']]);
-            }
-            if (! empty($filters['merchant_id'])) {
-                $query->where('merchant_id', $filters['merchant_id']);
-            }
-            if (! empty($filters['brand_id'])) {
-                $query->where('brand_id', $filters['brand_id']);
-            }
-            if (($filters['stock_status'] ?? '') === 'low') {
-                $query->where('stock_quantity', '<=', 5);
-            }
-            if (! empty($filters['missing_cost'])) {
-                $query->missingCost();
-            }
-        } else {
-            $query->whereIn('id', $validated['product_ids'] ?? []);
-        }
+        $query = $this->bulkSelectionQuery($validated);
 
         $products = $query->get();
 
@@ -840,5 +836,72 @@ class AdminProductController extends Controller
             '100' => round($val / 100) * 100,
             default => round($val, 2),
         };
+    }
+
+    /**
+     * Rules for choosing products in a bulk action: picked ids, or everything matching the list filters.
+     *
+     * @return array<string, mixed>
+     */
+    private function bulkSelectionRules(): array
+    {
+        return [
+            'product_ids' => 'required_without:select_all_matching|array',
+            'product_ids.*' => 'integer|exists:products,id',
+            'select_all_matching' => 'nullable|boolean',
+            'filters' => 'nullable|array',
+            'filters.search' => 'nullable|string',
+            'filters.category_id' => 'nullable|integer',
+            'filters.merchant_id' => 'nullable|integer',
+            'filters.brand_id' => 'nullable|integer',
+            'filters.stock_status' => 'nullable|string',
+            'filters.missing_cost' => 'nullable|boolean',
+            'filters.hidden_only' => 'nullable|boolean',
+        ];
+    }
+
+    /**
+     * The products a bulk action applies to.
+     *
+     * @param  array<string, mixed>  $validated
+     * @return Builder<Product>
+     */
+    private function bulkSelectionQuery(array $validated): Builder
+    {
+        $query = Product::query();
+
+        if (! empty($validated['select_all_matching'])) {
+            $filters = $validated['filters'] ?? [];
+            if (! empty($filters['search'])) {
+                $search = $filters['search'];
+                $query->where(function ($q) use ($search) {
+                    $q->where('name', 'like', "%{$search}%")
+                        ->orWhere('sku', 'like', "%{$search}%");
+                });
+            }
+            if (! empty($filters['category_id'])) {
+                $category = Category::find($filters['category_id']);
+                $query->whereIn('category_id', $category ? $category->selfAndDescendantIds() : [(int) $filters['category_id']]);
+            }
+            if (! empty($filters['merchant_id'])) {
+                $query->where('merchant_id', $filters['merchant_id']);
+            }
+            if (! empty($filters['brand_id'])) {
+                $query->where('brand_id', $filters['brand_id']);
+            }
+            if (($filters['stock_status'] ?? '') === 'low') {
+                $query->where('stock_quantity', '<=', 5);
+            }
+            if (! empty($filters['missing_cost'])) {
+                $query->missingCost();
+            }
+            if (! empty($filters['hidden_only'])) {
+                $query->where('is_active', false);
+            }
+        } else {
+            $query->whereIn('id', $validated['product_ids'] ?? []);
+        }
+
+        return $query;
     }
 }

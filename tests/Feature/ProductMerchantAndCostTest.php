@@ -182,4 +182,52 @@ class ProductMerchantAndCostTest extends TestCase
             'stock_quantity' => 1,
         ])->assertUnprocessable()->assertJsonValidationErrors(['brand_id']);
     }
+
+    public function test_admin_can_move_picked_products_to_another_merchant(): void
+    {
+        $from = Merchant::create(['name' => 'Gift Max', 'slug' => 'gift-max', 'code' => '0002GM']);
+        $to = Merchant::create(['name' => 'Damro', 'slug' => 'damro', 'code' => '0030DM']);
+        $picked = $this->product(['slug' => 'bulk-1', 'sku' => 'BULK-1', 'merchant_id' => $from->id]);
+        $notPicked = $this->product(['slug' => 'bulk-2', 'sku' => 'BULK-2', 'merchant_id' => $from->id]);
+
+        $this->withToken($this->adminToken())
+            ->postJson('/api/admin/products/bulk-merchant', ['product_ids' => [$picked->id], 'merchant_id' => $to->id])
+            ->assertOk()
+            ->assertJsonPath('updated_count', 1);
+
+        $this->assertSame($to->id, $picked->fresh()->merchant_id);
+        $this->assertSame($from->id, $notPicked->fresh()->merchant_id);
+    }
+
+    public function test_bulk_merchant_change_can_cover_every_matching_product_or_clear_the_merchant(): void
+    {
+        $from = Merchant::create(['name' => 'Gift Max', 'slug' => 'gift-max', 'code' => '0002GM']);
+        $other = Merchant::create(['name' => 'Damro', 'slug' => 'damro', 'code' => '0030DM']);
+        $hiddenFromGiftMax = $this->product(['slug' => 'bulk-3', 'sku' => 'BULK-3', 'merchant_id' => $from->id, 'is_active' => false]);
+        $shownFromGiftMax = $this->product(['slug' => 'bulk-4', 'sku' => 'BULK-4', 'merchant_id' => $from->id]);
+        $fromDamro = $this->product(['slug' => 'bulk-5', 'sku' => 'BULK-5', 'merchant_id' => $other->id, 'is_active' => false]);
+
+        $this->withToken($this->adminToken())
+            ->postJson('/api/admin/products/bulk-merchant', [
+                'select_all_matching' => true,
+                'filters' => ['merchant_id' => $from->id, 'hidden_only' => true],
+                'merchant_id' => null,
+            ])
+            ->assertOk()
+            ->assertJsonPath('updated_count', 1);
+
+        $this->assertNull($hiddenFromGiftMax->fresh()->merchant_id);
+        $this->assertSame($from->id, $shownFromGiftMax->fresh()->merchant_id);
+        $this->assertSame($other->id, $fromDamro->fresh()->merchant_id);
+    }
+
+    public function test_bulk_merchant_change_rejects_an_unknown_merchant(): void
+    {
+        $product = $this->product(['slug' => 'bulk-6', 'sku' => 'BULK-6']);
+
+        $this->withToken($this->adminToken())
+            ->postJson('/api/admin/products/bulk-merchant', ['product_ids' => [$product->id], 'merchant_id' => 999])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['merchant_id']);
+    }
 }

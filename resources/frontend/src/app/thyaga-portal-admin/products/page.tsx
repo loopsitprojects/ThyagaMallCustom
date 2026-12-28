@@ -61,6 +61,9 @@ export default function AdminProductsPage() {
   const [onlyMissingCost, setOnlyMissingCost] = useState(false);
   const [onlyHidden, setOnlyHidden] = useState(false);
   const [visibilityBusyId, setVisibilityBusyId] = useState<number | null>(null);
+  const [isMerchantModalOpen, setIsMerchantModalOpen] = useState(false);
+  const [bulkMerchantId, setBulkMerchantId] = useState('');
+  const [isMerchantSubmitting, setIsMerchantSubmitting] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
 
   // Multi-Selection State
@@ -337,6 +340,55 @@ export default function AdminProductsPage() {
     return products.slice(0, 3);
   }, [products, selectedIds]);
 
+  /** The products a bulk action applies to: the ticked ones, or everything matching the current filters. */
+  const bulkSelection = () =>
+    selectAllMatching
+      ? {
+          select_all_matching: true,
+          filters: {
+            search: search || undefined,
+            category_id: selectedCategory,
+            brand_id: selectedBrand,
+            merchant_id: selectedMerchant,
+            missing_cost: onlyMissingCost || undefined,
+            hidden_only: onlyHidden || undefined,
+          },
+        }
+      : { product_ids: selectedIds };
+
+  const handleApplyBulkMerchant = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const token = localStorage.getItem('thyaga_admin_token') || '';
+    if (!token) {
+      alert('Admin session expired. Please sign in again.');
+      return;
+    }
+
+    const count = selectAllMatching ? pagination.total : selectedIds.length;
+    const merchantName = merchants.find((m) => m.id.toString() === bulkMerchantId)?.name;
+    const target = merchantName ? `to ${merchantName}` : 'to no merchant';
+    if (!confirm(`Move ${count} product${count === 1 ? '' : 's'} ${target}?`)) {
+      return;
+    }
+
+    setIsMerchantSubmitting(true);
+    try {
+      const res = await api.bulkMerchantAdminProducts(token, {
+        ...bulkSelection(),
+        merchant_id: bulkMerchantId ? parseInt(bulkMerchantId, 10) : null,
+      });
+      setFeedback(res.message || `Updated ${res.updated_count} products.`);
+      setIsMerchantModalOpen(false);
+      clearSelection();
+      fetchProducts(pagination.current_page);
+      setTimeout(() => setFeedback(null), 4000);
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : 'Could not change the merchant');
+    } finally {
+      setIsMerchantSubmitting(false);
+    }
+  };
+
   const handleApplyBulkPricing = async (e: React.FormEvent) => {
     e.preventDefault();
     const token = localStorage.getItem('thyaga_admin_token') || '';
@@ -362,18 +414,7 @@ export default function AdminProductsPage() {
         round_to: bulkRoundTo,
       };
 
-      if (selectAllMatching) {
-        payload.select_all_matching = true;
-        payload.filters = {
-          search: search || undefined,
-          category_id: selectedCategory,
-          brand_id: selectedBrand,
-          merchant_id: selectedMerchant,
-          missing_cost: onlyMissingCost || undefined,
-        };
-      } else {
-        payload.product_ids = selectedIds;
-      }
+      Object.assign(payload, bulkSelection());
 
       if (bulkTarget === 'regular_price' || bulkTarget === 'both') {
         payload.regular_action = bulkRegularAction;
@@ -942,6 +983,18 @@ export default function AdminProductsPage() {
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
               <span>Combined Pricing</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setBulkMerchantId('');
+                setIsMerchantModalOpen(true);
+              }}
+              className="bg-white/15 hover:bg-white/25 text-white font-bold text-xs px-3.5 py-2 rounded-xl transition flex items-center gap-1.5 border border-white/20 cursor-pointer"
+            >
+              <Store className="w-3.5 h-3.5 text-sky-200" />
+              <span>Change Merchant</span>
             </button>
 
             <button
@@ -1653,6 +1706,48 @@ export default function AdminProductsPage() {
           </div>
         </div>
       )}
+      {/* Bulk Merchant Modal */}
+      {isMerchantModalOpen && (
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/50 backdrop-blur-xs flex p-4">
+          <form onSubmit={handleApplyBulkMerchant} className="m-auto bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 text-xs">
+            <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+              <h3 className="text-base font-bold text-gray-900">Change Merchant</h3>
+              <button type="button" onClick={() => setIsMerchantModalOpen(false)} className="text-gray-400 hover:text-gray-600" aria-label="Close">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <p className="text-gray-600">
+              {selectAllMatching
+                ? `All ${pagination.total} products matching the current filters will be moved.`
+                : `${selectedIds.length} selected product${selectedIds.length === 1 ? '' : 's'} will be moved.`}{' '}
+              Waybills and merchant emails, including for orders already placed, will use the new merchant.
+            </p>
+            <div>
+              <label className="block font-semibold text-gray-700 mb-1">New merchant</label>
+              <SearchableSelect
+                value={bulkMerchantId}
+                onChange={(val) => setBulkMerchantId(val)}
+                options={merchantOptions}
+                placeholder="No Merchant (Store)"
+                searchPlaceholder="Search merchants..."
+              />
+            </div>
+            <div className="pt-3 border-t border-gray-100 flex justify-end gap-2">
+              <button type="button" onClick={() => setIsMerchantModalOpen(false)} className="px-4 py-2 border border-gray-200 text-gray-700 rounded-lg font-bold">
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isMerchantSubmitting}
+                className="px-5 py-2 bg-[#36135d] hover:bg-[#a7144c] text-white rounded-lg font-bold transition disabled:opacity-50"
+              >
+                {isMerchantSubmitting ? 'Moving...' : 'Move Products'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
       {/* Bulk Pricing & Discount Modal */}
       {isBulkModalOpen && (
         <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
