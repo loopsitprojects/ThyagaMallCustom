@@ -92,6 +92,7 @@ class CardPaymentsTest extends TestCase
 
     public function test_pickup_orders_can_still_be_paid_at_the_store_without_card_payment(): void
     {
+        app(StorePickupSettings::class)->update(['pay_at_store' => true]);
         app(StorePickupSettings::class)->update([
             'enabled' => true, 'name' => 'Thyaga Mall Store', 'address' => '2A, Suleiman Terrace', 'city' => 'Colombo 05',
             'phone' => null, 'opening_hours' => 'Weekdays 8.30 to 5.00', 'instructions' => 'Bring your order number.',

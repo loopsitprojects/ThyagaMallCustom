@@ -71,6 +71,8 @@ function rememberedVoucherHold(): ThyagaRedemption | null {
 /** Shown at checkout when home delivery has a balance to pay but card payment is switched off. */
 const CARD_UNAVAILABLE_MESSAGE =
   'To have your order delivered, redeem a Thyāga gift voucher that covers the full amount. Or choose Store Pickup above and pay at the store.';
+const NO_PAYMENT_OPTION_MESSAGE =
+  'Card payment is not available right now. Please redeem a Thyāga gift voucher that covers the full amount.';
 
 export default function CheckoutPage() {
   const router = useRouter();
@@ -111,6 +113,8 @@ export default function CheckoutPage() {
   });
   const [transferReference, setTransferReference] = useState('');
   const isPickup = deliveryMethod === 'pickup' && storePickup !== null;
+  /** Cash is offered as "Pay at Store" for pickup (when switched on) and as cash on delivery (when enabled). */
+  const cashOffered = isPickup ? storePickup?.pay_at_store === true : SHOW_CASH_ON_DELIVERY;
   // Card payment is switched on in Admin → Card Payments; treated as off until the server says otherwise.
   const [cardPaymentsEnabled, setCardPaymentsEnabled] = useState(false);
 
@@ -235,19 +239,22 @@ export default function CheckoutPage() {
 
   const effectiveTotal = Math.max(0, (subtotal - effectiveDiscount) + orderShippingFee);
 
-  // Pay at Store is only offered for pickup: switching to home delivery goes back to card.
+  // Cash is only kept while it is offered for the chosen delivery method.
   useEffect(() => {
-    if (!SHOW_CASH_ON_DELIVERY && !isPickup && formData.payment_method === 'cod') {
+    if (!cashOffered && formData.payment_method === 'cod') {
       setFormData((prev) => ({ ...prev, payment_method: 'card' }));
     }
-  }, [isPickup, formData.payment_method]);
+  }, [cashOffered, formData.payment_method]);
 
-  // Without card payment, pickup orders are paid at the store.
-  const paymentMethod = !cardPaymentsEnabled && isPickup && formData.payment_method === 'card' ? 'cod' : formData.payment_method;
+  // Without card payment, cash is used where it is offered.
+  const paymentMethod = !cardPaymentsEnabled && cashOffered && formData.payment_method === 'card' ? 'cod' : formData.payment_method;
 
-  // Home delivery with a balance left to pay needs card payment (or cash on delivery, when offered).
+  // A balance left to pay needs card payment, cash (when offered) or bank transfer.
   const noPaymentOptionForDelivery =
-    !isPickup && !SHOW_CASH_ON_DELIVERY && !SHOW_BANK_TRANSFER && !cardPaymentsEnabled && effectiveTotal > 0;
+    !cashOffered && !SHOW_BANK_TRANSFER && !cardPaymentsEnabled && effectiveTotal > 0;
+  /** What to tell the shopper when nothing can pay the balance. Pay at Store is only suggested while it is offered. */
+  const noPaymentOptionMessage =
+    !isPickup && storePickup?.pay_at_store ? CARD_UNAVAILABLE_MESSAGE : NO_PAYMENT_OPTION_MESSAGE;
 
   // Auto-switch payment method if voucher covers 100% of order
   useEffect(() => {
@@ -469,7 +476,7 @@ export default function CheckoutPage() {
       return;
     }
     if (noPaymentOptionForDelivery) {
-      setError(CARD_UNAVAILABLE_MESSAGE);
+      setError(noPaymentOptionMessage);
       return;
     }
     setIsSubmitting(true);
@@ -1133,7 +1140,7 @@ export default function CheckoutPage() {
               ) : (
                 <>
                   {/* Option 1: Cash on Delivery, or Pay at Store for pickup */}
-                  {(SHOW_CASH_ON_DELIVERY || isPickup) && (
+                  {cashOffered && (
                   <label
                     className={`flex items-start gap-3 p-3.5 rounded-xl border-2 transition cursor-pointer ${
                       paymentMethod === 'cod' ? 'border-[#36135d] bg-purple-50/50' : 'border-gray-200 hover:border-gray-300'
@@ -1166,7 +1173,7 @@ export default function CheckoutPage() {
                   {noPaymentOptionForDelivery && (
                     <div className="p-4 rounded-xl border-2 border-amber-300 bg-amber-50 text-[11px] text-amber-900 leading-relaxed space-y-1">
                       <p className="text-xs font-bold">Card payment is not available right now</p>
-                      <p>{CARD_UNAVAILABLE_MESSAGE}</p>
+                      <p>{noPaymentOptionMessage}</p>
                     </div>
                   )}
 

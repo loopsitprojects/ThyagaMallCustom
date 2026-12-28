@@ -13,12 +13,14 @@ class StorePickupSettings
     public const KEY = 'store_pickup';
 
     /**
-     * @return array{enabled: bool, name: string, address: string, city: string, phone: ?string, opening_hours: ?string, instructions: ?string}
+     * @return array{enabled: bool, pay_at_store: bool, name: string, address: string, city: string, phone: ?string, opening_hours: ?string, instructions: ?string}
      */
     public function defaults(): array
     {
         return [
             'enabled' => true,
+            // Paying in cash when collecting ("Pay at Store") is off until an admin turns it on.
+            'pay_at_store' => false,
             'name' => 'Thyaga Mall Store',
             'address' => '2A, Suleiman Terrace',
             'city' => 'Colombo 05',
@@ -31,7 +33,7 @@ class StorePickupSettings
     /**
      * Saved settings merged over the defaults.
      *
-     * @return array{enabled: bool, name: string, address: string, city: string, phone: ?string, opening_hours: ?string, instructions: ?string}
+     * @return array{enabled: bool, pay_at_store: bool, name: string, address: string, city: string, phone: ?string, opening_hours: ?string, instructions: ?string}
      */
     public function get(): array
     {
@@ -42,7 +44,7 @@ class StorePickupSettings
 
     /**
      * @param  array<string, mixed>  $changes
-     * @return array{enabled: bool, name: string, address: string, city: string, phone: ?string, opening_hours: ?string, instructions: ?string}
+     * @return array{enabled: bool, pay_at_store: bool, name: string, address: string, city: string, phone: ?string, opening_hours: ?string, instructions: ?string}
      */
     public function update(array $changes): array
     {

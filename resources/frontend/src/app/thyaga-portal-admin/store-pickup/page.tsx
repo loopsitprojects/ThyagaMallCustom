@@ -15,6 +15,7 @@ type TextField = 'name' | 'address' | 'city' | 'phone' | 'opening_hours' | 'inst
 export default function AdminStorePickupPage() {
   const [form, setForm] = useState<StorePickup | null>(null);
   const [savedEnabled, setSavedEnabled] = useState(false);
+  const [savedPayAtStore, setSavedPayAtStore] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
@@ -28,6 +29,7 @@ export default function AdminStorePickupPage() {
   const apply = (pickup: StorePickup) => {
     setForm(pickup);
     setSavedEnabled(pickup.enabled);
+    setSavedPayAtStore(pickup.pay_at_store);
   };
 
   useEffect(() => {
@@ -115,6 +117,38 @@ export default function AdminStorePickupPage() {
             <span className={`absolute top-1 w-4 h-4 rounded-full bg-white shadow transition-all ${savedEnabled ? 'left-5' : 'left-1'}`} />
           </span>
           {isSaving ? 'Saving...' : savedEnabled ? 'Offered at checkout' : 'Off — turn on'}
+        </button>
+      </div>
+
+      {/* Pay at Store on/off */}
+      <div className="bg-white rounded-2xl border border-gray-200/80 p-5 shadow-xs flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div>
+          <div className="flex items-center gap-2 mb-1">
+            <h2 className="text-sm font-black text-gray-900">Pay at Store</h2>
+            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${savedPayAtStore ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-200 text-gray-600'}`}>
+              {savedPayAtStore ? 'OFFERED' : 'OFF'}
+            </span>
+          </div>
+          <p className="text-xs text-gray-500">
+            Let pickup customers pay in cash when they collect. When off, pickup orders must be paid by card or a gift voucher.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          role="switch"
+          aria-checked={savedPayAtStore}
+          aria-label="Pay at Store"
+          disabled={isSaving}
+          onClick={() => save({ pay_at_store: !savedPayAtStore })}
+          className={`shrink-0 flex items-center gap-3 px-4 py-2.5 rounded-xl border-2 text-xs font-bold transition cursor-pointer disabled:cursor-wait ${
+            savedPayAtStore ? 'border-emerald-500 bg-emerald-50 text-emerald-800' : 'border-gray-300 bg-white text-gray-700'
+          }`}
+        >
+          <span className={`relative w-10 h-6 rounded-full transition ${savedPayAtStore ? 'bg-emerald-500' : 'bg-gray-300'}`}>
+            <span className={`absolute top-1 w-4 h-4 rounded-full bg-white shadow transition-all ${savedPayAtStore ? 'left-5' : 'left-1'}`} />
+          </span>
+          {isSaving ? 'Saving...' : savedPayAtStore ? 'Offered at checkout' : 'Off — turn on'}
         </button>
       </div>
 
