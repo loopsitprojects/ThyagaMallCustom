@@ -50,6 +50,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // Maintenance mode closes the storefront API; the admin portal and payment callbacks stay open.
         $middleware->appendToGroup('api', BlockStorefrontDuringMaintenance::class);
 
+        // The API has no login page: signed-out API calls get a 401 instead of a redirect to a missing route.
+        $middleware->redirectGuestsTo(fn (Request $request): ?string => $request->is('api/*') ? null : '/');
+
         $middleware->alias([
             'admin' => EnsureAdmin::class,
             'admin.permission' => EnsureAdminPermission::class,

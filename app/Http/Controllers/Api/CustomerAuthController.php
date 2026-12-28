@@ -23,6 +23,11 @@ use Throwable;
 class CustomerAuthController extends Controller
 {
     /**
+     * Ties a Google sign-in to the browser that started it, so a sign-in link cannot be handed to someone else.
+     */
+    public const GOOGLE_BROWSER_COOKIE = 'thyaga_google_signin';
+
+    /**
      * Register a new customer account.
      */
     public function register(Request $request): JsonResponse
@@ -315,9 +320,11 @@ class CustomerAuthController extends Controller
 
         $redirectPath = $this->sanitizeFrontendRedirect($request->query('redirect'));
         $state = Str::random(40);
+        $browserKey = Str::random(40);
 
         Cache::put('google_oauth_state:'.$state, [
             'redirect' => $redirectPath,
+            'browser' => hash('sha256', $browserKey),
         ], now()->addMinutes(10));
 
         $authUrl = 'https://accounts.google.com/o/oauth2/v2/auth?'.http_build_query([
@@ -333,7 +340,7 @@ class CustomerAuthController extends Controller
         return response()->json([
             'success' => true,
             'url' => $authUrl,
-        ]);
+        ])->cookie(self::GOOGLE_BROWSER_COOKIE, $browserKey, 10, '/', null, $request->isSecure(), true, false, 'lax');
     }
 
     /**
@@ -360,6 +367,12 @@ class CustomerAuthController extends Controller
         if (! is_array($statePayload)) {
             return redirect()->away($this->buildFrontendLoginUrl([
                 'google_error' => 'Your Google sign-in session expired. Please try again.',
+            ]));
+        }
+
+        if (! $this->isSameGoogleBrowser($request, $statePayload['browser'] ?? null)) {
+            return redirect()->away($this->buildFrontendLoginUrl([
+                'google_error' => 'Please start Google sign-in again from this browser.',
             ]));
         }
 
@@ -490,6 +503,7 @@ class CustomerAuthController extends Controller
             'user_id' => $user->id,
             'redirect' => $redirectPath,
             'message' => $message,
+            'browser' => $statePayload['browser'],
         ], now()->addMinutes(5));
 
         return redirect()->away($this->buildFrontendLoginUrl([
@@ -508,7 +522,7 @@ class CustomerAuthController extends Controller
         ]);
 
         $payload = Cache::pull('google_auth_exchange:'.$validated['code']);
-        if (! is_array($payload) || empty($payload['user_id'])) {
+        if (! is_array($payload) || empty($payload['user_id']) || ! $this->isSameGoogleBrowser($request, $payload['browser'] ?? null)) {
             return response()->json([
                 'success' => false,
                 'message' => 'This Google sign-in session has expired or was already used. Please try again.',
@@ -535,7 +549,18 @@ class CustomerAuthController extends Controller
             (string) ($payload['message'] ?? 'Welcome back, '.$user->name.'!'),
             200,
             ['redirect' => $this->sanitizeFrontendRedirect($payload['redirect'] ?? null)],
-        );
+        )->withoutCookie(self::GOOGLE_BROWSER_COOKIE);
+    }
+
+    /**
+     * Whether this request comes from the browser that started the Google sign-in.
+     */
+    private function isSameGoogleBrowser(Request $request, mixed $expectedHash): bool
+    {
+        $browserKey = $request->cookie(self::GOOGLE_BROWSER_COOKIE);
+
+        return is_string($expectedHash) && is_string($browserKey) && $browserKey !== ''
+            && hash_equals($expectedHash, hash('sha256', $browserKey));
     }
 
     /**

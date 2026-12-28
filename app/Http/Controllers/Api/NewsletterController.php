@@ -27,7 +27,6 @@ class NewsletterController extends Controller
                     'success' => true,
                     'message' => 'You are already subscribed to the Thyaga Mall newsletter!',
                     'already_subscribed' => true,
-                    'data' => $subscriber,
                 ]);
             }
 
@@ -43,7 +42,6 @@ class NewsletterController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Welcome back! Your newsletter subscription has been reactivated.',
-                'data' => $subscriber,
             ]);
         }
 
@@ -58,7 +56,6 @@ class NewsletterController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Thank you for subscribing! Check your inbox for exclusive Thyaga Mall offers.',
-            'data' => $subscriber,
         ], 201);
     }
 }

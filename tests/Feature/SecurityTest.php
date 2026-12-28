@@ -228,4 +228,26 @@ class SecurityTest extends TestCase
         $this->getJson('/api/brands?category[]=x')->assertUnprocessable();
         $this->getJson('/api/products?search=mug')->assertOk();
     }
+
+    public function test_newsletter_signup_never_returns_the_subscribers_details(): void
+    {
+        NewsletterSubscriber::create([
+            'email' => 'nimali@example.com', 'status' => 'subscribed', 'source' => 'home_banner',
+            'ip_address' => '203.0.113.7', 'subscribed_at' => now(),
+        ]);
+
+        $existing = $this->postJson('/api/newsletter/subscribe', ['email' => 'nimali@example.com'])->assertOk();
+        $new = $this->postJson('/api/newsletter/subscribe', ['email' => 'kasun@example.com'])->assertCreated();
+
+        foreach ([$existing, $new] as $response) {
+            $response->assertJsonMissingPath('data');
+            $this->assertStringNotContainsString('203.0.113.7', $response->getContent());
+        }
+    }
+
+    public function test_signed_out_api_requests_get_401_even_without_a_json_accept_header(): void
+    {
+        $this->get('/api/user/me')->assertUnauthorized();
+        $this->get('/api/admin/me')->assertUnauthorized();
+    }
 }
