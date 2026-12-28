@@ -15,7 +15,7 @@ class FlashSaleController extends Controller
             ->where('start_time', '<=', $now)
             ->where('end_time', '>=', $now)
             ->with(['items' => function ($q) {
-                $q->with(['product' => function ($pq) {
+                $q->whereHas('product', fn ($pq) => $pq->where('is_active', true))->with(['product' => function ($pq) {
                     $pq->with('images', 'category');
                 }])->orderBy('sort_order');
             }])
@@ -29,7 +29,7 @@ class FlashSaleController extends Controller
                         ->orWhere('end_time', '>=', $now);
                 })
                 ->with(['items' => function ($q) {
-                    $q->with(['product' => function ($pq) {
+                    $q->whereHas('product', fn ($pq) => $pq->where('is_active', true))->with(['product' => function ($pq) {
                         $pq->with('images', 'category');
                     }])->orderBy('sort_order');
                 }])

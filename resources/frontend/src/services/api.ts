@@ -1050,6 +1050,7 @@ export const api = {
     merchant_id?: number;
     stock_status?: string;
     missing_cost?: boolean;
+    hidden_only?: boolean;
     per_page?: number;
   } = {}): Promise<{
     success: boolean;
@@ -1069,6 +1070,7 @@ export const api = {
     if (params.merchant_id) query.append('merchant_id', params.merchant_id.toString());
     if (params.stock_status) query.append('stock_status', params.stock_status);
     if (params.missing_cost) query.append('missing_cost', '1');
+    if (params.hidden_only) query.append('hidden_only', '1');
     if (params.per_page) query.append('per_page', params.per_page.toString());
 
     const qs = query.toString();
