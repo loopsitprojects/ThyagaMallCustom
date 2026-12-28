@@ -120,6 +120,17 @@ async function uploadAdminImage(path: string, token: string, file: File): Promis
   return json;
 }
 
+/** The list filters a bulk product action applies to when every matching product is selected. */
+type AdminProductBulkFilters = {
+  search?: string;
+  category_id?: number;
+  merchant_id?: number;
+  brand_id?: number;
+  stock_status?: string;
+  missing_cost?: boolean;
+  hidden_only?: boolean;
+};
+
 export const api = {
   // Customer Authentication APIs
   async customerRegister(data: {
@@ -1132,14 +1143,7 @@ export const api = {
   async bulkPricingAdminProducts(token: string, payload: {
     product_ids?: number[];
     select_all_matching?: boolean;
-    filters?: {
-      search?: string;
-      category_id?: number;
-      merchant_id?: number;
-      brand_id?: number;
-      stock_status?: string;
-      missing_cost?: boolean;
-    };
+    filters?: AdminProductBulkFilters;
     target: 'discount' | 'regular_price' | 'both';
     regular_action?: 'increase_percent' | 'decrease_percent' | 'increase_flat' | 'decrease_flat' | 'set_exact';
     regular_value?: number;
@@ -1149,6 +1153,19 @@ export const api = {
     sale_price_handling?: 'keep_discount_percent' | 'keep_sale_price' | 'remove_sale_price';
   }): Promise<{ success: boolean; message: string; updated_count: number }> {
     return fetcher('/admin/products/bulk-pricing', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async bulkMerchantAdminProducts(token: string, payload: {
+    product_ids?: number[];
+    select_all_matching?: boolean;
+    filters?: AdminProductBulkFilters;
+    merchant_id: number | null;
+  }): Promise<{ success: boolean; message: string; updated_count: number }> {
+    return fetcher('/admin/products/bulk-merchant', {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
       body: JSON.stringify(payload),
