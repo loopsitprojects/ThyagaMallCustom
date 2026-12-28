@@ -164,4 +164,26 @@ class ThyagaVoucherHoldTest extends TestCase
         $this->artisan('thyaga:release-expired-holds')->assertSuccessful();
         Http::assertSentCount(1);
     }
+
+    public function test_voucher_used_by_an_order_cannot_be_cancelled(): void
+    {
+        $this->fakeThyaga();
+        $hold = ThyagaVoucherHold::factory()->create(['redemption_id' => 'RED-1', 'status' => ThyagaVoucherHold::STATUS_USED]);
+
+        $this->postJson('/api/vouchers/thyaga/cancel', ['redemption_id' => 'RED-1'])->assertNotFound();
+        $this->postJson('/api/vouchers/thyaga/cancel', ['redemption_id' => 'RED-UNKNOWN'])->assertNotFound();
+
+        Http::assertNothingSent();
+        $this->assertSame(ThyagaVoucherHold::STATUS_USED, $hold->fresh()->status);
+    }
+
+    public function test_failed_customer_release_keeps_the_hold_for_the_scheduled_release(): void
+    {
+        $this->fakeThyaga([self::API.'cancel-redemption/*' => Http::response(['detail' => 'SERVER_ERROR'], 500)]);
+        $hold = ThyagaVoucherHold::factory()->create(['redemption_id' => 'RED-1']);
+
+        $this->postJson('/api/vouchers/thyaga/cancel', ['redemption_id' => 'RED-1'])->assertStatus(500);
+
+        $this->assertSame(ThyagaVoucherHold::STATUS_HELD, $hold->fresh()->status);
+    }
 }
