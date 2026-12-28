@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Image from 'next/image';
 import {
   Zap,
@@ -15,16 +15,23 @@ import {
   Edit3,
   X,
   Sparkles,
+  Search,
 } from 'lucide-react';
 import { api } from '@/services/api';
 import { FlashSale, FlashSaleItem, Product } from '@/types';
 import { getAssetUrl } from '@/utils/assets';
 import Spinner from '@/components/common/Spinner';
+import SearchableSelect, { SearchableSelectOption } from '@/components/admin/SearchableSelect';
 import BrandLoader from '@/components/common/BrandLoader';
 
 export default function AdminFlashSalesPage() {
   const [flashSales, setFlashSales] = useState<FlashSale[]>([]);
   const [allProducts, setAllProducts] = useState<Product[]>([]);
+  const [productQuery, setProductQuery] = useState('');
+  const [isSearchingProducts, setIsSearchingProducts] = useState(false);
+  const [itemSearch, setItemSearch] = useState('');
+  /** The product chosen in the picker, kept so it stays shown when the search results change. */
+  const [pickedProduct, setPickedProduct] = useState<Product | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [feedback, setFeedback] = useState<string | null>(null);
   // Current time for the live/upcoming/expired badge, refreshed every 30 seconds.
@@ -75,15 +82,54 @@ export default function AdminFlashSalesPage() {
 
   useEffect(() => {
     fetchFlashSales();
-    const token = localStorage.getItem('thyaga_admin_token') || '';
-    if (token) {
-      api.getAdminProducts(token, { per_page: 50 }).then((res) => {
-        if (res.success) setAllProducts(res.data);
-      });
-    }
   }, []);
 
+  // Search the whole catalog as the admin types, keeping the picked product in the list.
+  useEffect(() => {
+    const token = localStorage.getItem('thyaga_admin_token') || '';
+    if (!token) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      setIsSearchingProducts(true);
+      api.getAdminProducts(token, { search: productQuery.trim() || undefined })
+        .then((res) => {
+          if (cancelled || !res.success) return;
+          setAllProducts(res.data);
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (!cancelled) setIsSearchingProducts(false);
+        });
+    }, 300);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [productQuery]);
+
+  const handleProductSearch = useCallback((query: string) => setProductQuery(query), []);
+  const productOptionsSource = () =>
+    pickedProduct && !allProducts.some((p) => p.id === pickedProduct.id) ? [pickedProduct, ...allProducts] : allProducts;
+
+  const productOptions = useMemo<SearchableSelectOption[]>(
+    () =>
+      (pickedProduct && !allProducts.some((p) => p.id === pickedProduct.id) ? [pickedProduct, ...allProducts] : allProducts).map((p) => ({
+        value: p.id.toString(),
+        label: `${p.name} (Reg: Rs. ${Number(p.regular_price).toLocaleString()})`,
+        searchText: `${p.name} ${p.sku ?? ''}`,
+        badge: p.is_active ? undefined : 'hidden',
+      })),
+    [allProducts, pickedProduct]
+  );
+
   const activeSale = flashSales[0];
+
+  const visibleItems = useMemo(() => {
+    const items = activeSale?.items ?? [];
+    const q = itemSearch.trim().toLowerCase();
+    if (!q) return items;
+    return items.filter((item) => `${item.product?.name ?? ''} ${item.product?.sku ?? ''}`.toLowerCase().includes(q));
+  }, [activeSale, itemSearch]);
 
   // Helper to format date string into YYYY-MM-DDTHH:mm for datetime-local input
   const toDateTimeLocal = (dateStr?: string | Date) => {
@@ -207,6 +253,7 @@ export default function AdminFlashSalesPage() {
 
       setFeedback('Product added to flash sale!');
       setSelectedProduct('');
+      setPickedProduct(null);
       setFlashPrice('');
       fetchFlashSales();
       setTimeout(() => setFeedback(null), 3000);
@@ -531,27 +578,25 @@ export default function AdminFlashSalesPage() {
         <form onSubmit={handleAddItem} className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
           <div className="sm:col-span-2">
             <label className="block font-semibold text-gray-700 mb-1">Select Product *</label>
-            <select
-              required
+            <SearchableSelect
               value={selectedProduct}
-              onChange={(e) => {
-                setSelectedProduct(e.target.value);
-                const p = allProducts.find((item) => item.id.toString() === e.target.value);
+              onChange={(value) => {
+                setSelectedProduct(value);
+                const p = productOptionsSource().find((item) => item.id.toString() === value) ?? null;
+                setPickedProduct(p);
                 if (p) {
                   // Pre-fill a 30% discount suggestion
                   const reg = Number(p.regular_price);
                   setFlashPrice(Math.round(reg * 0.7).toString());
                 }
               }}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-hidden focus:border-[#36135d]"
-            >
-              <option value="">Choose item from catalog...</option>
-              {allProducts.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name} (Reg: Rs. {Number(p.regular_price).toLocaleString()})
-                </option>
-              ))}
-            </select>
+              options={productOptions}
+              onSearchChange={handleProductSearch}
+              loading={isSearchingProducts}
+              placeholder="Choose item from catalog..."
+              searchPlaceholder="Search by product name or SKU..."
+              emptyMessage="No products match your search"
+            />
           </div>
 
           <div>
@@ -592,7 +637,23 @@ export default function AdminFlashSalesPage() {
       <div className="bg-white rounded-2xl border border-gray-200/80 shadow-xs overflow-hidden">
         <div className="p-4 border-b border-gray-100 flex items-center justify-between">
           <h3 className="text-sm font-bold text-gray-900">Flash Sale Products List</h3>
-          <span className="text-xs text-gray-500">{activeSale?.items?.length || 0} items</span>
+          <div className="flex items-center gap-3">
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="search"
+                value={itemSearch}
+                onChange={(e) => setItemSearch(e.target.value)}
+                placeholder="Search name or SKU..."
+                aria-label="Search flash sale products"
+                className="w-48 sm:w-64 pl-8 pr-3 py-1.5 text-xs border border-gray-200 rounded-lg focus:outline-hidden focus:border-[#36135d]"
+              />
+            </div>
+            <span className="text-xs text-gray-500 whitespace-nowrap">
+              {itemSearch.trim() ? `${visibleItems.length} of ` : ''}
+              {activeSale?.items?.length || 0} items
+            </span>
+          </div>
         </div>
 
         <div className="overflow-x-auto">
@@ -614,7 +675,14 @@ export default function AdminFlashSalesPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {activeSale.items.map((item) => {
+                {visibleItems.length === 0 && (
+                  <tr>
+                    <td colSpan={7} className="p-8 text-center text-xs text-gray-400">
+                      No flash sale products match &quot;{itemSearch.trim()}&quot;.
+                    </td>
+                  </tr>
+                )}
+                {visibleItems.map((item) => {
                   const product = item.product;
                   if (!product) return null;
 

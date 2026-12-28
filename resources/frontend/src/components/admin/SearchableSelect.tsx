@@ -23,6 +23,10 @@ interface SearchableSelectProps {
   compact?: boolean;
   disabled?: boolean;
   className?: string;
+  /** Called with the typed search text, so the options can be fetched from the server. */
+  onSearchChange?: (query: string) => void;
+  /** Shown while options for the typed text are being fetched. */
+  loading?: boolean;
 }
 
 export default function SearchableSelect({
@@ -37,6 +41,8 @@ export default function SearchableSelect({
   compact = false,
   disabled = false,
   className = '',
+  onSearchChange,
+  loading = false,
 }: SearchableSelectProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -44,6 +50,7 @@ export default function SearchableSelect({
 
   const containerRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const wasOpenRef = useRef(false);
 
   const selectedOption = useMemo(
     () => options.find((opt) => opt.value === value) ?? null,
@@ -67,7 +74,17 @@ export default function SearchableSelect({
   }, [allowClear, filteredOptions, placeholder, query]);
 
   useEffect(() => {
-    if (!isOpen) return;
+    onSearchChange?.(query);
+  }, [query, onSearchChange]);
+
+  useEffect(() => {
+    // Reset only when the list opens, so options fetched while typing keep the search text.
+    if (!isOpen) {
+      wasOpenRef.current = false;
+      return;
+    }
+    if (wasOpenRef.current) return;
+    wasOpenRef.current = true;
     setQuery('');
     const currentIdx = options.findIndex((o) => o.value === value);
     setHighlightedIndex(currentIdx >= 0 ? (allowClear ? currentIdx + 1 : currentIdx) : 0);
@@ -207,7 +224,7 @@ export default function SearchableSelect({
 
           <div className="max-h-52 overflow-y-auto py-1">
             {listItems.length === 0 ? (
-              <div className="px-3 py-4 text-center text-[11px] text-gray-400">{emptyMessage}</div>
+              <div className="px-3 py-4 text-center text-[11px] text-gray-400">{loading ? 'Searching...' : emptyMessage}</div>
             ) : (
               listItems.map((opt, idx) => {
                 const isSelected = opt.value === value;
