@@ -69,7 +69,7 @@ class OrderController extends Controller
             ]);
         }
 
-        // Paying in cash stays available for store pickup ("Pay at Store").
+        // Paying in cash at pickup ("Pay at Store") is checked against its own switch below.
         if (! $isPickup && ! config('thyaga.cash_on_delivery') && in_array($validated['payment_method'], ['cod', 'voucher_cod'], true)) {
             throw ValidationException::withMessages([
                 'payment_method' => ['Cash on delivery is not available. Please pay by card.'],
@@ -82,6 +82,12 @@ class OrderController extends Controller
             if (! $pickup['enabled']) {
                 throw ValidationException::withMessages([
                     'delivery_method' => ['Store pickup is not available right now. Please choose home delivery.'],
+                ]);
+            }
+
+            if (! $pickup['pay_at_store'] && in_array($validated['payment_method'], ['cod', 'voucher_cod'], true)) {
+                throw ValidationException::withMessages([
+                    'payment_method' => ['Paying at the store is not available right now. Please choose another way to pay.'],
                 ]);
             }
 

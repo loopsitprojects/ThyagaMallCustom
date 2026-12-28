@@ -70,6 +70,7 @@ class StorePickupCheckoutTest extends TestCase
 
     public function test_pickup_order_needs_no_address_is_free_and_saves_the_admin_store_location(): void
     {
+        app(StorePickupSettings::class)->update(['pay_at_store' => true]);
         Mail::fake();
         app(StorePickupSettings::class)->update($this->kandyStore());
 
@@ -89,6 +90,7 @@ class StorePickupCheckoutTest extends TestCase
 
     public function test_pickup_ignores_any_address_the_browser_sends(): void
     {
+        app(StorePickupSettings::class)->update(['pay_at_store' => true]);
         Mail::fake();
 
         $this->postJson('/api/orders', [
@@ -157,5 +159,33 @@ class StorePickupCheckoutTest extends TestCase
 
         $this->withToken($customer)->putJson('/api/admin/store-pickup', $this->kandyStore())->assertForbidden();
         $this->getJson('/api/store-pickup')->assertJsonPath('data.city', 'Colombo 05');
+    }
+
+    public function test_pay_at_store_is_off_until_an_admin_turns_it_on(): void
+    {
+        $order = [...$this->contactDetails($this->product()), 'delivery_method' => 'pickup', 'payment_method' => 'cod'];
+        $this->getJson('/api/store-pickup')->assertOk()->assertJsonPath('data.pay_at_store', false);
+
+        $this->postJson('/api/orders', $order)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['payment_method']);
+        $this->assertDatabaseCount('orders', 0);
+
+        $this->withToken($this->adminToken())->putJson('/api/admin/store-pickup', [...$this->kandyStore(), 'pay_at_store' => true])
+            ->assertOk()
+            ->assertJsonPath('data.pay_at_store', true);
+
+        $this->getJson('/api/store-pickup')->assertJsonPath('data.pay_at_store', true);
+        $this->postJson('/api/orders', $order)
+            ->assertCreated();
+    }
+
+    public function test_saving_the_pickup_store_without_the_pay_at_store_field_keeps_its_setting(): void
+    {
+        app(StorePickupSettings::class)->update(['pay_at_store' => true]);
+
+        $this->withToken($this->adminToken())->putJson('/api/admin/store-pickup', $this->kandyStore())->assertOk();
+
+        $this->assertTrue(app(StorePickupSettings::class)->get()['pay_at_store']);
     }
 }

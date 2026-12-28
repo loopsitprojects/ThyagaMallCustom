@@ -771,6 +771,8 @@ export interface MaintenanceMode {
 
 export interface StorePickup {
   enabled: boolean;
+  /** Whether pickup orders may be paid in cash at the store. */
+  pay_at_store: boolean;
   name: string;
   address: string;
   city: string;

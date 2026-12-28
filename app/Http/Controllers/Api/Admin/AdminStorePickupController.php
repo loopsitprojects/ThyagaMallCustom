@@ -27,6 +27,7 @@ class AdminStorePickupController extends Controller
     {
         $validated = $request->validate([
             'enabled' => 'required|boolean',
+            'pay_at_store' => 'sometimes|boolean',
             'name' => 'required|string|max:100',
             'address' => 'required|string|max:255',
             'city' => 'required|string|max:100',
@@ -35,7 +36,19 @@ class AdminStorePickupController extends Controller
             'instructions' => 'nullable|string|max:300',
         ]);
 
+        $payAtStoreBefore = $this->settings->get()['pay_at_store'];
         $pickup = $this->settings->update($validated);
+
+        if ($pickup['pay_at_store'] !== $payAtStoreBefore) {
+            ActivityLog::record(
+                'UPDATE_PAY_AT_STORE',
+                $pickup['pay_at_store'] ? 'Pay at Store switched on at checkout' : 'Pay at Store switched off at checkout',
+                'SiteSetting',
+                null,
+                $request->user(),
+                $request,
+            );
+        }
 
         ActivityLog::record(
             'UPDATE_STORE_PICKUP',
@@ -48,7 +61,13 @@ class AdminStorePickupController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => $pickup['enabled'] ? 'Store pickup saved and offered at checkout' : 'Store pickup saved (switched off at checkout)',
+            'message' => match (true) {
+                $pickup['pay_at_store'] !== $payAtStoreBefore => $pickup['pay_at_store']
+                    ? 'Pay at Store is on. Pickup customers can pay when they collect.'
+                    : 'Pay at Store is off. Pickup orders must be paid by card or gift voucher.',
+                $pickup['enabled'] => 'Store pickup saved and offered at checkout',
+                default => 'Store pickup saved (switched off at checkout)',
+            },
             'data' => $pickup,
         ]);
     }
