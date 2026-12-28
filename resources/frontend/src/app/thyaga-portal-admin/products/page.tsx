@@ -1087,7 +1087,12 @@ export default function AdminProductsPage() {
                         Rs. {regNum.toLocaleString()}
                       </td>
                       <td className="p-3">
-                        {saleNum !== null ? (
+                        {saleNum !== null && saleNum >= regNum ? (
+                          <div className="flex items-center gap-1.5 flex-wrap" title="The sale price is not lower than the regular price, so the store shows no discount.">
+                            <span className="text-gray-400 font-semibold">Rs. {saleNum.toLocaleString()}</span>
+                            <span className="text-[9px] font-bold bg-gray-100 text-gray-500 px-1.5 py-0.5 rounded">No discount</span>
+                          </div>
+                        ) : saleNum !== null ? (
                           <div className="flex items-center gap-1.5 flex-wrap">
                             <span className="text-[#a7144c] font-bold">
                               Rs. {saleNum.toLocaleString()}
