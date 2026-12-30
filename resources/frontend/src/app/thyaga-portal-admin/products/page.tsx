@@ -38,6 +38,8 @@ import BrandLoader from '@/components/common/BrandLoader';
 
 /** Most photos one product can have (the API enforces the same limit). */
 const MAX_PRODUCT_IMAGES = 10;
+/** Most extra categories one product can also show in (matches the server). */
+const MAX_EXTRA_CATEGORIES = 10;
 
 /** A product's saved photos in display order, main photo first. Products without photos report a placeholder, which is left out. */
 function productImageUrls(product: Product): string[] {
@@ -125,6 +127,8 @@ export default function AdminProductsPage() {
   const [images, setImages] = useState<string[]>([]);
   /** The photos the product had when the dialog opened, so unchanged photos are not re-sent. */
   const [savedImages, setSavedImages] = useState<string[]>([]);
+  /** Extra categories the product also shows in, besides its main category. */
+  const [extraCategoryIds, setExtraCategoryIds] = useState<string[]>([]);
   const [imageUrlDraft, setImageUrlDraft] = useState('');
   const [feedback, setFeedback] = useState<string | null>(null);
 
@@ -181,6 +185,17 @@ export default function AdminProductsPage() {
       })),
     [categories]
   );
+
+  /** Categories that can still be added as extras: not the main one and not already picked. */
+  const extraCategoryOptions = useMemo(
+    () => categoryOptions.filter((o) => o.value !== formData.category_id && !extraCategoryIds.includes(o.value)),
+    [categoryOptions, formData.category_id, extraCategoryIds]
+  );
+
+  const categoryName = (id: string) =>
+    categoryOptions.find((o) => o.value === id)?.label ??
+    editingProduct?.extra_categories?.find((c) => c.id.toString() === id)?.name ??
+    'Unknown category';
 
   const brandOptions = useMemo<SearchableSelectOption[]>(
     () =>
@@ -465,6 +480,7 @@ export default function AdminProductsPage() {
     });
     setImages([]);
     setSavedImages([]);
+    setExtraCategoryIds([]);
     setImageUrlDraft('');
     setIsModalOpen(true);
   };
@@ -487,6 +503,7 @@ export default function AdminProductsPage() {
     });
     setImages(productImageUrls(p));
     setSavedImages(productImageUrls(p));
+    setExtraCategoryIds((p.extra_categories ?? []).map((c) => c.id.toString()));
     setImageUrlDraft('');
     setIsModalOpen(true);
   };
@@ -536,6 +553,9 @@ export default function AdminProductsPage() {
         short_description: formData.short_description || undefined,
         description: formData.description || undefined,
         images: imagesChanged ? images : undefined,
+        extra_category_ids: extraCategoryIds
+          .filter((id) => id !== formData.category_id)
+          .map((id) => parseInt(id, 10)),
       };
 
       if (editingProduct) {
@@ -1124,6 +1144,14 @@ export default function AdminProductsPage() {
                           <span className="bg-purple-50 text-[#36135d] font-semibold px-2 py-0.5 rounded text-[10px] inline-block">
                             {p.category?.name || 'General'}
                           </span>
+                          {(p.extra_categories?.length ?? 0) > 0 && (
+                            <span
+                              className="bg-purple-50/60 text-purple-700 border border-purple-100 font-semibold px-1.5 py-0.5 rounded text-[10px] inline-block"
+                              title={`Also in: ${p.extra_categories!.map((c) => c.name).join(', ')}`}
+                            >
+                              +{p.extra_categories!.length} more
+                            </span>
+                          )}
                           {p.brand && (
                             <span className="bg-indigo-50 text-indigo-700 font-semibold px-2 py-0.5 rounded text-[10px] inline-block">
                               {p.brand.name}
@@ -1464,6 +1492,50 @@ export default function AdminProductsPage() {
                     placeholder="No Brand"
                     searchPlaceholder="Search brands..."
                   />
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label htmlFor="product-extra-categories" className="block font-semibold text-gray-700 mb-1">
+                    Also show in <span className="font-normal text-gray-400">(Optional extra categories)</span>
+                  </label>
+                  {extraCategoryIds.filter((id) => id !== formData.category_id).length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 mb-2">
+                      {extraCategoryIds
+                        .filter((id) => id !== formData.category_id)
+                        .map((id) => (
+                          <span
+                            key={id}
+                            className="inline-flex items-center gap-1 rounded-full bg-purple-50 border border-purple-200 pl-2.5 pr-1 py-0.5 text-xs font-semibold text-[#36135d]"
+                          >
+                            {categoryName(id)}
+                            <button
+                              type="button"
+                              onClick={() => setExtraCategoryIds((prev) => prev.filter((x) => x !== id))}
+                              className="rounded-full p-0.5 text-purple-400 hover:bg-purple-100 hover:text-[#36135d]"
+                              aria-label={`Remove ${categoryName(id)}`}
+                            >
+                              <X size={12} />
+                            </button>
+                          </span>
+                        ))}
+                    </div>
+                  )}
+                  {extraCategoryIds.length < MAX_EXTRA_CATEGORIES ? (
+                    <SearchableSelect
+                      id="product-extra-categories"
+                      value=""
+                      onChange={(val) => {
+                        if (val) setExtraCategoryIds((prev) => (prev.includes(val) ? prev : [...prev, val]));
+                      }}
+                      options={extraCategoryOptions}
+                      placeholder="Add another category..."
+                      allowClear={false}
+                      searchPlaceholder="Search categories..."
+                    />
+                  ) : (
+                    <p className="text-xs text-gray-500">A product can be in up to {MAX_EXTRA_CATEGORIES} extra categories.</p>
+                  )}
+                  <p className="mt-1 text-xs text-gray-500">The product also appears in these categories. The main category above is used for breadcrumbs and related products.</p>
                 </div>
 
                 <div>

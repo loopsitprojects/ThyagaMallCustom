@@ -76,6 +76,10 @@ export interface Product {
   merchant_id?: number | null;
   merchant?: Merchant;
   category?: Category;
+  /** Extra categories the product also shows in, besides its main category. */
+  extra_categories?: Category[];
+  /** Sent when saving a product: replaces its extra categories. */
+  extra_category_ids?: number[];
   brand?: Brand;
   images?: ProductImage[];
 }

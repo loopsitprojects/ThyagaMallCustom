@@ -59,7 +59,7 @@ class HomeSectionController extends Controller
             ->join('home_section_products', 'home_section_products.product_id', '=', 'products.id')
             ->where('home_section_products.section', $section)
             ->where('products.is_active', true)
-            ->when($categoryIds !== null, fn ($query) => $query->whereIn('products.category_id', $categoryIds))
+            ->when($categoryIds !== null, fn ($query) => $query->inCategories($categoryIds))
             ->with(['category', 'images'])
             ->orderBy('home_section_products.sort_order')
             ->limit(HomeSectionProduct::DISPLAY_LIMIT)
@@ -73,7 +73,7 @@ class HomeSectionController extends Controller
     private function mostReviewed(?array $categoryIds): Collection
     {
         return Product::where('is_active', true)
-            ->when($categoryIds !== null, fn ($query) => $query->whereIn('category_id', $categoryIds))
+            ->when($categoryIds !== null, fn ($query) => $query->inCategories($categoryIds))
             ->with(['category', 'images'])
             ->orderByDesc('reviews_count')
             ->limit(HomeSectionProduct::DISPLAY_LIMIT)

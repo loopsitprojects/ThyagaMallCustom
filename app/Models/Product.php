@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
 
@@ -86,6 +87,29 @@ class Product extends Model
     public function scopeMissingCost(Builder $query): Builder
     {
         return $query->where(fn (Builder $q) => $q->whereNull('cost_price')->orWhere('cost_price', '<=', 0));
+    }
+
+    /**
+     * Extra categories the product also shows in, besides its main category.
+     */
+    public function extraCategories(): BelongsToMany
+    {
+        return $this->belongsToMany(Category::class)->withTimestamps();
+    }
+
+    /**
+     * Products whose main category or any extra category is one of these.
+     *
+     * @param  array<int, int>  $categoryIds
+     */
+    public function scopeInCategories(Builder $query, array $categoryIds): Builder
+    {
+        $table = $query->getModel()->getTable();
+
+        return $query->where(function (Builder $query) use ($categoryIds, $table) {
+            $query->whereIn("{$table}.category_id", $categoryIds)
+                ->orWhereHas('extraCategories', fn (Builder $query) => $query->whereIn('categories.id', $categoryIds));
+        });
     }
 
     public function category(): BelongsTo

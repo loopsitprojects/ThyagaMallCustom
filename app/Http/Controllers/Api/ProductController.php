@@ -44,7 +44,7 @@ class ProductController extends Controller
         if ($categorySlug = $request->query('category')) {
             $category = Category::where('slug', $categorySlug)->first();
             if ($category) {
-                $query->whereIn('category_id', $category->selfAndDescendantIds());
+                $query->inCategories($category->selfAndDescendantIds());
             }
         }
 
