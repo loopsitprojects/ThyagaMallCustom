@@ -27,6 +27,9 @@ class AdminProductController extends Controller
     /** Most extra categories one product can also show in. */
     private const MAX_EXTRA_CATEGORIES = 10;
 
+    /** Separates several category names in one CSV cell, e.g. "Home & Living | Gifts". */
+    private const CSV_CATEGORY_SEPARATOR = ' | ';
+
     private const IMAGE_URL_PATTERN = '#^(https?://|/(?!/))#i';
 
     public function index(Request $request): JsonResponse
@@ -297,7 +300,7 @@ class AdminProductController extends Controller
 
     public function export(Request $request)
     {
-        $query = Product::with(['category', 'images', 'merchant']);
+        $query = Product::with(['category', 'extraCategories', 'images', 'merchant']);
 
         if ($search = $request->query('search')) {
             $query->where(function ($q) use ($search) {
@@ -339,6 +342,7 @@ class AdminProductController extends Controller
                 'Name',
                 'SKU',
                 'Category',
+                'Extra Categories',
                 'Merchant',
                 'Regular Price',
                 'Sale Price',
@@ -360,6 +364,7 @@ class AdminProductController extends Controller
                     $p->name,
                     $p->sku,
                     $p->category ? $p->category->name : '',
+                    $p->extraCategories->pluck('name')->implode(self::CSV_CATEGORY_SEPARATOR),
                     $p->merchant ? $p->merchant->name : '',
                     $p->regular_price,
                     $p->sale_price ?? '',
@@ -404,6 +409,7 @@ class AdminProductController extends Controller
                 'Name',
                 'SKU',
                 'Category',
+                'Extra Categories',
                 'Merchant',
                 'Regular Price',
                 'Sale Price',
@@ -420,6 +426,7 @@ class AdminProductController extends Controller
                 'Premium Wireless Bluetooth Earbuds',
                 'THY-EAR-001',
                 'Electronics',
+                'Mobile Accessories | Gifts',
                 '',
                 '4500.00',
                 '3990.00',
@@ -436,6 +443,7 @@ class AdminProductController extends Controller
                 'Pure Ceylon Organic Green Tea 100g',
                 'THY-TEA-002',
                 'Food',
+                '',
                 '',
                 '1200.00',
                 '',
@@ -590,6 +598,18 @@ class AdminProductController extends Controller
                     }
                 }
 
+                $hasExtraCategories = array_key_exists('extra_categories', $row);
+                $extraCategoryIds = [];
+                foreach (array_filter(array_map('trim', explode('|', (string) ($row['extra_categories'] ?? ''))), fn (string $v): bool => $v !== '') as $extraName) {
+                    $extra = is_numeric($extraName) ? $categoriesMap->firstWhere('id', (int) $extraName) : ($categoriesMap[strtolower($extraName)] ?? null);
+                    if ($extra) {
+                        $extraCategoryIds[] = $extra->id;
+                    } else {
+                        $errors[] = "Row {$rowNum} ('{$name}'): extra category '{$extraName}' was not found, so it was left out";
+                    }
+                }
+                $extraCategoryIds = array_slice(array_values(array_unique($extraCategoryIds)), 0, self::MAX_EXTRA_CATEGORIES);
+
                 $shortDesc = $row['short_description'] ?? null;
                 $description = $row['description'] ?? null;
                 $imageUrl = $row['image_url'] ?? $row['image'] ?? null;
@@ -619,6 +639,12 @@ class AdminProductController extends Controller
                             'is_featured' => $isFeatured,
                             'is_active' => $isActive,
                         ]);
+
+                        if ($hasExtraCategories) {
+                            $this->syncExtraCategories($existingProduct, $extraCategoryIds);
+                        } elseif ($existingProduct->category_id !== null) {
+                            $existingProduct->extraCategories()->detach($existingProduct->category_id);
+                        }
 
                         if (! empty($imageUrl)) {
                             $primary = $existingProduct->images()->where('is_primary', true)->first();
@@ -655,6 +681,8 @@ class AdminProductController extends Controller
                         'is_featured' => $isFeatured,
                         'is_active' => $isActive,
                     ]);
+
+                    $this->syncExtraCategories($product, $extraCategoryIds);
 
                     if (! empty($imageUrl)) {
                         ProductImage::create([
