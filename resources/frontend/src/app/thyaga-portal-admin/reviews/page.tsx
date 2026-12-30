@@ -14,6 +14,7 @@ import {
   ExternalLink,
   Clock,
 } from 'lucide-react';
+import Pagination from '@/components/admin/Pagination';
 import { api } from '@/services/api';
 import { ProductReview } from '@/types';
 import StarRating from '@/components/product/StarRating';
@@ -225,11 +226,16 @@ export default function AdminReviewsPage() {
         )}
 
         {lastPage > 1 && (
-          <div className="flex items-center justify-between px-5 py-3 border-t border-gray-100 text-xs">
-            <button onClick={() => { setIsLoading(true); setPage(page - 1); }} disabled={page <= 1} className="px-3 py-1.5 rounded-lg border border-gray-300 font-bold disabled:opacity-40 cursor-pointer">Previous</button>
-            <span className="text-gray-500">Page {page} of {lastPage}</span>
-            <button onClick={() => { setIsLoading(true); setPage(page + 1); }} disabled={page >= lastPage} className="px-3 py-1.5 rounded-lg border border-gray-300 font-bold disabled:opacity-40 cursor-pointer">Next</button>
-          </div>
+          <Pagination
+            currentPage={page}
+            lastPage={lastPage}
+            onPageChange={(next) => {
+              setIsLoading(true);
+              setPage(next);
+            }}
+            summary={`Page ${page} of ${lastPage}`}
+            className="px-5 py-3 border-t border-gray-100"
+          />
         )}
       </div>
     </div>

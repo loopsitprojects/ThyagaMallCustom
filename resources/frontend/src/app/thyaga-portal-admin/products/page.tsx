@@ -27,6 +27,7 @@ import {
   Eye,
   EyeOff,
 } from 'lucide-react';
+import Pagination from '@/components/admin/Pagination';
 import { api } from '@/services/api';
 import { Product, Category, Brand, Merchant } from '@/types';
 import { flattenCategoryTree } from '@/hooks/useCategories';
@@ -1200,27 +1201,13 @@ export default function AdminProductsPage() {
 
         {/* Pagination Bar */}
         {pagination.last_page > 1 && (
-          <div className="p-4 border-t border-gray-100 flex items-center justify-between text-xs text-gray-500">
-            <span>
-              Page {pagination.current_page} of {pagination.last_page} ({pagination.total} total items)
-            </span>
-            <div className="flex gap-1">
-              <button
-                disabled={pagination.current_page <= 1}
-                onClick={() => fetchProducts(pagination.current_page - 1)}
-                className="p-1.5 rounded border border-gray-200 disabled:opacity-40"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <button
-                disabled={pagination.current_page >= pagination.last_page}
-                onClick={() => fetchProducts(pagination.current_page + 1)}
-                className="p-1.5 rounded border border-gray-200 disabled:opacity-40"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
+          <Pagination
+            currentPage={pagination.current_page}
+            lastPage={pagination.last_page}
+            onPageChange={(page) => fetchProducts(page)}
+            summary={`Page ${pagination.current_page} of ${pagination.last_page} (${pagination.total} total items)`}
+            className="p-4 border-t border-gray-100 text-xs text-gray-500"
+          />
         )}
       </div>
 

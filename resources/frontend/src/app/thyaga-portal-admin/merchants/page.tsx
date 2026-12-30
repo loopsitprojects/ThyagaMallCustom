@@ -29,6 +29,7 @@ import {
   Tag,
   Sparkles,
 } from 'lucide-react';
+import Pagination from '@/components/admin/Pagination';
 import { api } from '@/services/api';
 import { Merchant, Product } from '@/types';
 import { getAssetUrl } from '@/utils/assets';
@@ -766,27 +767,13 @@ export default function AdminMerchantsPage() {
 
       {/* Pagination Controls */}
       {pagination.last_page > 1 && (
-        <div className="flex items-center justify-between text-xs text-gray-500 pt-2">
-          <span>
-            Showing page {pagination.current_page} of {pagination.last_page} ({pagination.total} total merchants)
-          </span>
-          <div className="flex items-center gap-1">
-            <button
-              onClick={() => fetchMerchants(pagination.current_page - 1)}
-              disabled={pagination.current_page <= 1}
-              className="px-3 py-1.5 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 disabled:opacity-50 transition cursor-pointer"
-            >
-              Previous
-            </button>
-            <button
-              onClick={() => fetchMerchants(pagination.current_page + 1)}
-              disabled={pagination.current_page >= pagination.last_page}
-              className="px-3 py-1.5 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 disabled:opacity-50 transition cursor-pointer"
-            >
-              Next
-            </button>
-          </div>
-        </div>
+        <Pagination
+          currentPage={pagination.current_page}
+          lastPage={pagination.last_page}
+          onPageChange={(page) => fetchMerchants(page)}
+          summary={`Showing page ${pagination.current_page} of ${pagination.last_page} (${pagination.total} total merchants)`}
+          className="text-xs text-gray-500 pt-2"
+        />
       )}
 
       {/* Add / Edit Merchant Modal */}
