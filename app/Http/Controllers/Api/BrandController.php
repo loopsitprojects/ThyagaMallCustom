@@ -35,7 +35,7 @@ class BrandController extends Controller
         $query = Brand::active()->withCount(['products' => function ($q) use ($categoryIds) {
             $q->where('is_active', true);
             if ($categoryIds !== null) {
-                $q->whereIn('category_id', $categoryIds);
+                $q->inCategories($categoryIds);
             }
         }]);
 
@@ -43,7 +43,7 @@ class BrandController extends Controller
             $query->whereHas('products', function ($q) use ($categoryIds) {
                 $q->where('is_active', true);
                 if ($categoryIds !== null) {
-                    $q->whereIn('category_id', $categoryIds);
+                    $q->inCategories($categoryIds);
                 }
             });
         }

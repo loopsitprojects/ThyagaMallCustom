@@ -24,11 +24,14 @@ class AdminProductController extends Controller
     /** Most photos one product can have. */
     private const MAX_IMAGES = 10;
 
+    /** Most extra categories one product can also show in. */
+    private const MAX_EXTRA_CATEGORIES = 10;
+
     private const IMAGE_URL_PATTERN = '#^(https?://|/(?!/))#i';
 
     public function index(Request $request): JsonResponse
     {
-        $query = Product::with(['category', 'brand', 'images', 'merchant']);
+        $query = Product::with(['category', 'extraCategories', 'brand', 'images', 'merchant']);
 
         if ($search = $request->query('search')) {
             $query->where(function ($q) use ($search) {
@@ -39,7 +42,7 @@ class AdminProductController extends Controller
 
         if ($categoryId = $request->query('category_id')) {
             $category = Category::find($categoryId);
-            $query->whereIn('category_id', $category ? $category->selfAndDescendantIds() : [(int) $categoryId]);
+            $query->inCategories($category ? $category->selfAndDescendantIds() : [(int) $categoryId]);
         }
 
         if ($brandId = $request->query('brand_id')) {
@@ -105,6 +108,8 @@ class AdminProductController extends Controller
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'category_id' => 'nullable|exists:categories,id',
+            'extra_category_ids' => 'sometimes|array|max:'.self::MAX_EXTRA_CATEGORIES,
+            'extra_category_ids.*' => 'integer|distinct|exists:categories,id',
             'brand_id' => 'nullable|exists:brands,id',
             'merchant_id' => 'nullable|exists:merchants,id',
             'regular_price' => 'required|numeric|min:0',
@@ -143,6 +148,8 @@ class AdminProductController extends Controller
             'is_active' => $validated['is_active'] ?? true,
         ]);
 
+        $this->syncExtraCategories($product, $validated['extra_category_ids'] ?? []);
+
         if (array_key_exists('images', $validated)) {
             $this->syncImages($product, $validated['images']);
         } elseif (! empty($validated['image_url'])) {
@@ -166,7 +173,7 @@ class AdminProductController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Product created successfully',
-            'data' => $product->load('images', 'category', 'brand', 'merchant')->makeVisible('cost_price'),
+            'data' => $product->load('images', 'category', 'extraCategories', 'brand', 'merchant')->makeVisible('cost_price'),
         ], 201);
     }
 
@@ -177,6 +184,8 @@ class AdminProductController extends Controller
         $validated = $request->validate([
             'name' => 'sometimes|required|string|max:255',
             'category_id' => 'nullable|exists:categories,id',
+            'extra_category_ids' => 'sometimes|array|max:'.self::MAX_EXTRA_CATEGORIES,
+            'extra_category_ids.*' => 'integer|distinct|exists:categories,id',
             'brand_id' => 'nullable|exists:brands,id',
             'merchant_id' => 'nullable|exists:merchants,id',
             'regular_price' => 'sometimes|required|numeric|min:0',
@@ -194,7 +203,13 @@ class AdminProductController extends Controller
             'is_active' => 'boolean',
         ]);
 
-        $product->update(Arr::except($validated, ['image_url', 'images']));
+        $product->update(Arr::except($validated, ['image_url', 'images', 'extra_category_ids']));
+
+        if (array_key_exists('extra_category_ids', $validated)) {
+            $this->syncExtraCategories($product, $validated['extra_category_ids']);
+        } elseif ($product->wasChanged('category_id') && $product->category_id !== null) {
+            $product->extraCategories()->detach($product->category_id);
+        }
 
         if (array_key_exists('images', $validated)) {
             $this->syncImages($product, $validated['images']);
@@ -223,8 +238,20 @@ class AdminProductController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Product updated successfully',
-            'data' => $product->load('images', 'category', 'brand', 'merchant')->makeVisible('cost_price'),
+            'data' => $product->load('images', 'category', 'extraCategories', 'brand', 'merchant')->makeVisible('cost_price'),
         ]);
+    }
+
+    /**
+     * Sets the extra categories a product also shows in; its main category is never repeated here.
+     *
+     * @param  list<int>  $categoryIds
+     */
+    private function syncExtraCategories(Product $product, array $categoryIds): void
+    {
+        $product->extraCategories()->sync(
+            collect($categoryIds)->map(fn ($id): int => (int) $id)->reject(fn (int $id): bool => $id === $product->category_id)->values()->all()
+        );
     }
 
     /**
@@ -281,7 +308,7 @@ class AdminProductController extends Controller
 
         if ($categoryId = $request->query('category_id')) {
             $category = Category::find($categoryId);
-            $query->whereIn('category_id', $category ? $category->selfAndDescendantIds() : [(int) $categoryId]);
+            $query->inCategories($category ? $category->selfAndDescendantIds() : [(int) $categoryId]);
         }
 
         if ($merchantId = $request->query('merchant_id')) {
@@ -881,7 +908,7 @@ class AdminProductController extends Controller
             }
             if (! empty($filters['category_id'])) {
                 $category = Category::find($filters['category_id']);
-                $query->whereIn('category_id', $category ? $category->selfAndDescendantIds() : [(int) $filters['category_id']]);
+                $query->inCategories($category ? $category->selfAndDescendantIds() : [(int) $filters['category_id']]);
             }
             if (! empty($filters['merchant_id'])) {
                 $query->where('merchant_id', $filters['merchant_id']);

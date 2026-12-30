@@ -17,7 +17,7 @@ class CategoryController extends Controller
     public function index(): JsonResponse
     {
         $categories = Category::where('is_active', true)
-            ->withCount('products')
+            ->withCount(['products', 'extraProducts'])
             ->orderBy('sort_order')
             ->orderBy('name')
             ->get();
@@ -53,7 +53,8 @@ class CategoryController extends Controller
 
             return array_merge($category->toArray(), [
                 'children' => $children,
-                'total_products_count' => $category->products_count
+                'products_count' => $category->products_count + $category->extra_products_count,
+                'total_products_count' => $category->products_count + $category->extra_products_count
                     + array_sum(array_column($children, 'total_products_count')),
             ]);
         })->values()->all();
