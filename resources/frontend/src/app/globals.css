@@ -250,3 +250,8 @@ html {
     bottom: 84px !important;
   }
 }
+
+/* Admin pages other than sign-in don't use reCAPTCHA, so its badge is hidden there. */
+.admin-hide-recaptcha .grecaptcha-badge {
+  visibility: hidden;
+}

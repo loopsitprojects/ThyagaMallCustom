@@ -66,6 +66,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     pathname === '/thyaga-portal-admin/login/'
   );
 
+  // reCAPTCHA is only used on the sign-in page; its badge would cover buttons on the other admin pages.
+  useEffect(() => {
+    document.documentElement.classList.toggle('admin-hide-recaptcha', !isLoginPage);
+    return () => document.documentElement.classList.remove('admin-hide-recaptcha');
+  }, [isLoginPage]);
+
   useEffect(() => {
     const token = typeof window !== 'undefined' ? localStorage.getItem('thyaga_admin_token') : null;
     const userStr = typeof window !== 'undefined' ? localStorage.getItem('thyaga_admin_user') : null;

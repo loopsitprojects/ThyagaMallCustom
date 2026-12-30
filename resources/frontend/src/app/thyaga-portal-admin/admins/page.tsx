@@ -20,6 +20,7 @@ import {
   RotateCcw,
   Save,
 } from 'lucide-react';
+import Pagination from '@/components/admin/Pagination';
 import { api } from '@/services/api';
 import {
   Admin,
@@ -729,27 +730,13 @@ export default function AdminStaffPage() {
 
         {/* Pagination */}
         {pagination.last_page > 1 && (
-          <div className="p-3 border-t border-gray-100 flex items-center justify-between text-xs text-gray-500">
-            <span>
-              Page {pagination.current_page} of {pagination.last_page} ({pagination.total} total)
-            </span>
-            <div className="flex gap-2">
-              <button
-                disabled={pagination.current_page <= 1}
-                onClick={() => fetchAdmins(pagination.current_page - 1)}
-                className="px-3 py-1 bg-gray-100 hover:bg-gray-200 disabled:opacity-40 rounded-lg font-bold transition"
-              >
-                Previous
-              </button>
-              <button
-                disabled={pagination.current_page >= pagination.last_page}
-                onClick={() => fetchAdmins(pagination.current_page + 1)}
-                className="px-3 py-1 bg-gray-100 hover:bg-gray-200 disabled:opacity-40 rounded-lg font-bold transition"
-              >
-                Next
-              </button>
-            </div>
-          </div>
+          <Pagination
+            currentPage={pagination.current_page}
+            lastPage={pagination.last_page}
+            onPageChange={(page) => fetchAdmins(page)}
+            summary={`Page ${pagination.current_page} of ${pagination.last_page} (${pagination.total} total)`}
+            className="p-3 border-t border-gray-100 text-xs text-gray-500"
+          />
         )}
       </div>
         </>

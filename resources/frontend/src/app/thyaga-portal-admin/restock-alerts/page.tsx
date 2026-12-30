@@ -10,10 +10,9 @@ import {
   AlertCircle,
   ExternalLink,
   Copy,
-  ChevronLeft,
-  ChevronRight,
   Mail,
 } from 'lucide-react';
+import Pagination from '@/components/admin/Pagination';
 import { api } from '@/services/api';
 import { ProductWithRestockRequests, RestockRequest } from '@/types';
 import { getAssetUrl } from '@/utils/assets';
@@ -321,27 +320,13 @@ export default function AdminRestockAlertsPage() {
       )}
 
       {pagination.last_page > 1 && (
-        <div className="flex items-center justify-center gap-3 text-xs text-gray-600">
-          <button
-            type="button"
-            onClick={() => setPage(pagination.current_page - 1)}
-            disabled={pagination.current_page <= 1}
-            aria-label="Previous page"
-            className="w-8 h-8 rounded-lg border border-gray-200 bg-white flex items-center justify-center cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-          >
-            <ChevronLeft className="w-4 h-4" />
-          </button>
-          <span>Page {pagination.current_page} of {pagination.last_page}</span>
-          <button
-            type="button"
-            onClick={() => setPage(pagination.current_page + 1)}
-            disabled={pagination.current_page >= pagination.last_page}
-            aria-label="Next page"
-            className="w-8 h-8 rounded-lg border border-gray-200 bg-white flex items-center justify-center cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-          >
-            <ChevronRight className="w-4 h-4" />
-          </button>
-        </div>
+        <Pagination
+          currentPage={pagination.current_page}
+          lastPage={pagination.last_page}
+          onPageChange={(page) => setPage(page)}
+          summary={`Page ${pagination.current_page} of ${pagination.last_page} (${pagination.total} total)`}
+          className="text-xs text-gray-600"
+        />
       )}
     </div>
   );
