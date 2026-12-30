@@ -778,9 +778,9 @@ export default function AdminMerchantsPage() {
 
       {/* Add / Edit Merchant Modal */}
       {(isAddModalOpen || editingMerchant) && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150 overflow-y-auto">
-          <div className="bg-white rounded-2xl max-w-xl w-full border border-gray-200 shadow-2xl p-6 space-y-4 my-8">
-            <div className="flex items-start justify-between border-b border-gray-100 pb-3">
+        <div className="fixed inset-0 z-50 flex p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150 overflow-y-auto">
+          <div className="m-auto bg-white rounded-2xl max-w-2xl w-full border border-gray-200 shadow-2xl px-6 pb-6 space-y-4">
+            <div className="sticky top-0 z-10 -mx-6 px-6 pt-6 pb-3 bg-white rounded-t-2xl flex items-start justify-between border-b border-gray-100">
               <div>
                 <div className="flex items-center gap-1.5 text-xs font-bold text-[#36135d] uppercase tracking-wider mb-1">
                   <Store className="w-4 h-4" />
@@ -805,33 +805,19 @@ export default function AdminMerchantsPage() {
               onSubmit={editingMerchant ? handleUpdateMerchant : handleCreateMerchant}
               className="space-y-4 text-xs"
             >
-              {/* Row 1: Name & Code */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="sm:col-span-2">
-                  <label className="block font-semibold text-gray-700 mb-1">
-                    Merchant / Company Name *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Spa Ceylon Luxury Ayurveda"
-                    value={formData.name}
-                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-hidden focus:border-[#36135d]"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold text-gray-700 mb-1">
-                    Partner Code
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. MER-SPC-01"
-                    value={formData.code}
-                    onChange={(e) => setFormData({ ...formData, code: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-hidden focus:border-[#36135d] font-mono uppercase"
-                  />
-                </div>
+              {/* Row 1: Name */}
+              <div>
+                <label className="block font-semibold text-gray-700 mb-1">
+                  Merchant / Company Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Spa Ceylon Luxury Ayurveda"
+                  value={formData.name}
+                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-hidden focus:border-[#36135d]"
+                />
               </div>
 
               {/* Row 2: Category & Commission */}
@@ -947,19 +933,18 @@ export default function AdminMerchantsPage() {
                 />
               </div>
 
-              {/* Row 6: Logo & Status */}
+              {/* Row 6: Code & Status */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="sm:col-span-2">
+                <div>
                   <label className="block font-semibold text-gray-700 mb-1">
-                    Logo <span className="font-normal text-gray-400">(optional — leave empty for an avatar with their initials)</span>
+                    Partner Code
                   </label>
-                  <ImageUploadField
-                    value={formData.logo_url}
-                    onChange={(value) => setFormData((prev) => ({ ...prev, logo_url: value }))}
-                    onUpload={async (file) =>
-                      (await api.uploadAdminMerchantLogo(localStorage.getItem('thyaga_admin_token') || '', file)).data.image_url
-                    }
-                    inputClassName="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-hidden focus:border-[#36135d]"
+                  <input
+                    type="text"
+                    placeholder="e.g. MER-SPC-01"
+                    value={formData.code}
+                    onChange={(e) => setFormData({ ...formData, code: e.target.value })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-hidden focus:border-[#36135d] font-mono uppercase placeholder:font-sans placeholder:normal-case"
                   />
                 </div>
 
@@ -979,13 +964,30 @@ export default function AdminMerchantsPage() {
                 </div>
               </div>
 
+              {/* Row 7: Logo */}
+              <div>
+                <div>
+                  <label className="block font-semibold text-gray-700 mb-1">
+                    Logo <span className="font-normal text-gray-400">(optional — leave empty for an avatar with their initials)</span>
+                  </label>
+                  <ImageUploadField
+                    value={formData.logo_url}
+                    onChange={(value) => setFormData((prev) => ({ ...prev, logo_url: value }))}
+                    onUpload={async (file) =>
+                      (await api.uploadAdminMerchantLogo(localStorage.getItem('thyaga_admin_token') || '', file)).data.image_url
+                    }
+                    inputClassName="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-hidden focus:border-[#36135d]"
+                  />
+                </div>
+              </div>
+
               {/* Description */}
               <div>
                 <label className="block font-semibold text-gray-700 mb-1">
                   Merchant Bio / Description
                 </label>
                 <textarea
-                  rows={2}
+                  rows={3}
                   placeholder="Brief description of the brand and product line..."
                   value={formData.description}
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
@@ -1008,7 +1010,7 @@ export default function AdminMerchantsPage() {
               </div>
 
               {/* Action Buttons */}
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-gray-100">
+              <div className="sticky bottom-0 -mx-6 -mb-6 px-6 py-3 bg-white rounded-b-2xl flex items-center justify-end gap-2 border-t border-gray-100">
                 <button
                   type="button"
                   onClick={() => {
