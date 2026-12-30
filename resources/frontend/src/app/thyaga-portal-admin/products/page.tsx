@@ -702,9 +702,9 @@ export default function AdminProductsPage() {
       document.body.removeChild(a);
     } catch {
       const csvContent =
-        'Name,SKU,Category,Merchant,Regular Price,Sale Price,Stock Quantity,Short Description,Description,Image URL,Is Featured,Is Active\n' +
-        '"Premium Wireless Bluetooth Earbuds","THY-EAR-001","Electronics","","4500.00","3990.00","100","Crystal-clear audio with deep bass","Experience superior sound with 30-hour battery life.","https://images.unsplash.com/photo-1590658268037-6bf12165a8df?w=800","1","1"\n' +
-        '"Pure Ceylon Organic Green Tea 100g","THY-TEA-002","Food","","1200.00","","75","Single-origin Ceylon green tea","Handpicked from Nuwara Eliya estates.","https://images.unsplash.com/photo-1576092768241-dec231879fc3?w=800","0","1"';
+        'Name,SKU,Category,Extra Categories,Merchant,Regular Price,Sale Price,Stock Quantity,Short Description,Description,Image URL,Is Featured,Is Active\n' +
+        '"Premium Wireless Bluetooth Earbuds","THY-EAR-001","Electronics","Mobile Accessories | Gifts","","4500.00","3990.00","100","Crystal-clear audio with deep bass","Experience superior sound with 30-hour battery life.","https://images.unsplash.com/photo-1590658268037-6bf12165a8df?w=800","1","1"\n' +
+        '"Pure Ceylon Organic Green Tea 100g","THY-TEA-002","Food","","","1200.00","","75","Single-origin Ceylon green tea","Handpicked from Nuwara Eliya estates.","https://images.unsplash.com/photo-1576092768241-dec231879fc3?w=800","0","1"';
       const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -1271,6 +1271,10 @@ export default function AdminProductsPage() {
                 </div>
                 <p className="text-[11px] text-gray-500 mt-0.5">
                   Includes required columns: Name, SKU, Category, Price, Stock, Image URL, etc.
+                </p>
+                <p className="text-[11px] text-gray-500 mt-0.5">
+                  Optional <span className="font-semibold text-gray-700">Extra Categories</span>: more categories the product also shows in, separated by{' '}
+                  <code className="bg-white border border-slate-200 rounded px-1">|</code> (e.g. Home &amp; Living | Gifts). Leave the column out to keep existing extras.
                 </p>
               </div>
               <button

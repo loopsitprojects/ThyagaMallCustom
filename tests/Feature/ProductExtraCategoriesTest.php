@@ -7,6 +7,7 @@ use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
@@ -128,5 +129,57 @@ class ProductExtraCategoriesTest extends TestCase
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.name', 'Smart TV');
+    }
+
+    public function test_csv_import_adds_extra_categories_and_reports_unknown_ones(): void
+    {
+        $csv = "Name,SKU,Category,Extra Categories,Regular Price,Stock Quantity\n"
+            ."Smart TV,TV-55,Electronics,Living Room | Home & Living | Toys,150000,3\n";
+
+        $this->withToken($this->adminToken())
+            ->post('/api/admin/products/import', ['file' => UploadedFile::fake()->createWithContent('products.csv', $csv)], ['Accept' => 'application/json'])
+            ->assertOk()
+            ->assertJsonPath('imported', 1)
+            ->assertJsonPath('errors', ["Row 2 ('Smart TV'): extra category 'Toys' was not found, so it was left out"]);
+
+        $tv = Product::where('sku', 'TV-55')->firstOrFail();
+        $this->assertSame($this->electronics->id, $tv->category_id);
+        $this->assertEqualsCanonicalizing([$this->livingRoom->id, $this->homeLiving->id], $tv->extraCategories->pluck('id')->all());
+        $this->assertDatabaseMissing('categories', ['name' => 'Toys']);
+    }
+
+    public function test_csv_update_replaces_extra_categories_only_when_the_column_is_given(): void
+    {
+        $tv = $this->product('Smart TV', ['category_id' => $this->electronics->id]);
+        $tv->extraCategories()->attach($this->livingRoom->id);
+        $token = $this->adminToken();
+        $import = fn (array $row) => $this->withToken($token)->postJson('/api/admin/products/import', [
+            'update_existing' => true,
+            'products' => [['name' => 'Smart TV', 'sku' => $tv->sku, 'category' => 'Electronics', 'regular_price' => '150000', ...$row]],
+        ])->assertOk()->assertJsonPath('updated', 1);
+
+        $import([]);
+        $this->assertSame([$this->livingRoom->id], $tv->extraCategories()->pluck('categories.id')->all());
+
+        $import(['extra_categories' => 'Home & Living']);
+        $this->assertSame([$this->homeLiving->id], $tv->extraCategories()->pluck('categories.id')->all());
+
+        $import(['extra_categories' => '']);
+        $this->assertSame([], $tv->extraCategories()->pluck('categories.id')->all());
+    }
+
+    public function test_csv_export_lists_extra_categories(): void
+    {
+        $tv = $this->product('Smart TV', ['category_id' => $this->electronics->id]);
+        $tv->extraCategories()->attach([$this->homeLiving->id, $this->livingRoom->id]);
+
+        $rows = array_map('str_getcsv', explode("\n", trim(
+            $this->withToken($this->adminToken())->get('/api/admin/products/export')->assertOk()->streamedContent(),
+            "\u{FEFF}\n",
+        )));
+        $exported = array_combine($rows[0], $rows[1]);
+
+        $this->assertSame('Electronics', $exported['Category']);
+        $this->assertEqualsCanonicalizing(['Home & Living', 'Living Room'], explode(' | ', $exported['Extra Categories']));
     }
 }
