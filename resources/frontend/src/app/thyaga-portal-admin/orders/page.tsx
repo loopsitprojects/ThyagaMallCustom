@@ -785,6 +785,7 @@ export default function AdminOrdersPage() {
                       className="w-4 h-4 rounded border-gray-300 text-[#36135d] accent-[#36135d] cursor-pointer"
                     />
                   </th>
+                  <th className="p-3">Date</th>
                   <th className="p-3">Order Number</th>
                   <th className="p-3">Customer</th>
                   <th className="p-3">Destination</th>
@@ -819,6 +820,14 @@ export default function AdminOrdersPage() {
                           aria-label={`Select order ${ord.order_number}`}
                           className="w-4 h-4 rounded border-gray-300 text-[#36135d] accent-[#36135d] cursor-pointer disabled:opacity-50"
                         />
+                      </td>
+                      <td className="p-3 whitespace-nowrap">
+                        <div className="font-semibold text-gray-900">
+                          {new Date(ord.created_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
+                        </div>
+                        <div className="text-[10px] text-gray-400">
+                          {new Date(ord.created_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}
+                        </div>
                       </td>
                       <td className="p-3 font-bold text-[#36135d] whitespace-nowrap">{ord.order_number}</td>
                       <td className="p-3">
