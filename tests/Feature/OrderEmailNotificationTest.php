@@ -132,6 +132,27 @@ class OrderEmailNotificationTest extends TestCase
         $mail->assertHasReplyTo('rameez@example.com');
     }
 
+    public function test_order_email_embeds_uploaded_product_photos_and_links_missing_ones(): void
+    {
+        $photo = 'uploads/email-thumbnail-test.png';
+        $image = imagecreatetruecolor(300, 200);
+        imagepng($image, public_path($photo));
+        $this->beforeApplicationDestroyed(fn () => @unlink(public_path($photo)));
+
+        $this->postJson('/api/orders', $this->checkoutPayload($this->product()))->assertCreated();
+        $order = Order::sole();
+        $item = $order->items()->sole();
+
+        $item->update(['product_image' => '/'.$photo]);
+        (new OrderConfirmation($order->fresh()))
+            ->assertDontSeeInHtml('/'.$photo)
+            ->assertSeeInHtml('src="data:image/jpeg;base64,', false);
+
+        $item->update(['product_image' => '/uploads/missing-photo.png']);
+        (new OrderConfirmation($order->fresh()))
+            ->assertSeeInHtml(rtrim((string) config('app.frontend_url'), '/').'/uploads/missing-photo.png');
+    }
+
     public function test_new_order_email_attaches_each_merchants_waybill_but_the_customer_copy_does_not(): void
     {
         $merchant = Merchant::create(['name' => 'Living Styles', 'slug' => 'living-styles', 'code' => 'LS', 'status' => 'active']);
