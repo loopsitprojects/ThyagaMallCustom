@@ -2,6 +2,12 @@
     $money = fn ($amount) => 'Rs.'.number_format((float) $amount, 2);
     $merchantGroupsList = $isStoreCopy ? ($merchantGroups ?? \App\Services\OrderMerchantSeparator::separate($order)) : [];
     $imageUrl = fn (string $image) => str_starts_with($image, '/') ? rtrim((string) config('app.frontend_url'), '/').$image : $image;
+    $emailThumbnail = app(\App\Services\EmailThumbnail::class);
+    $productImageSrc = function (string $image) use ($emailThumbnail, $imageUrl, $message) {
+        $thumbnail = $emailThumbnail->pathFor($image);
+
+        return $thumbnail ? $message->embed($thumbnail) : $imageUrl($image);
+    };
     $isPickup = $order->delivery_method === 'pickup';
 @endphp
 <!DOCTYPE html>
@@ -45,7 +51,7 @@
                                             <tr>
                                                 @if ($item->product_image)
                                                     <td style="padding-right:12px;vertical-align:middle;">
-                                                        <img src="{{ $imageUrl($item->product_image) }}" alt="" width="44" height="44" style="display:block;width:44px;height:44px;object-fit:cover;border-radius:6px;border:0;">
+                                                        <img src="{{ $productImageSrc($item->product_image) }}" alt="" width="44" height="44" style="display:block;width:44px;height:44px;object-fit:cover;border-radius:6px;border:0;">
                                                     </td>
                                                 @endif
                                                 <td style="vertical-align:middle;line-height:1.5;">
