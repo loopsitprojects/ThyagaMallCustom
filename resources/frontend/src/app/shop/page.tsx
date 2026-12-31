@@ -7,8 +7,17 @@ import { api } from '@/services/api';
 import { Brand, Category, Product } from '@/types';
 import { useCategories } from '@/hooks/useCategories';
 import ProductCard from '@/components/product/ProductCard';
-import { Filter, SlidersHorizontal, ChevronLeft, ChevronRight, Sparkles, Check } from 'lucide-react';
+import { Filter, SlidersHorizontal, ChevronLeft, ChevronRight, Sparkles, Check, ArrowUpDown } from 'lucide-react';
 import BrandLoader from '@/components/common/BrandLoader';
+import BottomSheet from '@/components/common/BottomSheet';
+
+const SORT_OPTIONS = [
+  { value: 'newest', label: 'Newest Arrivals' },
+  { value: 'popular', label: 'Most Popular' },
+  { value: 'rating', label: 'Customer Rating' },
+  { value: 'price_asc', label: 'Price: Low to High' },
+  { value: 'price_desc', label: 'Price: High to Low' },
+];
 
 function ShopContent() {
   const searchParams = useSearchParams();
@@ -134,65 +143,21 @@ function ShopContent() {
     setMaxPrice('');
   };
 
-  return (
-    <div className="space-y-6">
-      {/* Breadcrumb & Title */}
-      <div className="bg-white p-4 rounded-xl border border-gray-200/80 shadow-xs flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
-        <div>
-          <div className="flex items-center gap-1.5 text-xs text-gray-500 mb-1">
-            <Link href="/" className="hover:text-[#36135d]">Home</Link>
-            <ChevronRight className="w-3 h-3" />
-            <span className="font-semibold text-gray-800">
-              {currentCategory
-                ? `Category: ${activeCategory?.name || currentCategory}`
-                : selectedBrands.length > 0
-                ? `Brand: ${activeBrands.map((b) => b.name).join(', ') || selectedBrands.join(', ')}`
-                : currentSearch
-                ? `Search: "${currentSearch}"`
-                : 'All Products'}
-            </span>
-          </div>
-          <h1 className="text-xl font-black text-gray-900">
-            {currentCategory
-              ? activeCategory?.name || currentCategory
-              : selectedBrands.length > 0
-              ? activeBrands.map((b) => b.name).join(', ') || selectedBrands.join(', ')
-              : currentSearch
-              ? `Results for "${currentSearch}"`
-              : 'Thyaga Mall Catalog'}
-          </h1>
-        </div>
+  const [isFilterSheetOpen, setIsFilterSheetOpen] = useState(false);
+  const [isSortSheetOpen, setIsSortSheetOpen] = useState(false);
+  const activeFilterCount =
+    (currentCategory ? 1 : 0) + selectedBrands.length + (currentMinPrice || currentMaxPrice ? 1 : 0);
+  const currentSortLabel = SORT_OPTIONS.find((option) => option.value === currentSort)?.label ?? 'Newest Arrivals';
+  const hasAnyFilter = Boolean(currentCategory || currentBrand || minPrice || maxPrice || currentSearch);
 
-        <div className="text-xs text-gray-500 font-medium">
-          Showing <strong>{products.length}</strong> of <strong>{pagination.total}</strong> products
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Filters Sidebar */}
-        <aside className="lg:col-span-3 space-y-5">
-          <div className="bg-white rounded-xl border border-gray-200/80 p-4 shadow-xs">
-            <div className="flex items-center justify-between pb-3 border-b border-gray-100 mb-3">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-gray-700">
-                <SlidersHorizontal className="w-4 h-4 text-[#36135d]" />
-                <span>Filters</span>
-              </div>
-              {(currentCategory || currentBrand || minPrice || maxPrice || currentSearch) && (
-                <button
-                  onClick={clearAllFilters}
-                  className="text-xs font-bold text-red-600 hover:underline cursor-pointer"
-                >
-                  Reset All
-                </button>
-              )}
-            </div>
-
+  const filterSections = (
+    <>
             {/* Category Filter */}
             <div className="mb-5">
               <h4 className="text-xs font-bold text-gray-900 uppercase tracking-wider mb-2">
                 Categories
               </h4>
-              <div className="space-y-1 max-h-60 overflow-y-auto pr-1">
+              <div className="space-y-1 lg:max-h-60 lg:overflow-y-auto lg:pr-1">
                 <button
                   onClick={() => updateFilters({ category: '', brand: '' })}
                   className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer flex justify-between items-center ${
@@ -239,7 +204,7 @@ function ShopContent() {
               {brands.length === 0 ? (
                 <p className="text-[11px] text-gray-400 px-1">No brands assigned in this view.</p>
               ) : (
-                <div className="space-y-1 max-h-52 overflow-y-auto pr-1">
+                <div className="space-y-1 lg:max-h-52 lg:overflow-y-auto lg:pr-1">
                   {brands.map((brand) => {
                     const isSelected = selectedBrands.includes(brand.slug);
                     return (
@@ -299,13 +264,95 @@ function ShopContent() {
                 Apply Range
               </button>
             </div>
+    </>
+  );
+
+  return (
+    <div className="space-y-6">
+      {/* Breadcrumb & Title */}
+      <div className="bg-white p-4 rounded-xl border border-gray-200/80 shadow-xs flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+        <div>
+          <div className="flex items-center gap-1.5 text-xs text-gray-500 mb-1">
+            <Link href="/" className="hover:text-[#36135d]">Home</Link>
+            <ChevronRight className="w-3 h-3" />
+            <span className="font-semibold text-gray-800">
+              {currentCategory
+                ? `Category: ${activeCategory?.name || currentCategory}`
+                : selectedBrands.length > 0
+                ? `Brand: ${activeBrands.map((b) => b.name).join(', ') || selectedBrands.join(', ')}`
+                : currentSearch
+                ? `Search: "${currentSearch}"`
+                : 'All Products'}
+            </span>
+          </div>
+          <h1 className="text-xl font-black text-gray-900">
+            {currentCategory
+              ? activeCategory?.name || currentCategory
+              : selectedBrands.length > 0
+              ? activeBrands.map((b) => b.name).join(', ') || selectedBrands.join(', ')
+              : currentSearch
+              ? `Results for "${currentSearch}"`
+              : 'Thyaga Mall Catalog'}
+          </h1>
+        </div>
+
+        <div className="text-xs text-gray-500 font-medium">
+          Showing <strong>{products.length}</strong> of <strong>{pagination.total}</strong> products
+        </div>
+      </div>
+
+      {/* Phones: filters and sorting open as bottom sheets */}
+      <div className="lg:hidden grid grid-cols-2 gap-2 -mt-2">
+        <button
+          type="button"
+          onClick={() => setIsFilterSheetOpen(true)}
+          className="flex items-center justify-center gap-2 bg-white border border-gray-200/80 rounded-xl py-2.5 text-xs font-bold text-gray-800 shadow-xs cursor-pointer"
+        >
+          <SlidersHorizontal className="w-4 h-4 text-[#36135d]" />
+          Filters
+          {activeFilterCount > 0 && (
+            <span className="min-w-5 h-5 px-1.5 rounded-full bg-[#36135d] text-white text-[10px] font-black flex items-center justify-center">
+              {activeFilterCount}
+            </span>
+          )}
+        </button>
+        <button
+          type="button"
+          onClick={() => setIsSortSheetOpen(true)}
+          className="flex items-center justify-center gap-2 bg-white border border-gray-200/80 rounded-xl py-2.5 px-2 text-xs font-bold text-gray-800 shadow-xs cursor-pointer min-w-0"
+        >
+          <ArrowUpDown className="w-4 h-4 text-[#36135d] shrink-0" />
+          <span className="truncate">{currentSortLabel}</span>
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* Filters Sidebar */}
+        <aside className="hidden lg:block lg:col-span-3 space-y-5">
+          <div className="bg-white rounded-xl border border-gray-200/80 p-4 shadow-xs">
+            <div className="flex items-center justify-between pb-3 border-b border-gray-100 mb-3">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-gray-700">
+                <SlidersHorizontal className="w-4 h-4 text-[#36135d]" />
+                <span>Filters</span>
+              </div>
+              {hasAnyFilter && (
+                <button
+                  onClick={clearAllFilters}
+                  className="text-xs font-bold text-red-600 hover:underline cursor-pointer"
+                >
+                  Reset All
+                </button>
+              )}
+            </div>
+
+            {filterSections}
           </div>
         </aside>
 
         {/* Catalog Main Content */}
         <main className="lg:col-span-9 space-y-4">
           {/* Sorting Bar */}
-          <div className="bg-white p-3 rounded-xl border border-gray-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3">
+          <div className="hidden lg:flex bg-white p-3 rounded-xl border border-gray-200/80 shadow-xs flex-wrap items-center justify-between gap-3">
             <div className="text-xs font-medium text-gray-600">
               Sorted by:{' '}
               <strong className="text-gray-900 capitalize">
@@ -320,11 +367,9 @@ function ShopContent() {
                 onChange={(e) => updateFilters({ sort: e.target.value })}
                 className="bg-gray-50 border border-gray-200 text-xs font-semibold text-gray-800 rounded-lg px-3 py-1.5 focus:outline-hidden focus:border-[#36135d] cursor-pointer"
               >
-                <option value="newest">Newest Arrivals</option>
-                <option value="popular">Most Popular</option>
-                <option value="rating">Customer Rating</option>
-                <option value="price_asc">Price: Low to High</option>
-                <option value="price_desc">Price: High to Low</option>
+                {SORT_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>{option.label}</option>
+                ))}
               </select>
             </div>
           </div>
@@ -447,6 +492,60 @@ function ShopContent() {
           )}
         </main>
       </div>
+
+      <BottomSheet
+        open={isFilterSheetOpen}
+        onClose={() => setIsFilterSheetOpen(false)}
+        title="Filters"
+        footer={
+          <div className="flex gap-2">
+            {hasAnyFilter && (
+              <button
+                type="button"
+                onClick={clearAllFilters}
+                className="px-4 py-3 rounded-xl border border-gray-200 text-sm font-bold text-gray-700 cursor-pointer"
+              >
+                Reset
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setIsFilterSheetOpen(false)}
+              className="flex-1 py-3 rounded-xl bg-[#36135d] text-white text-sm font-bold cursor-pointer"
+            >
+              {isLoading ? 'Show products' : `Show ${pagination.total} product${pagination.total === 1 ? '' : 's'}`}
+            </button>
+          </div>
+        }
+      >
+        <div className="pt-4">{filterSections}</div>
+      </BottomSheet>
+
+      <BottomSheet open={isSortSheetOpen} onClose={() => setIsSortSheetOpen(false)} title="Sort by">
+        <div className="py-2" role="radiogroup" aria-label="Sort by">
+          {SORT_OPTIONS.map((option) => {
+            const isSelected = option.value === currentSort;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                role="radio"
+                aria-checked={isSelected}
+                onClick={() => {
+                  updateFilters({ sort: option.value });
+                  setIsSortSheetOpen(false);
+                }}
+                className={`w-full flex items-center justify-between px-3 py-3.5 rounded-xl text-sm cursor-pointer ${
+                  isSelected ? 'bg-purple-50 text-[#36135d] font-bold' : 'text-gray-700 font-medium'
+                }`}
+              >
+                {option.label}
+                {isSelected && <Check className="w-4 h-4" />}
+              </button>
+            );
+          })}
+        </div>
+      </BottomSheet>
     </div>
   );
 }
