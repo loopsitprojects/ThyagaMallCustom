@@ -1262,7 +1262,6 @@ export const api = {
       pending_merchants: number;
       inactive_merchants: number;
       total_assigned_products: number;
-      avg_commission: number;
     };
     data: Merchant[];
     pagination?: {

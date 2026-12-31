@@ -128,9 +128,7 @@ class MerchantPaymentReportService
      *         merchants_count: int,
      *         total_orders: int,
      *         total_units: int,
-     *         gross_sales: float,
-     *         commission_amount: float,
-     *         net_payable: float
+     *         gross_sales: float
      *     },
      *     merchants: list<array<string, mixed>>
      * }
@@ -170,7 +168,6 @@ class MerchantPaymentReportService
                         'contact_person' => $merchant?->contact_person ?? '',
                         'phone' => $merchant?->phone ?? '',
                         'email' => $merchant?->email ?? '',
-                        'commission_rate' => round((float) ($merchant?->commission_rate ?? 0), 2),
                         'order_ids' => [],
                         'order_numbers' => [],
                         'units_sold' => 0,
@@ -190,19 +187,12 @@ class MerchantPaymentReportService
         $merchants = [];
         $totalUnits = 0;
         $totalGross = 0.0;
-        $totalCommission = 0.0;
-        $totalNet = 0.0;
 
         foreach ($groups as $g) {
             $gross = round($g['gross_sales'], 2);
-            $rate = $g['commission_rate'];
-            $commission = round($gross * ($rate / 100), 2);
-            $netPayable = round($gross - $commission, 2);
 
             $totalUnits += $g['units_sold'];
             $totalGross += $gross;
-            $totalCommission += $commission;
-            $totalNet += $netPayable;
 
             $merchants[] = [
                 'merchant_id' => $g['merchant_id'],
@@ -215,13 +205,10 @@ class MerchantPaymentReportService
                 'order_numbers' => array_keys($g['order_numbers']),
                 'units_sold' => $g['units_sold'],
                 'gross_sales' => $gross,
-                'commission_rate' => $rate,
-                'commission_amount' => $commission,
-                'net_payable' => $netPayable,
             ];
         }
 
-        usort($merchants, fn (array $a, array $b) => $b['net_payable'] <=> $a['net_payable']);
+        usort($merchants, fn (array $a, array $b) => $b['gross_sales'] <=> $a['gross_sales']);
 
         return [
             'report_monday' => $monday->toDateString(),
@@ -235,8 +222,6 @@ class MerchantPaymentReportService
                 'total_orders' => count($allOrderIds),
                 'total_units' => $totalUnits,
                 'gross_sales' => round($totalGross, 2),
-                'commission_amount' => round($totalCommission, 2),
-                'net_payable' => round($totalNet, 2),
             ],
             'merchants' => $merchants,
         ];
@@ -263,9 +248,6 @@ class MerchantPaymentReportService
             'Orders Count',
             'Units Sold',
             'Gross Sales (LKR)',
-            'Commission Rate (%)',
-            'Commission Amount (LKR)',
-            'Net Payable (LKR)',
             'Order Numbers',
         ]);
 
@@ -281,9 +263,6 @@ class MerchantPaymentReportService
                 $row['orders_count'],
                 $row['units_sold'],
                 number_format((float) $row['gross_sales'], 2, '.', ''),
-                number_format((float) $row['commission_rate'], 2, '.', ''),
-                number_format((float) $row['commission_amount'], 2, '.', ''),
-                number_format((float) $row['net_payable'], 2, '.', ''),
                 $this->safeCsvCell(implode('; ', $row['order_numbers'])),
             ]);
         }
@@ -301,9 +280,6 @@ class MerchantPaymentReportService
                 $summary['total_orders'],
                 $summary['total_units'],
                 number_format((float) $summary['gross_sales'], 2, '.', ''),
-                '',
-                number_format((float) $summary['commission_amount'], 2, '.', ''),
-                number_format((float) $summary['net_payable'], 2, '.', ''),
                 '',
             ]);
         }

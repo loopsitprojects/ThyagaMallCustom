@@ -36,21 +36,17 @@
                         <!-- Summary KPI Strip -->
                         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:20px;border-collapse:separate;border-spacing:8px 0;">
                             <tr>
-                                <td width="25%" style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:10px 12px;">
+                                <td width="33%" style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:10px 12px;">
                                     <div style="font-size:10px;text-transform:uppercase;color:#6b7280;font-weight:700;">Merchants</div>
                                     <div style="font-size:16px;font-weight:800;color:#111827;margin-top:2px;">{{ $summary['merchants_count'] }}</div>
                                 </td>
-                                <td width="25%" style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:10px 12px;">
+                                <td width="33%" style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:10px 12px;">
                                     <div style="font-size:10px;text-transform:uppercase;color:#6b7280;font-weight:700;">Orders / Units</div>
                                     <div style="font-size:16px;font-weight:800;color:#111827;margin-top:2px;">{{ $summary['total_orders'] }} / {{ $summary['total_units'] }}</div>
                                 </td>
-                                <td width="25%" style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:10px 12px;">
+                                <td width="33%" style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:10px 12px;">
                                     <div style="font-size:10px;text-transform:uppercase;color:#6b7280;font-weight:700;">Gross Sales</div>
                                     <div style="font-size:15px;font-weight:800;color:#111827;margin-top:2px;">{{ $money($summary['gross_sales']) }}</div>
-                                </td>
-                                <td width="25%" style="background:#ecfdf5;border:1px solid #a7f3d0;border-radius:8px;padding:10px 12px;">
-                                    <div style="font-size:10px;text-transform:uppercase;color:#047857;font-weight:700;">Net Payable</div>
-                                    <div style="font-size:15px;font-weight:900;color:#065f46;margin-top:2px;">{{ $money($summary['net_payable']) }}</div>
                                 </td>
                             </tr>
                         </table>
@@ -66,8 +62,6 @@
                                         <th align="left" style="padding:10px;border-bottom:1px solid #e5e7eb;">Merchant</th>
                                         <th align="right" style="padding:10px;border-bottom:1px solid #e5e7eb;">Orders</th>
                                         <th align="right" style="padding:10px;border-bottom:1px solid #e5e7eb;">Gross Sales</th>
-                                        <th align="right" style="padding:10px;border-bottom:1px solid #e5e7eb;">Commission</th>
-                                        <th align="right" style="padding:10px;border-bottom:1px solid #e5e7eb;">Net Payable</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -78,9 +72,7 @@
                                                 <span style="font-size:11px;color:#6b7280;">{{ $row['merchant_code'] }}@if (!empty($row['phone'])) &middot; {{ $row['phone'] }}@endif</span>
                                             </td>
                                             <td align="right" style="padding:10px;border-bottom:1px solid #f3f4f6;">{{ $row['orders_count'] }} ({{ $row['units_sold'] }} pcs)</td>
-                                            <td align="right" style="padding:10px;border-bottom:1px solid #f3f4f6;">{{ $money($row['gross_sales']) }}</td>
-                                            <td align="right" style="padding:10px;border-bottom:1px solid #f3f4f6;color:#b45309;">{{ $money($row['commission_amount']) }} ({{ $row['commission_rate'] }}%)</td>
-                                            <td align="right" style="padding:10px;border-bottom:1px solid #f3f4f6;font-weight:800;color:#047857;">{{ $money($row['net_payable']) }}</td>
+                                            <td align="right" style="padding:10px;border-bottom:1px solid #f3f4f6;font-weight:800;color:#111827;">{{ $money($row['gross_sales']) }}</td>
                                         </tr>
                                     @endforeach
                                 </tbody>
@@ -89,8 +81,6 @@
                                         <td style="padding:10px;">TOTAL</td>
                                         <td align="right" style="padding:10px;">{{ $summary['total_orders'] }}</td>
                                         <td align="right" style="padding:10px;">{{ $money($summary['gross_sales']) }}</td>
-                                        <td align="right" style="padding:10px;color:#b45309;">{{ $money($summary['commission_amount']) }}</td>
-                                        <td align="right" style="padding:10px;color:#065f46;">{{ $money($summary['net_payable']) }}</td>
                                     </tr>
                                 </tfoot>
                             </table>

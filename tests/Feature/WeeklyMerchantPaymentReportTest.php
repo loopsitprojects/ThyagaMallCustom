@@ -51,7 +51,6 @@ class WeeklyMerchantPaymentReportTest extends TestCase
             'contact_person' => 'Nalin',
             'phone' => '0771112233',
             'email' => 'apex@example.com',
-            'commission_rate' => 10.00,
             'status' => 'active',
         ]);
 
@@ -142,8 +141,6 @@ class WeeklyMerchantPaymentReportTest extends TestCase
         $this->assertSame('2026-12-04', $dec7Report['period_end']);
         $this->assertSame(3, $dec7Report['summary']['total_orders']);
         $this->assertEquals(10000.0, $dec7Report['summary']['gross_sales']);
-        $this->assertEquals(1000.0, $dec7Report['summary']['commission_amount']);
-        $this->assertEquals(9000.0, $dec7Report['summary']['net_payable']);
         $this->assertSame(
             ['ORD-SAT-START', 'ORD-MON-MID', 'ORD-FRI-END'],
             $dec7Report['merchants'][0]['order_numbers']
@@ -200,7 +197,8 @@ class WeeklyMerchantPaymentReportTest extends TestCase
 
             return count($attachments) === 1
                 && str_contains($mail->csvContent, 'APEX-01')
-                && str_contains($mail->csvContent, '4500.00');
+                && str_contains($mail->csvContent, '5000.00')
+                && ! str_contains($mail->csvContent, 'Commission');
         });
 
         // Re-running without --force on the same Monday skips duplicate emails
@@ -271,7 +269,8 @@ class WeeklyMerchantPaymentReportTest extends TestCase
         $csvContent = $csvResponse->streamedContent();
         $this->assertStringContainsString('Apex Electronics', $csvContent);
         $this->assertStringContainsString('ORD-API-1', $csvContent);
-        $this->assertStringContainsString('7200.00', $csvContent);
+        $this->assertStringContainsString('8000.00', $csvContent);
+        $this->assertStringNotContainsString('Commission', $csvContent);
     }
 
     public function test_weekly_merchant_payment_command_is_registered_in_scheduler(): void

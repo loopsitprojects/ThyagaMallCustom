@@ -24,7 +24,7 @@ class AdminPermissions
         ['key' => 'products', 'label' => 'Products', 'group' => 'Catalog & Merchandising', 'description' => 'Manage products, stock, bulk pricing, and CSV import/export'],
         ['key' => 'categories', 'label' => 'Categories', 'group' => 'Catalog & Merchandising', 'description' => 'Manage categories, sub-categories, and tile styling'],
         ['key' => 'brands', 'label' => 'Brands', 'group' => 'Catalog & Merchandising', 'description' => 'Manage brand partners and homepage marquee'],
-        ['key' => 'merchants', 'label' => 'Merchants', 'group' => 'Catalog & Merchandising', 'description' => 'Manage merchant partners and commissions'],
+        ['key' => 'merchants', 'label' => 'Merchants', 'group' => 'Catalog & Merchandising', 'description' => 'Manage merchant partners and their tags'],
         ['key' => 'flash-sales', 'label' => 'Flash Sales', 'group' => 'Catalog & Merchandising', 'description' => 'Create and manage flash deal campaigns'],
         ['key' => 'hero-slides', 'label' => 'Hero Slides', 'group' => 'Storefront Content', 'description' => 'Configure 3D hero slides and image carousels'],
         ['key' => 'home-sections', 'label' => 'Homepage Sections', 'group' => 'Storefront Content', 'description' => 'Curate Trending & Best Sellers homepage products'],

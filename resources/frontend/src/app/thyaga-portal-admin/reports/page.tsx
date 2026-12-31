@@ -69,8 +69,8 @@ const REPORT_CARDS: ReportCardConfig[] = [
   {
     type: 'merchant-sales',
     title: 'Merchant Sales & Settlement',
-    description: 'Merchant-by-merchant sales breakdown with commission rate deductions and net payable amounts.',
-    columnsHint: 'Merchant Code, Orders, Units Sold, Gross Sales, Commission, Net Payable',
+    description: 'Merchant-by-merchant sales breakdown: orders, units sold and gross sales.',
+    columnsHint: 'Merchant Code, Orders, Units Sold, Gross Sales',
     icon: Store,
     accentBg: 'bg-blue-50',
     accentText: 'text-blue-700',
@@ -667,13 +667,11 @@ export default function AdminReportsPage() {
               </div>
 
               <div className="bg-white p-4 rounded-2xl border border-gray-200/80 shadow-xs">
-                <div className="text-[10px] font-bold uppercase text-gray-500">Merchant Payout vs Commission</div>
+                <div className="text-[10px] font-bold uppercase text-gray-500">Merchant Gross Sales</div>
                 <div className="text-lg font-black text-[#36135d] mt-1">
-                  Rs. {(analytics?.kpis.total_merchant_net_payable ?? 0).toLocaleString()}
+                  Rs. {(analytics?.kpis.total_merchant_gross_sales ?? 0).toLocaleString()}
                 </div>
-                <div className="text-[10px] text-amber-700 font-semibold mt-0.5">
-                  Commission: Rs. {(analytics?.kpis.total_commission_earned ?? 0).toLocaleString()}
-                </div>
+                <div className="text-[10px] text-gray-500 mt-0.5">Sales of merchant products</div>
               </div>
             </div>
 
@@ -982,10 +980,7 @@ export default function AdminReportsPage() {
                 <div className="flex flex-wrap gap-4 font-bold text-[11px]">
                   <span>{schedule.preview_report.summary.merchants_count} Merchants</span>
                   <span>{schedule.preview_report.summary.total_orders} Orders</span>
-                  <span>Gross: Rs. {schedule.preview_report.summary.gross_sales.toLocaleString()}</span>
-                  <span className="text-emerald-700">
-                    Net Payable: Rs. {schedule.preview_report.summary.net_payable.toLocaleString()}
-                  </span>
+                  <span className="text-emerald-700">Gross: Rs. {schedule.preview_report.summary.gross_sales.toLocaleString()}</span>
                 </div>
               </div>
 
@@ -1002,8 +997,6 @@ export default function AdminReportsPage() {
                         <th className="p-2.5 text-right">Orders</th>
                         <th className="p-2.5 text-right">Units</th>
                         <th className="p-2.5 text-right">Gross Sales</th>
-                        <th className="p-2.5 text-right">Commission</th>
-                        <th className="p-2.5 text-right">Net Payable</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100">
@@ -1015,13 +1008,7 @@ export default function AdminReportsPage() {
                           </td>
                           <td className="p-2.5 text-right">{m.orders_count}</td>
                           <td className="p-2.5 text-right">{m.units_sold}</td>
-                          <td className="p-2.5 text-right font-semibold">Rs. {m.gross_sales.toLocaleString()}</td>
-                          <td className="p-2.5 text-right text-amber-700">
-                            Rs. {m.commission_amount.toLocaleString()} ({m.commission_rate}%)
-                          </td>
-                          <td className="p-2.5 text-right font-black text-emerald-700">
-                            Rs. {m.net_payable.toLocaleString()}
-                          </td>
+                          <td className="p-2.5 text-right font-black text-emerald-700">Rs. {m.gross_sales.toLocaleString()}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -1160,8 +1147,6 @@ export default function AdminReportsPage() {
                     <th className="p-3 text-right">Orders</th>
                     <th className="p-3 text-right">Units Sold</th>
                     <th className="p-3 text-right">Gross Sales</th>
-                    <th className="p-3 text-right">Commission</th>
-                    <th className="p-3 text-right">Net Payable</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
@@ -1173,13 +1158,7 @@ export default function AdminReportsPage() {
                       </td>
                       <td className="p-3 text-right font-semibold">{row.orders_count}</td>
                       <td className="p-3 text-right font-semibold">{row.units_sold}</td>
-                      <td className="p-3 text-right font-bold">Rs. {row.gross_sales.toLocaleString()}</td>
-                      <td className="p-3 text-right text-amber-700 font-semibold">
-                        Rs. {row.commission_amount.toLocaleString()} ({row.commission_rate}%)
-                      </td>
-                      <td className="p-3 text-right font-black text-emerald-700">
-                        Rs. {row.net_payable.toLocaleString()}
-                      </td>
+                      <td className="p-3 text-right font-black text-emerald-700">Rs. {row.gross_sales.toLocaleString()}</td>
                     </tr>
                   ))}
                 </tbody>
