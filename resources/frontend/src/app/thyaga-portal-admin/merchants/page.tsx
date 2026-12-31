@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import {
@@ -16,7 +16,6 @@ import {
   Mail,
   Phone,
   MapPin,
-  Percent,
   Package,
   ExternalLink,
   Building,
@@ -30,12 +29,35 @@ import {
   Sparkles,
 } from 'lucide-react';
 import Pagination from '@/components/admin/Pagination';
+import TagInput from '@/components/admin/TagInput';
 import { api } from '@/services/api';
 import { Merchant, Product } from '@/types';
 import { getAssetUrl } from '@/utils/assets';
 import Spinner from '@/components/common/Spinner';
 import BrandLoader from '@/components/common/BrandLoader';
 import ImageUploadField from '@/components/admin/ImageUploadField';
+
+/** Most tags one merchant can have (matches the server). */
+const MAX_MERCHANT_TAGS = 10;
+
+/** The usual merchant tags, offered as one-click choices. */
+const COMMON_MERCHANT_TAGS = [
+  'Wellness & Beauty',
+  'Fashion & Lifestyle',
+  'Gourmet Food & Beverages',
+  'Electronics & Home',
+  'Groceries & Delicacies',
+  'Cakes & Sweet Treats',
+  'Jewellery & Accessories',
+  'Furniture & Living',
+  'Retail & Gifts',
+];
+
+/** A merchant's tags; older records only have the single business type. */
+function merchantTags(m: Merchant): string[] {
+  if (m.tags && m.tags.length > 0) return m.tags;
+  return m.business_type ? [m.business_type] : [];
+}
 
 export default function AdminMerchantsPage() {
   const [merchants, setMerchants] = useState<Merchant[]>([]);
@@ -45,7 +67,6 @@ export default function AdminMerchantsPage() {
     pending_merchants: 0,
     inactive_merchants: 0,
     total_assigned_products: 0,
-    avg_commission: 0,
   });
   const [pagination, setPagination] = useState({
     current_page: 1,
@@ -74,13 +95,12 @@ export default function AdminMerchantsPage() {
   const initialForm = {
     name: '',
     code: '',
-    business_type: 'Retail & Gifts',
+    tags: [] as string[],
     contact_person: '',
     email: '',
     phone: '',
     city: 'Colombo',
     address: '',
-    commission_rate: '10.00',
     logo_url: '',
     website: '',
     description: '',
@@ -88,6 +108,15 @@ export default function AdminMerchantsPage() {
     is_featured: false,
   };
   const [formData, setFormData] = useState(initialForm);
+
+  /** The usual tags plus any other tag already given to a listed merchant. */
+  const tagSuggestions = useMemo(() => {
+    const seen = new Map<string, string>();
+    [...COMMON_MERCHANT_TAGS, ...merchants.flatMap(merchantTags)].forEach((tag) => {
+      if (!seen.has(tag.toLowerCase())) seen.set(tag.toLowerCase(), tag);
+    });
+    return [...seen.values()];
+  }, [merchants]);
 
   const fetchMerchants = useCallback(async (page = 1) => {
     const token = localStorage.getItem('thyaga_admin_token') || '';
@@ -137,10 +166,7 @@ export default function AdminMerchantsPage() {
 
     setIsSubmitting(true);
     try {
-      const res = await api.createAdminMerchant(token, {
-        ...formData,
-        commission_rate: parseFloat(formData.commission_rate) || 10.0,
-      });
+      const res = await api.createAdminMerchant(token, formData);
 
       if (res.success) {
         setFeedback({ type: 'success', message: 'Merchant partner added successfully!' });
@@ -165,13 +191,12 @@ export default function AdminMerchantsPage() {
     setFormData({
       name: m.name,
       code: m.code || '',
-      business_type: m.business_type || 'Retail & Gifts',
+      tags: merchantTags(m),
       contact_person: m.contact_person || '',
       email: m.email || '',
       phone: m.phone || '',
       city: m.city || 'Colombo',
       address: m.address || '',
-      commission_rate: m.commission_rate?.toString() || '10.00',
       logo_url: m.logo_url || '',
       website: m.website || '',
       description: m.description || '',
@@ -188,10 +213,7 @@ export default function AdminMerchantsPage() {
 
     setIsSubmitting(true);
     try {
-      const res = await api.updateAdminMerchant(token, editingMerchant.id, {
-        ...formData,
-        commission_rate: parseFloat(formData.commission_rate) || 10.0,
-      });
+      const res = await api.updateAdminMerchant(token, editingMerchant.id, formData);
 
       if (res.success) {
         setFeedback({ type: 'success', message: 'Merchant details updated successfully!' });
@@ -290,7 +312,7 @@ export default function AdminMerchantsPage() {
             Merchant Partners Management
           </h1>
           <p className="text-xs text-gray-500">
-            Onboard, configure commission rates, assign products, and manage merchant partner visibility on Thyaga Mall
+            Onboard merchants, tag them, assign products, and manage merchant partner visibility on Thyaga Mall
           </p>
         </div>
 
@@ -325,7 +347,7 @@ export default function AdminMerchantsPage() {
       )}
 
       {/* KPI Cards Grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
         <div className="bg-white p-4 rounded-xl border border-gray-200/80 shadow-xs">
           <div className="flex items-center justify-between text-gray-400 mb-1">
             <span className="text-[10px] font-bold uppercase tracking-wider text-gray-500">
@@ -370,16 +392,6 @@ export default function AdminMerchantsPage() {
           <span className="text-[10px] text-gray-400">Assigned items</span>
         </div>
 
-        <div className="bg-white p-4 rounded-xl border border-gray-200/80 shadow-xs col-span-2 sm:col-span-1">
-          <div className="flex items-center justify-between text-gray-400 mb-1">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-gray-500">
-              Avg. Commission
-            </span>
-            <Percent className="w-4 h-4 text-pink-600" />
-          </div>
-          <div className="text-xl font-black text-pink-700">{stats.avg_commission}%</div>
-          <span className="text-[10px] text-gray-400">Store platform fee</span>
-        </div>
       </div>
 
       {/* Search, Filter & Toolbar Bar */}
@@ -389,7 +401,7 @@ export default function AdminMerchantsPage() {
           <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
-            placeholder="Search by merchant name, code, contact or city..."
+            placeholder="Search by merchant name, code, contact, city or tag..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="w-full pl-9 pr-3 py-2 text-xs border border-gray-300 rounded-xl focus:outline-hidden focus:border-[#36135d] focus:ring-1 focus:ring-[#36135d]"
@@ -452,7 +464,6 @@ export default function AdminMerchantsPage() {
             <option value="name_asc">Name (A-Z)</option>
             <option value="name_desc">Name (Z-A)</option>
             <option value="products_count">Most Products</option>
-            <option value="commission">Highest Commission</option>
           </select>
 
           {/* View Switcher */}
@@ -547,9 +558,9 @@ export default function AdminMerchantsPage() {
                         <span className="text-[10px] font-mono font-bold text-gray-400">
                           {m.code || 'NO-CODE'}
                         </span>
-                        <span className="text-[10px] text-gray-500 font-medium">
-                          • {m.business_type || 'Retail'}
-                        </span>
+                        {merchantTags(m).length > 0 && (
+                          <span className="text-[10px] text-gray-500 font-medium">• {merchantTags(m).join(', ')}</span>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -622,9 +633,6 @@ export default function AdminMerchantsPage() {
                       {m.products_count || 0} Products
                     </button>
                   </div>
-                  <div className="text-[11px] font-bold text-pink-700 bg-pink-50 px-2 py-0.5 rounded-md">
-                    {Number(m.commission_rate)}% Fee
-                  </div>
                 </div>
 
                 <div className="flex items-center gap-1">
@@ -662,10 +670,9 @@ export default function AdminMerchantsPage() {
               <thead className="bg-gray-50 text-gray-500 font-bold uppercase text-[10px] border-b border-gray-100">
                 <tr>
                   <th className="p-3.5">Merchant</th>
-                  <th className="p-3.5">Category</th>
+                  <th className="p-3.5">Tags</th>
                   <th className="p-3.5">Contact Details</th>
                   <th className="p-3.5">City</th>
-                  <th className="p-3.5">Commission</th>
                   <th className="p-3.5">Products</th>
                   <th className="p-3.5">Status</th>
                   <th className="p-3.5 text-right">Actions</th>
@@ -696,19 +703,24 @@ export default function AdminMerchantsPage() {
                         </div>
                       </div>
                     </td>
-                    <td className="p-3.5 text-gray-600 font-medium">
-                      {m.business_type || 'Retail'}
+                    <td className="p-3.5">
+                      <div className="flex flex-wrap gap-1 max-w-[220px]">
+                        {merchantTags(m).length > 0 ? (
+                          merchantTags(m).map((tag) => (
+                            <span key={tag} className="bg-purple-50 text-[#36135d] font-semibold px-1.5 py-0.5 rounded text-[10px]">
+                              {tag}
+                            </span>
+                          ))
+                        ) : (
+                          <span className="text-gray-400">None</span>
+                        )}
+                      </div>
                     </td>
                     <td className="p-3.5 text-gray-700">
                       <div className="font-semibold">{m.contact_person || 'N/A'}</div>
                       <div className="text-[11px] text-gray-400">{m.email || m.phone || 'No direct contact'}</div>
                     </td>
                     <td className="p-3.5 text-gray-600">{m.city || 'Colombo'}</td>
-                    <td className="p-3.5">
-                      <span className="font-bold text-pink-700 bg-pink-50 px-2 py-0.5 rounded">
-                        {Number(m.commission_rate)}%
-                      </span>
-                    </td>
                     <td className="p-3.5">
                       <button
                         onClick={() => handleViewProducts(m)}
@@ -820,45 +832,19 @@ export default function AdminMerchantsPage() {
                 />
               </div>
 
-              {/* Row 2: Category & Commission */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-gray-700 mb-1">
-                    Business / Product Category *
-                  </label>
-                  <select
-                    value={formData.business_type}
-                    onChange={(e) => setFormData({ ...formData, business_type: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-hidden focus:border-[#36135d] bg-white"
-                  >
-                    <option value="Wellness & Beauty">Wellness & Beauty</option>
-                    <option value="Fashion & Lifestyle">Fashion & Lifestyle</option>
-                    <option value="Gourmet Food & Beverages">Gourmet Food & Beverages</option>
-                    <option value="Electronics & Home">Electronics & Home</option>
-                    <option value="Groceries & Delicacies">Groceries & Delicacies</option>
-                    <option value="Cakes & Sweet Treats">Cakes & Sweet Treats</option>
-                    <option value="Jewellery & Accessories">Jewellery & Accessories</option>
-                    <option value="Furniture & Living">Furniture & Living</option>
-                    <option value="Retail & Gifts">Retail & Gifts</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block font-semibold text-gray-700 mb-1">
-                    Platform Commission Rate (%) *
-                  </label>
-                  <input
-                    type="number"
-                    step="0.1"
-                    min="0"
-                    max="100"
-                    required
-                    placeholder="e.g. 10.00"
-                    value={formData.commission_rate}
-                    onChange={(e) => setFormData({ ...formData, commission_rate: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-hidden focus:border-[#36135d]"
-                  />
-                </div>
+              {/* Row 2: Tags */}
+              <div>
+                <label htmlFor="merchant-tags" className="block font-semibold text-gray-700 mb-1">
+                  Tags <span className="font-normal text-gray-400">(What they sell: pick or type as many as you need)</span>
+                </label>
+                <TagInput
+                  id="merchant-tags"
+                  tags={formData.tags}
+                  onChange={(tags) => setFormData({ ...formData, tags })}
+                  suggestions={tagSuggestions}
+                  maxTags={MAX_MERCHANT_TAGS}
+                  placeholder="e.g. Electronics, Home Appliances"
+                />
               </div>
 
               {/* Row 3: Contact Person & Email */}

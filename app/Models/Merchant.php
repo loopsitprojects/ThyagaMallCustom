@@ -15,12 +15,12 @@ class Merchant extends Model
         'slug',
         'code',
         'business_type',
+        'tags',
         'contact_person',
         'email',
         'phone',
         'city',
         'address',
-        'commission_rate',
         'logo_url',
         'banner_url',
         'website',
@@ -29,8 +29,13 @@ class Merchant extends Model
         'is_featured',
     ];
 
+    /** No longer used: commission was removed from merchants and reports. */
+    protected $hidden = [
+        'commission_rate',
+    ];
+
     protected $casts = [
-        'commission_rate' => 'decimal:2',
+        'tags' => 'array',
         'is_featured' => 'boolean',
     ];
 

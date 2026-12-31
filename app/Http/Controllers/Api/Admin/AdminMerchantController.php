@@ -13,6 +13,9 @@ use Illuminate\Validation\Rule;
 
 class AdminMerchantController extends Controller
 {
+    /** Most tags one merchant can have. */
+    private const MAX_TAGS = 10;
+
     public function index(Request $request): JsonResponse
     {
         $query = Merchant::withCount('products');
@@ -48,9 +51,6 @@ class AdminMerchantController extends Controller
             case 'products_count':
                 $query->orderBy('products_count', 'desc');
                 break;
-            case 'commission':
-                $query->orderBy('commission_rate', 'desc');
-                break;
             case 'oldest':
                 $query->orderBy('created_at', 'asc');
                 break;
@@ -67,7 +67,6 @@ class AdminMerchantController extends Controller
             'pending_merchants' => Merchant::where('status', 'pending')->count(),
             'inactive_merchants' => Merchant::where('status', 'inactive')->count(),
             'total_assigned_products' => Product::whereNotNull('merchant_id')->count(),
-            'avg_commission' => round((float) Merchant::avg('commission_rate') ?: 0, 1),
         ];
 
         // All vs Paginated
@@ -139,13 +138,13 @@ class AdminMerchantController extends Controller
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'code' => 'nullable|string|max:50|unique:merchants,code',
-            'business_type' => 'nullable|string|max:100',
+            'tags' => 'sometimes|array|max:'.self::MAX_TAGS,
+            'tags.*' => 'nullable|string|max:40',
             'contact_person' => 'nullable|string|max:255',
             'email' => 'nullable|email|max:255',
             'phone' => 'nullable|string|max:50',
             'city' => 'nullable|string|max:100',
             'address' => 'nullable|string|max:500',
-            'commission_rate' => 'nullable|numeric|min:0|max:100',
             'logo_url' => ['nullable', 'string', 'max:500', 'regex:#^(https?://|/(?!/))#i'],
             'banner_url' => 'nullable|url',
             'website' => 'nullable|url',
@@ -179,7 +178,7 @@ class AdminMerchantController extends Controller
             $validated['logo_url'] = "https://ui-avatars.com/api/?name={$encodedName}&background=36135d&color=fff&size=200";
         }
 
-        $merchant = Merchant::create($validated);
+        $merchant = Merchant::create($this->withTags($validated));
 
         if ($request->user()) {
             ActivityLog::record(
@@ -206,13 +205,13 @@ class AdminMerchantController extends Controller
         $validated = $request->validate([
             'name' => 'sometimes|required|string|max:255',
             'code' => ['sometimes', 'required', 'string', 'max:50', Rule::unique('merchants')->ignore($merchant->id)],
-            'business_type' => 'nullable|string|max:100',
+            'tags' => 'sometimes|array|max:'.self::MAX_TAGS,
+            'tags.*' => 'nullable|string|max:40',
             'contact_person' => 'nullable|string|max:255',
             'email' => 'nullable|email|max:255',
             'phone' => 'nullable|string|max:50',
             'city' => 'nullable|string|max:100',
             'address' => 'nullable|string|max:500',
-            'commission_rate' => 'nullable|numeric|min:0|max:100',
             'logo_url' => ['nullable', 'string', 'max:500', 'regex:#^(https?://|/(?!/))#i'],
             'banner_url' => 'nullable|url',
             'website' => 'nullable|url',
@@ -232,7 +231,7 @@ class AdminMerchantController extends Controller
             $validated['slug'] = $slug;
         }
 
-        $merchant->update($validated);
+        $merchant->update($this->withTags($validated));
 
         if ($request->user()) {
             ActivityLog::record(
@@ -333,5 +332,30 @@ class AdminMerchantController extends Controller
                 'total' => $products->total(),
             ],
         ]);
+    }
+
+    /**
+     * Tidies the tags (trimmed, no blanks or repeats) and keeps business_type as their readable list for search.
+     *
+     * @param  array<string, mixed>  $validated
+     * @return array<string, mixed>
+     */
+    private function withTags(array $validated): array
+    {
+        if (! array_key_exists('tags', $validated)) {
+            return $validated;
+        }
+
+        $tags = collect($validated['tags'])
+            ->map(fn (?string $tag): string => trim(preg_replace('/\s+/', ' ', (string) $tag)))
+            ->filter()
+            ->unique(fn (string $tag): string => mb_strtolower($tag))
+            ->values()
+            ->all();
+
+        $validated['tags'] = $tags;
+        $validated['business_type'] = $tags === [] ? null : mb_substr(implode(', ', $tags), 0, 255);
+
+        return $validated;
     }
 }

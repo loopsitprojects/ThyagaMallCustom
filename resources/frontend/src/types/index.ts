@@ -90,12 +90,13 @@ export interface Merchant {
   slug: string;
   code: string | null;
   business_type: string | null;
+  /** What the merchant sells, e.g. ["Electronics & Home", "Retail & Gifts"]. */
+  tags?: string[] | null;
   contact_person: string | null;
   email: string | null;
   phone: string | null;
   city: string | null;
   address: string | null;
-  commission_rate: number | string;
   logo_url: string | null;
   banner_url: string | null;
   website: string | null;
@@ -412,9 +413,6 @@ export interface AdminReportSummary {
     orders_count: number;
     units_sold: number;
     gross_sales: number;
-    commission_rate: number;
-    commission_amount: number;
-    net_payable: number;
   }>;
   top_products: Array<{
     product_id: number | null;
@@ -434,8 +432,7 @@ export interface AdminReportSummary {
       fulfillment_rate: number;
       cancellation_rate: number;
       total_units_sold: number;
-      total_commission_earned: number;
-      total_merchant_net_payable: number;
+      total_merchant_gross_sales: number;
     };
     daily_trend: Array<{
       date: string;
@@ -503,8 +500,6 @@ export interface MerchantPaymentScheduleOverview {
       total_orders: number;
       total_units: number;
       gross_sales: number;
-      commission_amount: number;
-      net_payable: number;
     };
     merchants: Array<{
       merchant_id: number | null;
@@ -517,9 +512,6 @@ export interface MerchantPaymentScheduleOverview {
       order_numbers: string[];
       units_sold: number;
       gross_sales: number;
-      commission_rate: number;
-      commission_amount: number;
-      net_payable: number;
     }>;
   };
 }

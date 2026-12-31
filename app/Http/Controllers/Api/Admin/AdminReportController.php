@@ -335,17 +335,13 @@ class AdminReportController extends Controller
             ];
         }
 
-        $totalCommission = array_sum(array_column($merchantSettlements, 'commission_amount'));
-        $totalNetPayable = array_sum(array_column($merchantSettlements, 'net_payable'));
-
         return [
             'kpis' => [
                 'average_order_value' => $aov,
                 'fulfillment_rate' => $fulfillmentRate,
                 'cancellation_rate' => $cancellationRate,
                 'total_units_sold' => $totalUnitsSold,
-                'total_commission_earned' => round((float) $totalCommission, 2),
-                'total_merchant_net_payable' => round((float) $totalNetPayable, 2),
+                'total_merchant_gross_sales' => round((float) array_sum(array_column($merchantSettlements, 'gross_sales')), 2),
             ],
             'daily_trend' => $dailyTrend,
             'order_status_breakdown' => $statusBreakdown,
@@ -469,7 +465,7 @@ class AdminReportController extends Controller
     }
 
     /**
-     * Group non-cancelled order items by merchant to compute gross sales & commissions.
+     * Group non-cancelled order items by merchant to compute gross sales.
      *
      * @return list<array<string, mixed>>
      */
@@ -500,7 +496,6 @@ class AdminReportController extends Controller
                         'merchant_name' => $merchant?->name ?? 'Thyaga In-House / Unassigned',
                         'contact_person' => $merchant?->contact_person ?? '',
                         'phone' => $merchant?->phone ?? '',
-                        'commission_rate' => round((float) ($merchant?->commission_rate ?? 0), 2),
                         'order_ids' => [],
                         'units_sold' => 0,
                         'gross_sales' => 0.0,
@@ -516,11 +511,6 @@ class AdminReportController extends Controller
 
         $rows = [];
         foreach ($groups as $g) {
-            $gross = round($g['gross_sales'], 2);
-            $rate = $g['commission_rate'];
-            $commission = round($gross * ($rate / 100), 2);
-            $netPayable = round($gross - $commission, 2);
-
             $rows[] = [
                 'merchant_id' => $g['merchant_id'],
                 'merchant_code' => $g['merchant_code'],
@@ -529,10 +519,7 @@ class AdminReportController extends Controller
                 'phone' => $g['phone'],
                 'orders_count' => count($g['order_ids']),
                 'units_sold' => $g['units_sold'],
-                'gross_sales' => $gross,
-                'commission_rate' => $rate,
-                'commission_amount' => $commission,
-                'net_payable' => $netPayable,
+                'gross_sales' => round($g['gross_sales'], 2),
             ];
         }
 
@@ -696,9 +683,6 @@ class AdminReportController extends Controller
                 'Orders Count',
                 'Units Sold',
                 'Gross Sales (LKR)',
-                'Commission Rate (%)',
-                'Commission Amount (LKR)',
-                'Net Merchant Payable (LKR)',
             ]);
 
             foreach ($rows as $r) {
@@ -710,9 +694,6 @@ class AdminReportController extends Controller
                     $r['orders_count'],
                     $r['units_sold'],
                     number_format((float) $r['gross_sales'], 2, '.', ''),
-                    number_format((float) $r['commission_rate'], 2, '.', ''),
-                    number_format((float) $r['commission_amount'], 2, '.', ''),
-                    number_format((float) $r['net_payable'], 2, '.', ''),
                 ]);
             }
 

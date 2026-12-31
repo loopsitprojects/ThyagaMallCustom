@@ -50,7 +50,6 @@ class AdminReportTest extends TestCase
             'code' => 'MER-TP-01',
             'contact_person' => 'Kasun',
             'phone' => '0771234567',
-            'commission_rate' => 10.00,
             'status' => 'active',
         ]);
 
@@ -134,16 +133,13 @@ class AdminReportTest extends TestCase
             ->assertJsonPath('data.customers.total_customers', 1)
             ->assertJsonPath('data.merchant_settlements.0.merchant_code', 'MER-TP-01')
             ->assertJsonPath('data.merchant_settlements.0.gross_sales', 20000)
-            ->assertJsonPath('data.merchant_settlements.0.commission_amount', 2000)
-            ->assertJsonPath('data.merchant_settlements.0.net_payable', 18000)
             ->assertJsonPath('data.top_products.0.sku', 'TP-001')
             ->assertJsonPath('data.top_products.0.units_sold', 2)
             ->assertJsonPath('data.analytics.kpis.average_order_value', 18000)
             ->assertJsonPath('data.analytics.kpis.fulfillment_rate', 100)
             ->assertJsonPath('data.analytics.kpis.cancellation_rate', 0)
             ->assertJsonPath('data.analytics.kpis.total_units_sold', 2)
-            ->assertJsonPath('data.analytics.kpis.total_commission_earned', 2000)
-            ->assertJsonPath('data.analytics.kpis.total_merchant_net_payable', 18000)
+            ->assertJsonPath('data.analytics.kpis.total_merchant_gross_sales', 20000)
             ->assertJsonPath('data.analytics.category_breakdown.0.category', 'Electronics')
             ->assertJsonPath('data.analytics.payment_method_breakdown.0.method', 'voucher_cod')
             ->assertJsonCount(1, 'data.analytics.daily_trend');
