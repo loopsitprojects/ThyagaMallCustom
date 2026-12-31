@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Gift, ShoppingBag, Ticket, Truck, HeartHandshake } from 'lucide-react';
 import InfoPage, { InfoSection } from '@/components/common/InfoPage';
+import { getAssetUrl } from '@/utils/assets';
 
 export const metadata: Metadata = {
   title: 'Our Story | Thyaga Mall',
@@ -32,6 +33,38 @@ export default function AboutPage() {
           </div>
         ))}
       </div>
+
+      <section className="rounded-2xl bg-linear-to-br from-[#36135d] via-[#4a1660] to-[#a7144c] p-5 sm:p-8 text-white overflow-hidden">
+        <div className="flex flex-col sm:flex-row items-center gap-6 sm:gap-10">
+          <video
+            className="w-full max-w-[280px] aspect-[9/16] rounded-[28px] shadow-2xl ring-1 ring-white/20 bg-black object-cover shrink-0"
+            src={getAssetUrl('/videos/thyaga-mall-reel.mp4')}
+            poster={getAssetUrl('/videos/thyaga-mall-reel-poster.jpg')}
+            autoPlay
+            muted
+            loop
+            playsInline
+            controls
+            preload="metadata"
+            aria-label="A 30-second tour of Thyaga Mall on a phone"
+          />
+          <div className="text-center sm:text-left">
+            <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-amber-300">See it in action</p>
+            <h2 className="mt-2 text-2xl sm:text-3xl font-black leading-tight">Thyaga Mall in 30 seconds</h2>
+            <p className="mt-3 text-sm text-purple-100 leading-relaxed">
+              Browse more than 1,200 products, filter by category, brand and price, add to cart in one tap and check out with a Thyaga gift
+              voucher or your card.
+            </p>
+            <Link
+              href="/shop"
+              className="mt-5 inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-bold text-[#36135d] hover:bg-amber-50 transition"
+            >
+              <ShoppingBag className="w-4 h-4" />
+              Start shopping
+            </Link>
+          </div>
+        </div>
+      </section>
 
       <InfoSection title="Who we are">
         <p>
