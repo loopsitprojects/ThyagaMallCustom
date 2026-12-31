@@ -16,6 +16,7 @@ use App\Services\StorePickupSettings;
 use App\Services\ThyagaVoucherService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
@@ -24,7 +25,21 @@ class AdminOrderController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
+        $request->validate([
+            'date_from' => 'nullable|date_format:Y-m-d',
+            'date_to' => 'nullable|date_format:Y-m-d|after_or_equal:date_from',
+        ]);
+
         $query = Order::with(['items.product.merchant', 'merchantDispatches', 'voucherHold'])->latest();
+
+        // Whole days in the store's time zone (Sri Lanka), both ends included.
+        if ($dateFrom = $request->query('date_from')) {
+            $query->where('created_at', '>=', Carbon::parse($dateFrom, config('app.timezone'))->startOfDay());
+        }
+
+        if ($dateTo = $request->query('date_to')) {
+            $query->where('created_at', '<=', Carbon::parse($dateTo, config('app.timezone'))->endOfDay());
+        }
 
         if ($status = $request->query('status')) {
             $query->where('order_status', $status);

@@ -1418,7 +1418,7 @@ export const api = {
     });
   },
 
-  async getAdminOrders(token: string, params: { status?: string; payment_status?: string; search?: string; page?: number } = {}): Promise<{
+  async getAdminOrders(token: string, params: { status?: string; payment_status?: string; search?: string; date_from?: string; date_to?: string; page?: number } = {}): Promise<{
     success: boolean;
     data: Order[];
     pagination: {
@@ -1432,6 +1432,8 @@ export const api = {
     if (params.status) query.append('status', params.status);
     if (params.payment_status) query.append('payment_status', params.payment_status);
     if (params.search) query.append('search', params.search);
+    if (params.date_from) query.append('date_from', params.date_from);
+    if (params.date_to) query.append('date_to', params.date_to);
     if (params.page) query.append('page', params.page.toString());
 
     const qs = query.toString();

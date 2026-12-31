@@ -149,11 +149,20 @@ function groupItemsByMerchant(order: Order | null): MerchantOrderGroup[] {
   return Array.from(groups.values());
 }
 
+/** A date as YYYY-MM-DD in the admin's own time zone, for date inputs. */
+function toDateInputValue(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
 export default function AdminOrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [pagination, setPagination] = useState({ current_page: 1, last_page: 1, total: 0 });
   const [selectedStatus, setSelectedStatus] = useState<string>('');
   const [selectedPaymentStatus, setSelectedPaymentStatus] = useState<string>('');
+  /** Order date range as YYYY-MM-DD; empty means no limit on that side. */
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
   const [search, setSearch] = useState('');
   const [isLoading, setIsLoading] = useState(true);
 
@@ -297,6 +306,8 @@ export default function AdminOrdersPage() {
         status: selectedStatus || undefined,
         payment_status: selectedPaymentStatus || undefined,
         search: searchTerm || undefined,
+        date_from: dateFrom || undefined,
+        date_to: dateTo || undefined,
       });
 
       if (res.success) {
@@ -351,7 +362,17 @@ export default function AdminOrdersPage() {
       return;
     }
     fetchOrders(1);
-  }, [selectedStatus, selectedPaymentStatus]);
+  }, [selectedStatus, selectedPaymentStatus, dateFrom, dateTo]);
+
+  /** Sets the date range to a quick choice, counted back from today. */
+  const applyDatePreset = (preset: 'today' | 'week' | 'month') => {
+    const today = new Date();
+    const start = new Date(today);
+    if (preset === 'week') start.setDate(today.getDate() - 6);
+    if (preset === 'month') start.setDate(1);
+    setDateFrom(toDateInputValue(start));
+    setDateTo(toDateInputValue(today));
+  };
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -690,6 +711,54 @@ export default function AdminOrdersPage() {
               <option value="delivered">Delivered</option>
               <option value="cancelled">Cancelled</option>
             </select>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs text-gray-500">Date:</span>
+            <input
+              type="date"
+              aria-label="Orders from"
+              value={dateFrom}
+              max={dateTo || undefined}
+              onChange={(e) => setDateFrom(e.target.value)}
+              className="bg-gray-50 border border-gray-200 text-xs rounded-lg px-2 py-1.5 focus:outline-hidden focus:border-[#36135d]"
+            />
+            <span className="text-xs text-gray-400">to</span>
+            <input
+              type="date"
+              aria-label="Orders to"
+              value={dateTo}
+              min={dateFrom || undefined}
+              onChange={(e) => setDateTo(e.target.value)}
+              className="bg-gray-50 border border-gray-200 text-xs rounded-lg px-2 py-1.5 focus:outline-hidden focus:border-[#36135d]"
+            />
+            {(
+              [
+                ['today', 'Today'],
+                ['week', 'Last 7 days'],
+                ['month', 'This month'],
+              ] as const
+            ).map(([preset, label]) => (
+              <button
+                key={preset}
+                type="button"
+                onClick={() => applyDatePreset(preset)}
+                className="text-[11px] font-semibold text-gray-600 bg-gray-50 border border-gray-200 hover:border-[#36135d] hover:text-[#36135d] rounded-lg px-2 py-1.5 cursor-pointer"
+              >
+                {label}
+              </button>
+            ))}
+            {(dateFrom || dateTo) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setDateFrom('');
+                  setDateTo('');
+                }}
+                className="text-[11px] font-semibold text-red-600 hover:underline cursor-pointer"
+              >
+                Clear dates
+              </button>
+            )}
           </div>
           <div className="flex items-center gap-2">
             <span className="text-xs text-gray-500">Payment:</span>
