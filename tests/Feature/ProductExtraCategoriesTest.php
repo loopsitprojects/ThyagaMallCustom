@@ -84,6 +84,22 @@ class ProductExtraCategoriesTest extends TestCase
         $this->assertSame(1, $tree['home-living']['total_products_count']);
     }
 
+    public function test_category_counts_leave_out_hidden_products_and_count_each_product_once(): void
+    {
+        $tv = $this->product('Smart TV', ['category_id' => $this->livingRoom->id]);
+        $tv->extraCategories()->attach($this->homeLiving->id);
+        $this->product('Sofa Cushion', ['category_id' => $this->livingRoom->id]);
+        $this->product('Old Lamp', ['category_id' => $this->livingRoom->id, 'is_active' => false]);
+        $this->product('Hidden Speaker', ['category_id' => $this->electronics->id, 'is_active' => false]);
+
+        $tree = collect($this->getJson('/api/categories')->assertOk()->json('data'))->keyBy('slug');
+
+        $this->assertSame(2, $tree['home-living']['total_products_count']);
+        $this->assertSame(1, $tree['home-living']['products_count']);
+        $this->assertSame(2, $tree['home-living']['children'][0]['total_products_count']);
+        $this->assertSame(0, $tree['electronics']['total_products_count']);
+    }
+
     public function test_admin_saves_extra_categories_without_repeating_the_main_one(): void
     {
         $token = $this->adminToken();
