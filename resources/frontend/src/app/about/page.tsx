@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { Gift, ShoppingBag, Ticket, Truck, HeartHandshake } from 'lucide-react';
 import InfoPage, { InfoSection } from '@/components/common/InfoPage';
 import { getAssetUrl } from '@/utils/assets';
+import { COLOMBO_SHIPPING_FEE, FREE_SHIPPING_THRESHOLD, OUTSTATION_SHIPPING_FEE } from '@/utils/shipping';
 
 export const metadata: Metadata = {
   title: 'Our Story | Thyaga Mall',
@@ -78,7 +79,10 @@ export default function AboutPage() {
           <li>Browse the store and add the products you like to your cart.</li>
           <li>At checkout, enter your Thyaga voucher to apply its value.</li>
           <li>Pay any remaining balance by credit/debit card.</li>
-          <li>We deliver your order anywhere in Sri Lanka, free of charge.</li>
+          <li>
+            We deliver your order anywhere in Sri Lanka. Delivery is Rs. {COLOMBO_SHIPPING_FEE.toLocaleString('en-LK')} in Colombo 1–15 (free on
+            orders of Rs. {FREE_SHIPPING_THRESHOLD.toLocaleString('en-LK')} or more) and Rs. {OUTSTATION_SHIPPING_FEE.toLocaleString('en-LK')} elsewhere.
+          </li>
         </ol>
       </InfoSection>
 
