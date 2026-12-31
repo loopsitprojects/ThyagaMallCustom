@@ -111,6 +111,7 @@ html {
 .badge-spin { animation: badge-spin 22s linear infinite; transform-origin: center; }
 
 /* Active hero dot fills over the slide duration */
+@keyframes cart-sheet-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
 @keyframes hero-progress { from { width: 0%; } to { width: 100%; } }
 .hero-progress { animation-name: hero-progress; animation-timing-function: linear; animation-fill-mode: forwards; }
 

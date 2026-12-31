@@ -36,10 +36,12 @@ export default function CartDrawer() {
         className="absolute inset-0 bg-black/50 backdrop-blur-xs transition-opacity duration-300"
       />
 
-      <div className="absolute inset-y-0 right-0 max-w-full flex pl-10">
-        <div className="w-screen max-w-md bg-white shadow-2xl flex flex-col">
+      {/* Phones: slides up from the bottom; larger screens: side drawer */}
+      <div className="absolute inset-x-0 bottom-0 flex sm:inset-y-0 sm:left-auto sm:right-0 sm:max-w-full sm:pl-10">
+        <div role="dialog" aria-modal="true" aria-label="Shopping cart" className="w-full max-h-[90vh] rounded-t-2xl overflow-hidden sm:w-screen sm:max-w-md sm:max-h-none sm:rounded-none bg-white shadow-2xl flex flex-col animate-[cart-sheet-up_0.3s_cubic-bezier(0.32,0.72,0,1)] sm:animate-none motion-reduce:animate-none">
           {/* Drawer Header */}
-          <div className="p-4 border-b border-gray-200 flex items-center justify-between bg-[#36135d] text-white">
+          <div className="relative p-4 pt-5 sm:pt-4 border-b border-gray-200 flex items-center justify-between bg-[#36135d] text-white">
+            <div className="sm:hidden absolute top-1.5 left-1/2 -translate-x-1/2 h-1 w-10 rounded-full bg-white/40" aria-hidden />
             <div className="flex items-center gap-2">
               <ShoppingBag className="w-5 h-5" />
               <h2 className="text-base font-bold">Shopping Cart ({items.length})</h2>
@@ -186,7 +188,7 @@ export default function CartDrawer() {
 
           {/* Drawer Footer / Checkout Area */}
           {items.length > 0 && (
-            <div className="p-4 border-t border-gray-200 bg-gray-50/50 space-y-3">
+            <div className="p-4 pb-[max(1rem,env(safe-area-inset-bottom))] border-t border-gray-200 bg-gray-50/50 space-y-3">
               {/* Price Breakdown */}
               <div className="space-y-1.5 text-xs text-gray-600">
                 <div className="flex justify-between">
